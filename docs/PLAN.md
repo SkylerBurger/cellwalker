@@ -116,6 +116,6 @@ cellwalker/
 ## Work Tracking
 
 - Repo: https://github.com/SkylerBurger/cellwalker (private for now)
-- Board: GitHub Project "cellwalker"
+- Board: https://github.com/users/SkylerBurger/projects/5
 - Ticket slugs: `CW-<issue #>`; branches `CW-<n>_<short-description>`
 - Each issue has an area label (`area:*`), a milestone, and acceptance criteria, so it can be handed to any developer or agent on its own.
