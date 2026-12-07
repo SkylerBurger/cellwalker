@@ -6,3 +6,5 @@ dist/
 # local test comics
 *.cbz
 *.cbr
+coverage/
+*.tsbuildinfo
