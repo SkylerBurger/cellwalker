@@ -71,14 +71,14 @@ A walkthrough **MAY** instead be stored next to the archive, for collections tha
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `format` | string | yes | Always `"cellwalker-walkthrough"`. Readers **MUST** reject a file with any other value. |
-| `version` | string | yes | Format version, `"<major>.<minor>"`. See [§10 Versioning](#10-versioning). |
-| `readingDirection` | string | no | `"ltr"` (left to right, the default) or `"rtl"` (right to left, e.g. manga). Affects how spreads are laid out ([§5.2](#52-coordinate-system)) and which way navigation gestures go. |
-| `defaults` | object | no | Book-wide settings. See [§8 Settings and Overrides](#8-settings-and-overrides). |
-| `pages` | array | yes | Fingerprints of the page images the walkthrough refers to. See [§4](#4-pages). |
-| `views` | array | yes | The views in reading order. See [§5](#5-views). |
+| Field              | Type   | Required | Description                                                                                                                                                                         |
+| ------------------ | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`           | string | yes      | Always `"cellwalker-walkthrough"`. Readers **MUST** reject a file with any other value.                                                                                             |
+| `version`          | string | yes      | Format version, `"<major>.<minor>"`. See [§10 Versioning](#10-versioning).                                                                                                          |
+| `readingDirection` | string | no       | `"ltr"` (left to right, the default) or `"rtl"` (right to left, e.g. manga). Affects how spreads are laid out ([§5.2](#52-coordinate-system)) and which way navigation gestures go. |
+| `defaults`         | object | no       | Book-wide settings. See [§8 Settings and Overrides](#8-settings-and-overrides).                                                                                                     |
+| `pages`            | array  | yes      | Fingerprints of the page images the walkthrough refers to. See [§4](#4-pages).                                                                                                      |
+| `views`            | array  | yes      | The views in reading order. See [§5](#5-views).                                                                                                                                     |
 
 ---
 
@@ -90,12 +90,12 @@ Each entry identifies one image in the archive and records what it looked like w
 { "file": "002.jpg", "width": 1988, "height": 3056, "sha256": "9f2c…e1" }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `file` | string | yes | Path of the image entry inside the archive, relative to the root, using `/` as the separator (e.g. `"chapter1/002.jpg"`). Case-sensitive. Unique within `pages`. |
-| `width` | integer | yes | Image width in pixels, > 0. |
-| `height` | integer | yes | Image height in pixels, > 0. |
-| `sha256` | string | no | Lowercase hex SHA-256 of the entry's **uncompressed** bytes. Writers **SHOULD** include it. |
+| Field    | Type    | Required | Description                                                                                                                                                      |
+| -------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`   | string  | yes      | Path of the image entry inside the archive, relative to the root, using `/` as the separator (e.g. `"chapter1/002.jpg"`). Case-sensitive. Unique within `pages`. |
+| `width`  | integer | yes      | Image width in pixels, > 0.                                                                                                                                      |
+| `height` | integer | yes      | Image height in pixels, > 0.                                                                                                                                     |
+| `sha256` | string  | no       | Lowercase hex SHA-256 of the entry's **uncompressed** bytes. Writers **SHOULD** include it.                                                                      |
 
 - Every page referenced by a view **MUST** appear in `pages`.
 - The order of `pages` has no meaning; the reading order is given by `views`.
@@ -118,12 +118,12 @@ A view is what the camera moves over: one page, or two pages placed side by side
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | string | no | Stable identifier, unique within the file. Useful for editors and diffs; readers do not need it. |
-| `pages` | array of string | yes | One or two `file` values from `pages`, **in reading order** (the page read first comes first, for both LTR and RTL). |
-| `cells` | array | yes | The cells of this view in reading order. May be empty (see [§7](#7-playback-sequence)). |
-| `showFullPage`, `background`, `transitionMs` | | no | Overrides; see [§8](#8-settings-and-overrides). |
+| Field                                        | Type            | Required | Description                                                                                                          |
+| -------------------------------------------- | --------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `id`                                         | string          | no       | Stable identifier, unique within the file. Useful for editors and diffs; readers do not need it.                     |
+| `pages`                                      | array of string | yes      | One or two `file` values from `pages`, **in reading order** (the page read first comes first, for both LTR and RTL). |
+| `cells`                                      | array           | yes      | The cells of this view in reading order. May be empty (see [§7](#7-playback-sequence)).                              |
+| `showFullPage`, `background`, `transitionMs` |                 | no       | Overrides; see [§8](#8-settings-and-overrides).                                                                      |
 
 - A view with more than two pages is invalid in v0.1.
 - The same page **MAY** appear in more than one view (for example once alone and once as part of a spread), though this is uncommon.
@@ -196,10 +196,10 @@ An axis-aligned rectangle.
 { "type": "rect", "x": 0.05, "y": 0.04, "w": 0.55, "h": 0.30 }
 ```
 
-| Field | Type | Description |
-|---|---|---|
+| Field    | Type   | Description                    |
+| -------- | ------ | ------------------------------ |
 | `x`, `y` | number | Top-left corner in view space. |
-| `w`, `h` | number | Width and height, both > 0. |
+| `w`, `h` | number | Width and height, both > 0.    |
 
 ### 6.2 `polygon`
 
@@ -209,8 +209,8 @@ A simple polygon.
 { "type": "polygon", "points": [[0.10, 0.52], [0.62, 0.50], [0.60, 0.95], [0.08, 0.97]] }
 ```
 
-| Field | Type | Description |
-|---|---|---|
+| Field    | Type              | Description                    |
+| -------- | ----------------- | ------------------------------ |
 | `points` | array of `[x, y]` | Vertices in order. At least 3. |
 
 - The polygon is closed implicitly: the last point connects back to the first. Writers **MUST NOT** repeat the first point at the end.
@@ -250,10 +250,10 @@ A view with **no cells** always produces exactly one full-view step, whatever it
 
 `showFullPage` is a shortcut for the common case of showing the whole view at the start or end. A full view in the **middle** of a view's cells is written as a `full` cell ([§6.3](#63-full)). The "unless" rules above stop the reader from showing the whole view twice in a row when both are used.
 
-| Step | Camera | Clip shape |
-|---|---|---|
+| Step           | Camera                                      | Clip shape                        |
+| -------------- | ------------------------------------------- | --------------------------------- |
 | Full-view step | Fits the whole view (`W × 1`) to the screen | Rectangle covering the whole view |
-| Cell step | Fits the cell's bounding box to the screen | The cell's shape |
+| Cell step      | Fits the cell's bounding box to the screen  | The cell's shape                  |
 
 How much padding the camera leaves around a cell, and the easing curve, are left to the reader.
 
@@ -268,11 +268,11 @@ How much padding the camera leaves around a cell, and the easing curve, are left
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | string | no | Stable identifier, unique within the file. |
-| `shape` | object | yes | A shape from [§6](#6-shapes). |
-| `background`, `transitionMs` | | no | Overrides; see [§8](#8-settings-and-overrides). |
+| Field                        | Type   | Required | Description                                     |
+| ---------------------------- | ------ | -------- | ----------------------------------------------- |
+| `id`                         | string | no       | Stable identifier, unique within the file.      |
+| `shape`                      | object | yes      | A shape from [§6](#6-shapes).                   |
+| `background`, `transitionMs` |        | no       | Overrides; see [§8](#8-settings-and-overrides). |
 
 ### 7.2 Transitions
 
@@ -288,11 +288,11 @@ Moving from step A to step B:
 
 ## 8. Settings and Overrides
 
-| Setting | Type | Spec default | Book (`defaults`) | View | Cell |
-|---|---|---|---|---|---|
-| `background` | string `"#RRGGBB"` | `"#000000"` | ✓ | ✓ | ✓ |
-| `transitionMs` | integer ≥ 0 | `400` | ✓ | ✓ | ✓ |
-| `showFullPage` | `"none"` \| `"before"` \| `"after"` \| `"both"` | `"none"` | ✓ | ✓ | — |
+| Setting        | Type                                            | Spec default | Book (`defaults`) | View | Cell |
+| -------------- | ----------------------------------------------- | ------------ | ----------------- | ---- | ---- |
+| `background`   | string `"#RRGGBB"`                              | `"#000000"`  | ✓                 | ✓    | ✓    |
+| `transitionMs` | integer ≥ 0                                     | `400`        | ✓                 | ✓    | ✓    |
+| `showFullPage` | `"none"` \| `"before"` \| `"after"` \| `"both"` | `"none"`     | ✓                 | ✓    | —    |
 
 The **effective** value of a setting is the first one found in this order: **cell → view → `defaults` → spec default**.
 
@@ -311,11 +311,11 @@ The **effective** value of a setting is the first one found in this order: **cel
 
 Readers match each entry in `pages` to an archive entry by **file name** (`file`).
 
-| File found? | `width`/`height`/`sha256` match? | Result |
-|---|---|---|
-| yes | yes (or `sha256` absent and size matches) | Play normally. |
-| yes | no | Play, and show a notice that the walkthrough **may be misaligned**. |
-| no | — | Skip every view that uses this page. |
+| File found? | `width`/`height`/`sha256` match?          | Result                                                              |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------- |
+| yes         | yes (or `sha256` absent and size matches) | Play normally.                                                      |
+| yes         | no                                        | Play, and show a notice that the walkthrough **may be misaligned**. |
+| no          | —                                         | Skip every view that uses this page.                                |
 
 - Readers **SHOULD** check width and height. Checking `sha256` is **optional**, because hashing every page can be slow on phones; a reader that skips it treats the hash as matching.
 - If **more than half** of the views are skipped, the reader **SHOULD** offer to switch to plain page mode.
@@ -323,12 +323,12 @@ Readers match each entry in `pages` to an archive entry by **file name** (`file`
 
 ### 9.2 Errors
 
-| Problem | Reader behavior |
-|---|---|
-| File is not valid JSON, `format` is wrong, or a required top-level field is missing | Ignore the walkthrough; plain page mode with a notice. |
-| `version` has a newer **major** version than the reader supports | Ignore the walkthrough; plain page mode with a notice suggesting an app update. |
-| A view is invalid (e.g. no `pages`, more than 2 pages, unknown page) | Skip the view. |
-| A cell is invalid (e.g. missing or invalid shape) | Skip the cell. |
+| Problem                                                                             | Reader behavior                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| File is not valid JSON, `format` is wrong, or a required top-level field is missing | Ignore the walkthrough; plain page mode with a notice.                          |
+| `version` has a newer **major** version than the reader supports                    | Ignore the walkthrough; plain page mode with a notice suggesting an app update. |
+| A view is invalid (e.g. no `pages`, more than 2 pages, unknown page)                | Skip the view.                                                                  |
+| A cell is invalid (e.g. missing or invalid shape)                                   | Skip the cell.                                                                  |
 
 ### 9.3 Plain page mode
 
