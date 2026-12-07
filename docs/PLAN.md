@@ -42,51 +42,30 @@ cellwalker/
 - Mobile: wrap the viewer with Capacitor first (reuses the web code). Native apps later can use the spec directly.
 - Desktop: Tauri wrapper for the editor if file-system integration is needed.
 
-## Walkthrough File Format (draft direction)
+## Walkthrough File Format
 
-- Location: `walkthrough.json` at the root of the CBZ (single file, simplest for every reader to find). Name and location to be finalized in the spec ticket.
-- Sketch:
+The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key decisions:
 
-```jsonc
-{
-  "format": "cellwalker",
-  "version": "0.1",
-  "readingDirection": "ltr",            // or "rtl" (manga)
-  "defaults": {
-    "background": "#000000",
-    "showFullPage": "none",             // "none" | "before" | "after" | "both"
-    "transitionMs": 450
-  },
-  "pages": [                            // fingerprints so mismatched CBZs are detected
-    { "file": "001.jpg", "width": 1988, "height": 3056, "sha256": "…" }
-  ],
-  "views": [                            // a single page or a two-page spread
-    { "id": "v1", "pages": ["001.jpg"] },
-    { "id": "v2", "pages": ["002.jpg", "003.jpg"], "showFullPage": "both" }
-  ],
-  "cells": [                            // ordered: this array IS the reading order
-    { "view": "v1", "shape": { "type": "rect", "x": 0.05, "y": 0.04, "w": 0.9, "h": 0.3 } },
-    { "view": "v2", "shape": { "type": "polygon", "points": [[0.1,0.1],[1.6,0.1],[1.5,0.5],[0.1,0.45]] } }
-  ]
-}
-```
-
-- **Coordinates:** each view has its own coordinate space. Height is normalized to 1. In a spread, pages are scaled to the same height and placed side by side (order follows `readingDirection`). A cell that crosses the gutter is just a polygon in spread space, so **cross-page cells need nothing special.**
-- `rect` is kept as its own shape type (rather than a 4-point polygon) because it is easier to edit and makes intent clear.
-- Per-view and per-cell overrides (background, transition timing, full-page display) are allowed later without breaking v0.1 readers.
+- **Location:** `walkthrough.json` at the root of the CBZ. An optional sidecar `<comic>.walkthrough.json` next to the CBZ is allowed; the embedded file wins if both exist.
+- **Structure:** an ordered list of **views** (a single page or a two-page spread), each holding its ordered **cells**. Views with no cells (covers, splash pages) are shown as a full page.
+- **Coordinates:** per view, pages scaled to height 1 and placed side by side, x running left to right on screen. A cell that crosses the gutter is just a polygon in spread space.
+- **Shapes:** `rect`, simple `polygon`, and `full` (the whole view, for a full-page step between cells). Holes and curves come after the MVP; future shape types carry a bounding box so older readers can fall back to it.
+- **Settings:** `background` and `transitionMs` cascade cell → view → book; `showFullPage` (before/after/both) is set per book or per view.
+- **Page fingerprints:** pages matched by filename; a size/hash mismatch shows a "may be misaligned" warning but keeps playing; a missing page skips its views.
+- **Versioning:** `major.minor`; minor versions only add things and readers ignore what they don't know; a newer major version falls back to page mode.
 
 ## Playback Model
 
 - **Camera:** each cell has a target camera (center + zoom) that fits the cell's bounding box to the screen with padding. Transitions ease between cameras.
 - **Mask morph:** both the current and next shapes are resampled to the same number of points (resampled by arc length, with start points aligned to keep twisting low), then interpolated at the same time as the camera. Everything outside the mask is filled with the background color.
-- **Page/view changes:** going to a cell on a new view cross-fades the image underneath. "Show full page" adds a whole-view step before and/or after that view's cells.
+- **Page/view changes:** going to a cell on a new view cross-fades the image underneath. "Show full page" adds a whole-view step before and/or after that view's cells, and a `full` cell shows the whole view between cells.
 - **Input:** tap/click left and right zones, arrow keys, swipe; a toggle to switch between guided and plain page mode.
 - **Fallback:** a CBZ with no walkthrough opens in normal page-by-page mode.
 
 ## Editor Features
 
 - Open a CBZ; thumbnail strip of pages; single-page or spread view (choose which pages pair up, and RTL).
-- Tools: **box** (drag to draw) and **polygon** (click to add points; closes when you click the first point). Select, move, and resize shapes; drag vertices.
+- Tools: **box** (drag to draw) and **polygon** (click to add points; closes when you click the first point). Select, move, and resize shapes; drag vertices. An "insert full-page step" action adds a `full` cell.
 - Cell list: numbered overlays on the canvas; drag to reorder; delete.
 - Settings: background color, full-page before/after, transition speed — book-wide with per-view overrides.
 - Preview from any cell using the shared player.
@@ -107,7 +86,6 @@ cellwalker/
 
 ## Open Questions
 
-- Final name/location of the walkthrough entry (`walkthrough.json` vs `cellwalker/walkthrough.json`), and whether to also allow a sidecar file next to the `.cbz` for read-only collections.
 - UI framework for the editor (recommendation: React or Svelte; decide in the scaffold ticket).
 - Rendering backend: Canvas 2D with `clip()` should be enough; use WebGL only if performance on mobile requires it.
 - Large CBZs on mobile: stream/decode pages on demand instead of unzipping everything into memory.
