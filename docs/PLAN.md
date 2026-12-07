@@ -6,7 +6,7 @@ An open-source, cell-by-cell ("guided view") comic reader for **CBZ** files.
 
 - An **editor** lets you open a CBZ, draw cell boundaries (box or polygon) on single pages or two-page spreads, set their reading order, preview the result, and save it.
 - The guide (a **walkthrough**) is stored **inside the CBZ** next to the page images. The comic stays a normal CBZ: any reader still opens it, and a cellwalker-aware viewer checks for the walkthrough and uses it when present.
-- A **viewer** plays the walkthrough back: each cell is cropped to its boundary, surrounded by a background color, and zoomed to fit the screen. Moving to the next cell animates the camera (pan + zoom) *and* morphs the crop shape into the next cell's shape.
+- A **viewer** plays the walkthrough back: each cell is cropped to its boundary, surrounded by a background color, and zoomed to fit the screen. Moving to the next cell animates the camera (pan + zoom) _and_ morphs the crop shape into the next cell's shape.
 - It should run in many environments: web first, then mobile and desktop.
 
 ## Guiding Principles
@@ -37,7 +37,17 @@ cellwalker/
 
 **Why two apps:** the editor includes the player for previews, so it can view too. A separate, small viewer keeps the reading experience fast and becomes the base for mobile builds. Both share `player`, so playback looks the same in each.
 
+**App frameworks:**
+
+- **Editor: React.** The framework only drives the editor's chrome (toolbar, page strip, cell list, settings, overlays); playback and geometry stay in the framework-free packages. React was chosen because issues are meant to be handed to any developer or agent, and it is the most widely known, and because it has mature tools for the editor's needs (e.g. dnd-kit for reordering cells, well-known undo/redo state patterns). Svelte's main advantage, a smaller and faster bundle, matters least for a desktop authoring tool.
+- **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple.
+
+**Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. WebGL is only worth it for effects like feathered mask edges, or if performance testing on mid-range phones fails.
+
+**Large files:** the `cbz` package reads lazily. It reads the ZIP's central directory, then pulls single pages on demand (`File`/`Blob` slices are lazy), so a large comic is never fully loaded into memory. The player keeps only a few decoded, screen-sized `ImageBitmap`s cached at a time.
+
 **Multi-platform path:**
+
 - Web: editor + viewer (PWA, works offline, opens local files).
 - Mobile: wrap the viewer with Capacitor first (reuses the web code). Native apps later can use the spec directly.
 - Desktop: Tauri wrapper for the editor if file-system integration is needed.
@@ -74,22 +84,25 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 
 ## Milestones
 
-| # | Milestone | Outcome |
-|---|-----------|---------|
-| M0 | Foundation | Monorepo, CI, lint/test, format spec v0.1 written |
-| M1 | Format & CBZ I/O | Load pages from a CBZ; read/validate/write `walkthrough.json` |
-| M2 | Player | Camera + mask-morph playback working in a demo page |
-| M3 | Editor MVP | Draw box/polygon cells, order them, preview, save into CBZ |
-| M4 | Viewer MVP | Light PWA that opens a CBZ and plays its walkthrough (or falls back to pages) |
-| M5 | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, desktop wrapper |
-| Later | Nice to have | Auto-detect cell suggestions (CV), library/bookshelf, reading progress, CBR/EPUB |
+| #     | Milestone          | Outcome                                                                          |
+| ----- | ------------------ | -------------------------------------------------------------------------------- |
+| M0    | Foundation         | Monorepo, CI, lint/test, format spec v0.1 written                                |
+| M1    | Format & CBZ I/O   | Load pages from a CBZ; read/validate/write `walkthrough.json`                    |
+| M2    | Player             | Camera + mask-morph playback working in a demo page                              |
+| M3    | Editor MVP         | Draw box/polygon cells, order them, preview, save into CBZ                       |
+| M4    | Viewer MVP         | Light PWA that opens a CBZ and plays its walkthrough (or falls back to pages)    |
+| M5    | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, desktop wrapper    |
+| Later | Nice to have       | Auto-detect cell suggestions (CV), library/bookshelf, reading progress, CBR/EPUB |
 
 ## Open Questions
 
-- UI framework for the editor (recommendation: React or Svelte; decide in the scaffold ticket).
-- Rendering backend: Canvas 2D with `clip()` should be enough; use WebGL only if performance on mobile requires it.
-- Large CBZs on mobile: stream/decode pages on demand instead of unzipping everything into memory.
-- License: MIT proposed (repo starts private; switch to public when ready).
+- ZIP library for `cbz` (zip.js preferred for lazy random access; confirm in CW-6).
+- Native file access on mobile without loading the whole CBZ (investigate in the Capacitor spike, CW-18).
+
+## License and Visibility
+
+- MIT licensed.
+- The repo stays private until the Viewer MVP (M4) ships, then goes public with a hosted demo, so people can read an example comic in the light viewer without loading the editor.
 
 ## Work Tracking
 
