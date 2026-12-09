@@ -23,7 +23,7 @@ A TypeScript monorepo (pnpm workspaces + Vite + Vitest):
 ```
 cellwalker/
 ├── packages/
-│   ├── format/   # Walkthrough JSON schema, types, validation, version migration
+│   ├── format/   # Walkthrough JSON schema, types, validation, parse/serialize
 │   ├── cbz/      # Read pages from a CBZ; read/write the walkthrough entry
 │   ├── geometry/ # Polygons, bounds, view/spread coordinate math, polygon morphing
 │   └── player/   # Playback engine: camera + mask animation, renders to <canvas>

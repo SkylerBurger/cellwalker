@@ -458,5 +458,6 @@ Notes on the spread:
 
 ## 12. Reference Material
 
-- JSON Schema for this format: planned in `packages/format` (CW-5).
+- JSON Schema for this format: [`walkthrough-0.1.schema.json`](../packages/format/schema/walkthrough-0.1.schema.json). It checks structure only; the reader rules in [§9](#9-reader-behavior) (cross-references, version handling, skipping invalid items) cannot be expressed in it.
+- Reference implementation (types, parser, serializer): [`packages/format`](../packages/format).
 - Plan and background: [PLAN.md](PLAN.md).
