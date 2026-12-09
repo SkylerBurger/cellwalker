@@ -1,0 +1,27 @@
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "missing_field",
+      "path": [
+        "version"
+      ]
+    },
+    {
+      "severity": "error",
+      "code": "missing_field",
+      "path": [
+        "pages"
+      ]
+    },
+    {
+      "severity": "error",
+      "code": "missing_field",
+      "path": [
+        "views"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

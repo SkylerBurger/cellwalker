@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "page_skipped",
+      "path": [
+        "pages",
+        1,
+        "width"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

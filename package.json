@@ -12,6 +12,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
+    "generate:schema": "pnpm --filter @cellwalker/format generate:schema",
     "dev": "pnpm -r --parallel dev"
   },
   "devDependencies": {

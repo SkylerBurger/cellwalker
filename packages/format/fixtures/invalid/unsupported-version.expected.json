@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "unsupported_version",
+      "path": [
+        "version"
+      ]
+    }
+  ],
+  "ajv": "valid"
+}

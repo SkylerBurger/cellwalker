@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "view_skipped",
+      "path": [
+        "views",
+        1,
+        "pages",
+        0
+      ]
+    }
+  ],
+  "ajv": "valid"
+}

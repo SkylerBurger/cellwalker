@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "setting_dropped",
+      "path": [
+        "readingDirection"
+      ]
+    },
+    {
+      "severity": "error",
+      "code": "setting_dropped",
+      "path": [
+        "defaults",
+        "background"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

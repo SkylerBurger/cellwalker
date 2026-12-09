@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "not_object",
+      "path": []
+    }
+  ],
+  "ajv": "invalid"
+}

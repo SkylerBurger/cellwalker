@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "cell_skipped",
+      "path": [
+        "views",
+        0,
+        "cells",
+        0,
+        "shape",
+        "w"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

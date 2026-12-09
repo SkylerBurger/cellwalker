@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cellwalker:walkthrough:0.1",
+  "type": "object",
+  "properties": {
+    "format": { "type": "string", "const": "cellwalker-walkthrough" },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "Format version, \"<major>.<minor>\"."
+    },
+    "readingDirection": { "$ref": "#/$defs/ReadingDirection" },
+    "defaults": { "$ref": "#/$defs/Defaults" },
+    "pages": { "type": "array", "items": { "$ref": "#/$defs/Page" } },
+    "views": { "type": "array", "items": { "$ref": "#/$defs/View" } }
+  },
+  "required": ["format", "version", "pages", "views"],
+  "additionalProperties": {},
+  "title": "cellwalker walkthrough",
+  "description": "walkthrough.json: guides a comic reader through a CBZ one cell at a time.",
+  "$defs": {
+    "ReadingDirection": {
+      "type": "string",
+      "enum": ["ltr", "rtl"],
+      "description": "Left to right (default) or right to left."
+    },
+    "Defaults": {
+      "type": "object",
+      "properties": {
+        "background": { "$ref": "#/$defs/HexColor" },
+        "transitionMs": { "$ref": "#/$defs/TransitionMs" },
+        "showFullPage": { "$ref": "#/$defs/ShowFullPage" }
+      },
+      "additionalProperties": {},
+      "description": "Book-wide settings."
+    },
+    "HexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "Color as \"#RRGGBB\", case-insensitive."
+    },
+    "TransitionMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Transition duration in milliseconds. 0 is an instant cut."
+    },
+    "ShowFullPage": {
+      "type": "string",
+      "enum": ["none", "before", "after", "both"],
+      "description": "Whether to show the whole view before and/or after its cells."
+    },
+    "Page": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path of the image entry inside the archive. Case-sensitive."
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Image width in pixels."
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Image height in pixels."
+        },
+        "sha256": {
+          "description": "Lowercase hex SHA-256 of the entry's uncompressed bytes.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": ["file", "width", "height"],
+      "additionalProperties": {},
+      "description": "Fingerprint of one page image in the archive."
+    },
+    "View": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier, unique within the file.",
+          "type": "string"
+        },
+        "pages": {
+          "minItems": 1,
+          "maxItems": 2,
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "One or two page files, in reading order."
+        },
+        "cells": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Cell" },
+          "description": "Cells in reading order. May be empty."
+        },
+        "showFullPage": { "$ref": "#/$defs/ShowFullPage" },
+        "background": { "$ref": "#/$defs/HexColor" },
+        "transitionMs": { "$ref": "#/$defs/TransitionMs" }
+      },
+      "required": ["pages", "cells"],
+      "additionalProperties": {},
+      "description": "One page or a two-page spread, with its cells."
+    },
+    "Cell": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable identifier, unique within the file.",
+          "type": "string"
+        },
+        "shape": { "$ref": "#/$defs/Shape" },
+        "background": { "$ref": "#/$defs/HexColor" },
+        "transitionMs": { "$ref": "#/$defs/TransitionMs" }
+      },
+      "required": ["shape"],
+      "additionalProperties": {},
+      "description": "One step of a view: a shape drawn on the view."
+    },
+    "Shape": {
+      "anyOf": [
+        { "$ref": "#/$defs/KnownShape" },
+        { "$ref": "#/$defs/UnknownShape" }
+      ]
+    },
+    "KnownShape": {
+      "oneOf": [
+        { "$ref": "#/$defs/RectShape" },
+        { "$ref": "#/$defs/PolygonShape" },
+        { "$ref": "#/$defs/FullShape" }
+      ]
+    },
+    "RectShape": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "const": "rect" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "bounds": { "$ref": "#/$defs/Bounds" }
+      },
+      "required": ["type", "x", "y", "w", "h"],
+      "additionalProperties": {},
+      "description": "Axis-aligned rectangle in view space."
+    },
+    "Bounds": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": {},
+      "description": "Axis-aligned bounding box in view space."
+    },
+    "PolygonShape": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "const": "polygon" },
+        "points": {
+          "minItems": 3,
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [{ "type": "number" }, { "type": "number" }],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "Vertices in order; closed implicitly. Do not repeat the first point."
+        },
+        "bounds": { "$ref": "#/$defs/Bounds" }
+      },
+      "required": ["type", "points"],
+      "additionalProperties": {},
+      "description": "Simple polygon in view space."
+    },
+    "FullShape": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "const": "full" },
+        "bounds": { "$ref": "#/$defs/Bounds" }
+      },
+      "required": ["type"],
+      "additionalProperties": {},
+      "description": "The whole view."
+    },
+    "UnknownShape": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^(?!(?:rect|polygon|full)$).+$"
+        },
+        "bounds": { "$ref": "#/$defs/Bounds" }
+      },
+      "required": ["type", "bounds"],
+      "additionalProperties": {},
+      "description": "A shape type from a later version; readers use its bounds."
+    }
+  }
+}

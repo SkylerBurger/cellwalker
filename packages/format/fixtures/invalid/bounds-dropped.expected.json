@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "bounds_dropped",
+      "path": [
+        "views",
+        0,
+        "cells",
+        0,
+        "shape",
+        "bounds",
+        "w"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

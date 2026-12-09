@@ -1,0 +1,79 @@
+{
+  "format": "cellwalker-walkthrough",
+  "version": "0.1",
+  "readingDirection": "ltr",
+  "defaults": {
+    "background": "#000000",
+    "transitionMs": 400,
+    "showFullPage": "none"
+  },
+  "pages": [
+    {
+      "file": "001.jpg",
+      "width": 1988,
+      "height": 3056,
+      "sha256": "3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550"
+    },
+    {
+      "file": "002.jpg",
+      "width": 1988,
+      "height": 3056,
+      "sha256": "a1f3c8d2e4b5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f"
+    }
+  ],
+  "views": [
+    {
+      "id": "cover",
+      "pages": ["001.jpg"],
+      "cells": []
+    },
+    {
+      "id": "p2",
+      "pages": ["002.jpg"],
+      "showFullPage": "after",
+      "cells": [
+        {
+          "id": "p2-1",
+          "shape": {
+            "type": "rect",
+            "x": 0.03,
+            "y": 0.03,
+            "w": 0.59,
+            "h": 0.3
+          }
+        },
+        {
+          "id": "p2-2",
+          "shape": {
+            "type": "polygon",
+            "points": [
+              [0.03, 0.35],
+              [0.62, 0.35],
+              [0.62, 0.62],
+              [0.03, 0.7]
+            ]
+          }
+        },
+        {
+          "id": "p2-reveal",
+          "shape": {
+            "type": "full"
+          },
+          "transitionMs": 900
+        },
+        {
+          "id": "p2-3",
+          "shape": {
+            "type": "polygon",
+            "points": [
+              [0.03, 0.72],
+              [0.62, 0.64],
+              [0.62, 0.97],
+              [0.03, 0.97]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

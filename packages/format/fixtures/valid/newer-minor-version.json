@@ -1,0 +1,24 @@
+{
+  "format": "cellwalker-walkthrough",
+  "version": "0.9",
+  "pages": [
+    {
+      "file": "1.jpg",
+      "width": 100,
+      "height": 150
+    }
+  ],
+  "views": [
+    {
+      "pages": ["1.jpg"],
+      "cells": []
+    }
+  ],
+  "futureTopLevel": {
+    "anything": [
+      1,
+      2,
+      3
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "repeated_first_point",
+      "path": [
+        "views",
+        0,
+        "cells",
+        0,
+        "shape",
+        "points"
+      ]
+    }
+  ],
+  "ajv": "valid"
+}
