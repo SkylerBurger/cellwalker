@@ -13,13 +13,31 @@ export interface CbzPage {
 
 export interface Cbz {
   readonly pages: readonly CbzPage[];
+  /**
+   * Read one page's bytes. Accepts a page or its path. Rejects with a
+   * `CbzError` (`page-not-found`, `page-too-large`, `corrupt-page`, `closed`).
+   */
+  readPage(page: CbzPage | string): Promise<Blob>;
   close(): Promise<void>;
 }
 
-// Reserved for future options.
-export type OpenCbzOptions = Record<never, never>;
+export const DEFAULT_MAX_PAGE_BYTES = 64 * 1024 * 1024;
 
-export type CbzErrorCode = "invalid-zip";
+export interface OpenCbzOptions {
+  /**
+   * Largest page, in uncompressed bytes, that `readPage` will extract. Checked
+   * against the declared size and again while extracting.
+   * Defaults to `DEFAULT_MAX_PAGE_BYTES` (64 MiB).
+   */
+  maxPageBytes?: number;
+}
+
+export type CbzErrorCode =
+  | "invalid-zip"
+  | "page-not-found"
+  | "page-too-large"
+  | "corrupt-page"
+  | "closed";
 
 export class CbzError extends Error {
   readonly code: CbzErrorCode;
@@ -39,7 +57,7 @@ export async function openCbz(
   blob: Blob,
   options: OpenCbzOptions = {},
 ): Promise<Cbz> {
-  void options; // no options yet
+  const maxPageBytes = options.maxPageBytes ?? DEFAULT_MAX_PAGE_BYTES;
   const reader = new ZipReader(new BlobReader(blob), {
     useWebWorkers: false,
   });
@@ -69,8 +87,61 @@ export async function openCbz(
       uncompressedSize: entry.uncompressedSize,
     }));
 
+  let closed = false;
+
+  async function readPage(page: CbzPage | string): Promise<Blob> {
+    if (closed) throw new CbzError("closed", "CBZ is closed");
+    const path = typeof page === "string" ? page : page.path;
+    const entry = entriesByPath.get(path);
+    if (!entry || entry.directory) {
+      throw new CbzError("page-not-found", `No page at "${path}"`);
+    }
+    const tooLarge = () =>
+      new CbzError(
+        "page-too-large",
+        `Page "${path}" exceeds the ${maxPageBytes} byte limit`,
+      );
+    if (entry.uncompressedSize > maxPageBytes) throw tooLarge();
+
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    let exceeded = false;
+    const controller = new AbortController();
+    const writable = new WritableStream<Uint8Array>({
+      write(chunk) {
+        total += chunk.byteLength;
+        if (total > maxPageBytes) {
+          exceeded = true;
+          controller.abort();
+          return;
+        }
+        chunks.push(chunk);
+      },
+    });
+
+    try {
+      await entry.getData(writable, {
+        checkCrc32: true,
+        useWebWorkers: false,
+        signal: controller.signal,
+      });
+    } catch (cause) {
+      if (exceeded) throw tooLarge();
+      if (closed) throw new CbzError("closed", "CBZ is closed", { cause });
+      throw new CbzError("corrupt-page", `Could not read page "${path}"`, {
+        cause,
+      });
+    }
+    if (exceeded) throw tooLarge();
+    return new Blob(chunks as BlobPart[], { type: mimeTypeFor(path) });
+  }
+
   return {
     pages,
-    close: () => reader.close(),
+    readPage,
+    close: () => {
+      closed = true;
+      return reader.close();
+    },
   };
 }
