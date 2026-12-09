@@ -110,4 +110,30 @@ describe("readPageSize", () => {
     expect(extra).toBeLessThan(page.length);
     await cbz.close();
   });
+
+  test("gives up when the JPEG header is past 1 MiB", async () => {
+    const MiB = 1024 * 1024;
+    const base = jpeg(300, 200);
+    const app: number[] = [];
+    for (let i = 0; i < 18; i++) {
+      app.push(0xff, 0xe1, 0xff, 0xff, ...new Array<number>(65533).fill(0));
+    }
+    const prefix = new Uint8Array([...base.subarray(0, 2), ...app]);
+    const page = new Uint8Array(prefix.length + base.length + 3 * MiB);
+    page.set(prefix);
+    page.set(base.subarray(2), prefix.length);
+    page.set(randomBytes(3 * MiB), prefix.length + base.length - 2);
+    expect(prefix.length).toBeGreaterThan(MiB);
+    const archive = await makeCbz([{ path: "big.jpg", data: page }], {
+      compress: false,
+    });
+    const spy = new SpyBlob([archive]);
+    const cbz = await openCbz(spy);
+    const afterOpen = spy.streamed;
+    expect(await cbz.readPageSize("big.jpg")).toBeUndefined();
+    const extra = spy.streamed - afterOpen;
+    expect(extra).toBeGreaterThan(0);
+    expect(extra).toBeLessThan(page.length / 2);
+    await cbz.close();
+  });
 });

@@ -32,7 +32,8 @@ a readable ZIP.
 - `maxPageBytes`: the largest page, in uncompressed bytes, that `readPage` (and
   `readPageSize`) will extract. Checked against the declared size and again
   while extracting, so a lying header cannot get past it. Defaults to
-  `DEFAULT_MAX_PAGE_BYTES` (64 MiB).
+  `DEFAULT_MAX_PAGE_BYTES` (64 MiB). Must be a finite number >= 0 (`0` is
+  allowed); anything else makes `openCbz` reject with a `RangeError`.
 
 ### `Cbz`
 
@@ -41,7 +42,9 @@ a readable ZIP.
   type. `page` is a `CbzPage` or its `path`. The CRC is checked.
 - `readPageSize(page)`: resolves a `PageSize`, or `undefined` if the format is
   unknown or the header cannot be read. Same argument as `readPage`.
-- `close()`: releases the reader. Later calls reject with `closed`.
+- `close()`: releases the reader. Reads started after it reject with `closed`.
+  Reads already in progress when `close()` is called finish normally (or fail
+  with their own error, such as `corrupt-page`).
 
 ### `CbzPage`
 
@@ -62,13 +65,14 @@ image.
 An `Error` with a `code: CbzErrorCode`. The original error, if any, is in
 `cause`.
 
-| Code             | When                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `invalid-zip`    | `openCbz`: the blob is not a valid ZIP.                                                |
-| `page-not-found` | `readPage` / `readPageSize`: no page has that path.                                    |
-| `page-too-large` | `readPage`: the page is over `maxPageBytes`, by its declared size or while extracting. |
-| `corrupt-page`   | `readPage` / `readPageSize`: the entry could not be extracted, or its CRC is wrong.    |
-| `closed`         | Any read after `close()`.                                                              |
+| Code               | When                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid-zip`      | `openCbz`: the blob is not a valid ZIP.                                                                                                               |
+| `page-not-found`   | `readPage` / `readPageSize`: no page has that path.                                                                                                   |
+| `page-too-large`   | `readPage`: the page is over `maxPageBytes`, by its declared size or while extracting.                                                                |
+| `corrupt-page`     | `readPage` / `readPageSize`: the entry could not be extracted, or its CRC is wrong.                                                                   |
+| `unsupported-page` | `readPage` / `readPageSize`: the entry is encrypted or uses a compression method zip.js cannot decompress (it handles stored, deflate and deflate64). |
+| `closed`           | A read started after `close()`.                                                                                                                       |
 
 ## Which entries are pages
 
@@ -84,11 +88,19 @@ If two entries have the same path, the last one wins.
 
 ## Reading order
 
-Pages are sorted by full path, segment by segment (folders first by name, then
-the file name). Each segment is compared naturally and case-insensitively, so
-`page2` comes before `page10` and `Ch2/` before `Ch10/`. A shorter path sorts
-before a longer one that shares its prefix. Ties are broken by plain string
-comparison, so the order is deterministic.
+Pages are sorted by full path, segment by segment. `.` segments are ignored,
+so `./001.jpg` sorts like `001.jpg`. At each segment:
+
+1. If one path's segment is its last (a file) and the other's is a folder (more
+   segments follow), the file comes first, whatever the names. So `cover.jpg`
+   comes before `Ch01/...`, and `Ch01/cover.jpg` before `Ch01/Extras/...`.
+2. Otherwise the segments are compared naturally and case-insensitively, so
+   `page2` comes before `page10` and `Ch2/` before `Ch10/`.
+3. If two folder names tie only by case (`Ch1`, `ch1`), they are ordered by
+   plain code-unit comparison, so each folder's pages stay together.
+
+Files that still tie are ordered by plain comparison of the full path, so the
+order is deterministic.
 
 ## Laziness
 
@@ -106,6 +118,8 @@ comparison, so the order is deterministic.
 - JPEG EXIF orientation 5 to 8 swaps width and height, to match how browsers
   display the image.
 - AVIF resolves `undefined`.
+- It gives up (resolves `undefined`) if the header is not found within the
+  first 1 MiB of the page (an internal limit, or `maxPageBytes` if smaller).
 - It stops as soon as the header is parsed, but zip.js reads in chunks of about
   256 KiB, so it may read more than the header. The CRC is not checked.
 

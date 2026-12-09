@@ -12,8 +12,9 @@ const collator = new Intl.Collator("en", {
   sensitivity: "base",
 });
 
+/** Path segments, minus `.` segments. A trailing `/` leaves a final `""`. */
 function segments(path: string): string[] {
-  return path.split(/[/\\]/);
+  return path.split(/[/\\]/).filter((part) => part !== ".");
 }
 
 function extensionOf(path: string): string {
@@ -37,16 +38,26 @@ export function mimeTypeFor(path: string): string {
   return MIME_TYPES[extensionOf(path)] ?? "application/octet-stream";
 }
 
-/** Natural, segment-by-segment, case-insensitive ordering of page paths. */
+/**
+ * Reading order of page paths, segment by segment. At each shared segment a
+ * file sorts before a folder; otherwise segments compare naturally and
+ * case-insensitively. Case-variant folders (`Ch1`, `ch1`) are told apart by a
+ * plain code-unit comparison so their pages never interleave.
+ */
 export function comparePagePaths(a: string, b: string): number {
   const pa = segments(a);
   const pb = segments(b);
   const shared = Math.min(pa.length, pb.length);
   for (let i = 0; i < shared; i++) {
-    const result = collator.compare(pa[i] as string, pb[i] as string);
+    const partA = pa[i] as string;
+    const partB = pb[i] as string;
+    const fileA = i === pa.length - 1;
+    const fileB = i === pb.length - 1;
+    if (fileA !== fileB) return fileA ? -1 : 1;
+    const result = collator.compare(partA, partB);
     if (result !== 0) return result;
+    if (!fileA && partA !== partB) return partA < partB ? -1 : 1;
   }
-  if (pa.length !== pb.length) return pa.length - pb.length;
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }

@@ -92,6 +92,21 @@ describe("readPage", () => {
     await cbz.close();
   });
 
+  test("a failing read keeps its code when close() happens meanwhile", async () => {
+    const bytes = await bytesOf(
+      await makeCbz([{ path: "a.png", data: randomBytes(2000) }], {
+        compress: false,
+      }),
+    );
+    const at = 30 + "a.png".length + 500;
+    bytes[at] = (bytes[at] ?? 0) ^ 0xff;
+    const cbz = await openCbz(new Blob([bytes]));
+    const promise = cbz.readPage("a.png");
+    const closing = cbz.close();
+    await expect(promise).rejects.toMatchObject({ code: "corrupt-page" });
+    await closing;
+  });
+
   test("closed after close(); close twice is fine", async () => {
     const cbz = await openCbz(await makeCbz(entries));
     await cbz.close();

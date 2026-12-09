@@ -42,6 +42,42 @@ describe("openCbz", () => {
     await cbz.close();
   });
 
+  test("lists ./ paths and keeps the raw path", async () => {
+    const cbz = await openCbz(
+      await makeCbz([
+        { path: "./Ch01/003.jpg" },
+        { path: "./002.jpg" },
+        { path: "./001.jpg" },
+      ]),
+    );
+    expect(cbz.pages.map((p) => p.path)).toEqual([
+      "./001.jpg",
+      "./002.jpg",
+      "./Ch01/003.jpg",
+    ]);
+    await cbz.close();
+  });
+
+  test.each([Number.NaN, -1, Number.POSITIVE_INFINITY])(
+    "rejects maxPageBytes %s with RangeError",
+    async (maxPageBytes) => {
+      const blob = await makeCbz([{ path: "a.png" }]);
+      await expect(openCbz(blob, { maxPageBytes })).rejects.toBeInstanceOf(
+        RangeError,
+      );
+    },
+  );
+
+  test("allows maxPageBytes 0", async () => {
+    const cbz = await openCbz(await makeCbz([{ path: "a.png" }]), {
+      maxPageBytes: 0,
+    });
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "page-too-large",
+    });
+    await cbz.close();
+  });
+
   test("returns no pages for an archive without images", async () => {
     const cbz = await openCbz(
       await makeCbz([{ path: "ComicInfo.xml", data: "<x/>" }]),

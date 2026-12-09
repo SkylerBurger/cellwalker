@@ -4,6 +4,34 @@ import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
 const sorted = (paths: string[]) => [...paths].sort(comparePagePaths);
 
 describe("comparePagePaths", () => {
+  test("sorts ./ paths like their plain equivalents", () => {
+    expect(sorted(["./Ch01/./002.jpg", "./10.jpg", "2.jpg"])).toEqual([
+      "2.jpg",
+      "./10.jpg",
+      "./Ch01/./002.jpg",
+    ]);
+    expect(comparePagePaths("./1.jpg", "1.jpg")).toBeLessThanOrEqual(0);
+  });
+
+  test("puts files before subfolders at each level", () => {
+    expect(sorted(["Ch01/001.jpg", "cover.jpg", "Ch01/Extras/1.jpg"])).toEqual([
+      "cover.jpg",
+      "Ch01/001.jpg",
+      "Ch01/Extras/1.jpg",
+    ]);
+    expect(
+      sorted(["Ch01/Extras/1.jpg", "Ch01/cover.jpg", "Ch01/a.jpg"]),
+    ).toEqual(["Ch01/a.jpg", "Ch01/cover.jpg", "Ch01/Extras/1.jpg"]);
+    expect(sorted(["a/1.jpg", "z.jpg"])).toEqual(["z.jpg", "a/1.jpg"]);
+  });
+
+  test("does not interleave case-variant folders", () => {
+    const paths = ["Ch1/1.jpg", "ch1/1.jpg", "Ch1/2.jpg", "ch1/2.jpg"];
+    const expected = ["Ch1/1.jpg", "Ch1/2.jpg", "ch1/1.jpg", "ch1/2.jpg"];
+    expect(sorted(paths)).toEqual(expected);
+    expect(sorted([...paths].reverse())).toEqual(expected);
+  });
+
   test("sorts numbers naturally", () => {
     expect(sorted(["page10.jpg", "page2.jpg", "page1.jpg"])).toEqual([
       "page1.jpg",
@@ -70,6 +98,8 @@ describe("isPagePath", () => {
     "a.avif",
     "Ch1/001.png",
     "Ch1\\001.png",
+    "./001.jpg",
+    "./Ch01/./001.jpg",
   ])("keeps %s", (p) => expect(isPagePath(p)).toBe(true));
 
   test.each([
@@ -79,6 +109,10 @@ describe("isPagePath", () => {
     "._page1.png",
     ".hidden/x.png",
     "Ch1/.hidden/x.png",
+    "./.DS_Store",
+    "../x.png",
+    "Ch1/../x.png",
+    "./folder/",
     "ComicInfo.xml",
     "Thumbs.db",
     "walkthrough.json",

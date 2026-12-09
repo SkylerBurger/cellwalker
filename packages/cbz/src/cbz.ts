@@ -1,4 +1,11 @@
-import { BlobReader, ZipReader } from "@zip.js/zip.js";
+import {
+  BlobReader,
+  ERR_ENCRYPTED,
+  ERR_UNSUPPORTED_COMPRESSION,
+  ERR_UNSUPPORTED_ENCRYPTION,
+  getSupportedCompressionMethods,
+  ZipReader,
+} from "@zip.js/zip.js";
 import type { Entry, FileEntry } from "@zip.js/zip.js";
 import { parseImageSize } from "./image-size.js";
 import type { PageSize } from "./image-size.js";
@@ -17,20 +24,26 @@ export interface Cbz {
   readonly pages: readonly CbzPage[];
   /**
    * Read one page's bytes. Accepts a page or its path. Rejects with a
-   * `CbzError` (`page-not-found`, `page-too-large`, `corrupt-page`, `closed`).
+   * `CbzError` (`page-not-found`, `page-too-large`, `corrupt-page`,
+   * `unsupported-page`, `closed`). A read already in progress when `close()` is
+   * called finishes normally; only reads started afterwards reject `closed`.
    */
   readPage(page: CbzPage | string): Promise<Blob>;
   /**
    * Read a page's pixel size from its image header, without decoding or
    * extracting the whole page. Resolves `undefined` for unknown formats or
    * unreadable headers. Rejects like `readPage` (`page-not-found`, `closed`,
-   * `corrupt-page`).
+   * `corrupt-page`, `unsupported-page`); reads in progress when `close()` is
+   * called finish normally.
    */
   readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
   close(): Promise<void>;
 }
 
 export const DEFAULT_MAX_PAGE_BYTES = 64 * 1024 * 1024;
+
+/** `readPageSize` gives up if the image header is not found in this many bytes. */
+const MAX_HEADER_BYTES = 1024 * 1024;
 
 export interface OpenCbzOptions {
   /**
@@ -46,6 +59,7 @@ export type CbzErrorCode =
   | "page-not-found"
   | "page-too-large"
   | "corrupt-page"
+  | "unsupported-page"
   | "closed";
 
 export class CbzError extends Error {
@@ -67,6 +81,9 @@ export async function openCbz(
   options: OpenCbzOptions = {},
 ): Promise<Cbz> {
   const maxPageBytes = options.maxPageBytes ?? DEFAULT_MAX_PAGE_BYTES;
+  if (!Number.isFinite(maxPageBytes) || maxPageBytes < 0) {
+    throw new RangeError("maxPageBytes must be a finite number >= 0");
+  }
   const reader = new ZipReader(new BlobReader(blob), {
     useWebWorkers: false,
   });
@@ -79,7 +96,7 @@ export async function openCbz(
     throw new CbzError("invalid-zip", "Not a valid ZIP/CBZ file", { cause });
   }
 
-  // Kept for later stages (reading page bytes by path).
+  // Path -> entry lookup for page reads. If two entries share a path, the last wins.
   const entriesByPath = new Map<string, Entry>();
   for (const entry of entries) {
     if (!entry.directory && isPagePath(entry.filename)) {
@@ -105,7 +122,35 @@ export async function openCbz(
     if (!entry || entry.directory) {
       throw new CbzError("page-not-found", `No page at "${path}"`);
     }
+    if (entry.encrypted) {
+      throw new CbzError("unsupported-page", `Page "${path}" is encrypted`);
+    }
+    const method = getSupportedCompressionMethods().find(
+      (m) => m.compressionMethod === entry.compressionMethod,
+    );
+    if (!method || method.decompression === false) {
+      throw new CbzError(
+        "unsupported-page",
+        `Page "${path}" uses unsupported compression method ${entry.compressionMethod}`,
+      );
+    }
     return { path, entry };
+  }
+
+  function readFailure(path: string, cause: unknown): CbzError {
+    const message = cause instanceof Error ? cause.message : undefined;
+    if (
+      message === ERR_ENCRYPTED ||
+      message === ERR_UNSUPPORTED_ENCRYPTION ||
+      message === ERR_UNSUPPORTED_COMPRESSION
+    ) {
+      return new CbzError("unsupported-page", `Cannot read page "${path}"`, {
+        cause,
+      });
+    }
+    return new CbzError("corrupt-page", `Could not read page "${path}"`, {
+      cause,
+    });
   }
 
   async function readPage(page: CbzPage | string): Promise<Blob> {
@@ -141,10 +186,7 @@ export async function openCbz(
       });
     } catch (cause) {
       if (exceeded) throw tooLarge();
-      if (closed) throw new CbzError("closed", "CBZ is closed", { cause });
-      throw new CbzError("corrupt-page", `Could not read page "${path}"`, {
-        cause,
-      });
+      throw readFailure(path, cause);
     }
     if (exceeded) throw tooLarge();
     return new Blob(chunks as BlobPart[], { type: mimeTypeFor(path) });
@@ -163,7 +205,10 @@ export async function openCbz(
     const writable = new WritableStream<Uint8Array>({
       write(chunk) {
         if (done) return;
-        if (length + chunk.byteLength > maxPageBytes) {
+        if (
+          length + chunk.byteLength >
+          Math.min(maxPageBytes, MAX_HEADER_BYTES)
+        ) {
           done = true;
           controller.abort();
           return;
@@ -195,10 +240,7 @@ export async function openCbz(
       });
     } catch (cause) {
       if (done) return result; // the abort was ours
-      if (closed) throw new CbzError("closed", "CBZ is closed", { cause });
-      throw new CbzError("corrupt-page", `Could not read page "${path}"`, {
-        cause,
-      });
+      throw readFailure(path, cause);
     }
     return result;
   }
