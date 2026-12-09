@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "unreferenced_page",
+      "path": [
+        "pages",
+        1
+      ]
+    }
+  ],
+  "ajv": "valid"
+}

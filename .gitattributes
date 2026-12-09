@@ -1,0 +1,2 @@
+# Fixture bytes are exact on purpose: never convert line endings or touch the BOM.
+packages/format/fixtures/** -text

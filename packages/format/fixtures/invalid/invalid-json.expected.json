@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "invalid_json",
+      "path": []
+    }
+  ]
+}

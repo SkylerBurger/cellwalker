@@ -1,0 +1,1 @@
+{ "format": "cellwalker-walkthrough", "version": "0.1", "pages": [{ "file": "1.jpg", "width": 100, "height": 150 }], "views": [{ "pages": ["1.jpg"], "cells": [] }, { "pages": ["missing.jpg"], "cells": [] }] }

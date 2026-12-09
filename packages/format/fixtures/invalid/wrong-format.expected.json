@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "wrong_format",
+      "path": [
+        "format"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

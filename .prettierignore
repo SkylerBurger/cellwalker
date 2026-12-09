@@ -1,3 +1,7 @@
 dist
 coverage
 pnpm-lock.yaml
+
+# Fixture bytes are exact on purpose (serializer output, a real BOM, and
+# intentionally invalid JSON); Prettier must not touch them.
+packages/format/fixtures

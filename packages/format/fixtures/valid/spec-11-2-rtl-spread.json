@@ -1,0 +1,105 @@
+{
+  "format": "cellwalker-walkthrough",
+  "version": "0.1",
+  "readingDirection": "rtl",
+  "defaults": {
+    "background": "#111111",
+    "transitionMs": 350,
+    "showFullPage": "before"
+  },
+  "pages": [
+    {
+      "file": "009.png",
+      "width": 1200,
+      "height": 1800
+    },
+    {
+      "file": "010.png",
+      "width": 1200,
+      "height": 1800
+    },
+    {
+      "file": "011.png",
+      "width": 1200,
+      "height": 1800
+    }
+  ],
+  "views": [
+    {
+      "id": "p9",
+      "pages": ["009.png"],
+      "showFullPage": "none",
+      "cells": [
+        {
+          "shape": {
+            "type": "rect",
+            "x": 0.33,
+            "y": 0.02,
+            "w": 0.32,
+            "h": 0.4
+          }
+        },
+        {
+          "shape": {
+            "type": "rect",
+            "x": 0.02,
+            "y": 0.02,
+            "w": 0.3,
+            "h": 0.4
+          }
+        },
+        {
+          "shape": {
+            "type": "polygon",
+            "points": [
+              [0.02, 0.44],
+              [0.65, 0.44],
+              [0.65, 0.98],
+              [0.02, 0.9]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "spread-10-11",
+      "pages": ["010.png", "011.png"],
+      "showFullPage": "both",
+      "cells": [
+        {
+          "id": "gutter",
+          "shape": {
+            "type": "polygon",
+            "points": [
+              [0.3, 0.03],
+              [1.31, 0.03],
+              [1.31, 0.45],
+              [0.3, 0.52]
+            ]
+          }
+        },
+        {
+          "shape": {
+            "type": "rect",
+            "x": 0.69,
+            "y": 0.5,
+            "w": 0.62,
+            "h": 0.47
+          }
+        },
+        {
+          "id": "reveal",
+          "shape": {
+            "type": "rect",
+            "x": 0.02,
+            "y": 0.55,
+            "w": 0.64,
+            "h": 0.42
+          },
+          "background": "#ffffff",
+          "transitionMs": 1200
+        }
+      ]
+    }
+  ]
+}

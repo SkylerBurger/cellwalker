@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "duplicate_file",
+      "path": [
+        "pages",
+        1,
+        "file"
+      ]
+    }
+  ],
+  "ajv": "valid"
+}

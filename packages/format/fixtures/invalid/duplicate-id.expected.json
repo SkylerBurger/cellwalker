@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "warning",
+      "code": "duplicate_id",
+      "path": [
+        "views",
+        0,
+        "cells",
+        0,
+        "id"
+      ]
+    }
+  ],
+  "ajv": "valid"
+}

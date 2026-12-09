@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "id_dropped",
+      "path": [
+        "views",
+        0,
+        "cells",
+        0,
+        "id"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}

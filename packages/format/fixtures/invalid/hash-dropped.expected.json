@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "issues": [
+    {
+      "severity": "error",
+      "code": "hash_dropped",
+      "path": [
+        "pages",
+        0,
+        "sha256"
+      ]
+    }
+  ],
+  "ajv": "invalid"
+}
