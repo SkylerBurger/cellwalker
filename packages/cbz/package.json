@@ -17,5 +17,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "^2.25.1"
   }
 }
