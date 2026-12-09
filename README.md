@@ -1,5 +1,7 @@
 # cellwalker
 
+[![CI](https://github.com/SkylerBurger/cellwalker/actions/workflows/ci.yml/badge.svg)](https://github.com/SkylerBurger/cellwalker/actions/workflows/ci.yml)
+
 An open-source, cell-by-cell ("guided view") reader and editor for CBZ comics.
 
 - **Editor**: open a CBZ, draw cell boundaries (box or polygon) on single pages or two-page spreads, set their order, preview, and save.
