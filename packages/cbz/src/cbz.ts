@@ -1,5 +1,7 @@
 import { BlobReader, ZipReader } from "@zip.js/zip.js";
-import type { Entry } from "@zip.js/zip.js";
+import type { Entry, FileEntry } from "@zip.js/zip.js";
+import { parseImageSize } from "./image-size.js";
+import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
 
 export interface CbzPage {
@@ -18,6 +20,13 @@ export interface Cbz {
    * `CbzError` (`page-not-found`, `page-too-large`, `corrupt-page`, `closed`).
    */
   readPage(page: CbzPage | string): Promise<Blob>;
+  /**
+   * Read a page's pixel size from its image header, without decoding or
+   * extracting the whole page. Resolves `undefined` for unknown formats or
+   * unreadable headers. Rejects like `readPage` (`page-not-found`, `closed`,
+   * `corrupt-page`).
+   */
+  readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
   close(): Promise<void>;
 }
 
@@ -89,13 +98,18 @@ export async function openCbz(
 
   let closed = false;
 
-  async function readPage(page: CbzPage | string): Promise<Blob> {
+  function lookup(page: CbzPage | string): { path: string; entry: FileEntry } {
     if (closed) throw new CbzError("closed", "CBZ is closed");
     const path = typeof page === "string" ? page : page.path;
     const entry = entriesByPath.get(path);
     if (!entry || entry.directory) {
       throw new CbzError("page-not-found", `No page at "${path}"`);
     }
+    return { path, entry };
+  }
+
+  async function readPage(page: CbzPage | string): Promise<Blob> {
+    const { path, entry } = lookup(page);
     const tooLarge = () =>
       new CbzError(
         "page-too-large",
@@ -136,9 +150,63 @@ export async function openCbz(
     return new Blob(chunks as BlobPart[], { type: mimeTypeFor(path) });
   }
 
+  async function readPageSize(
+    page: CbzPage | string,
+  ): Promise<PageSize | undefined> {
+    const { path, entry } = lookup(page);
+
+    let buffer = new Uint8Array(64 * 1024);
+    let length = 0;
+    let result: PageSize | undefined;
+    let done = false;
+    const controller = new AbortController();
+    const writable = new WritableStream<Uint8Array>({
+      write(chunk) {
+        if (done) return;
+        if (length + chunk.byteLength > maxPageBytes) {
+          done = true;
+          controller.abort();
+          return;
+        }
+        if (length + chunk.byteLength > buffer.byteLength) {
+          const grown = new Uint8Array(
+            Math.max(buffer.byteLength * 2, length + chunk.byteLength),
+          );
+          grown.set(buffer.subarray(0, length));
+          buffer = grown;
+        }
+        buffer.set(chunk, length);
+        length += chunk.byteLength;
+        const parsed = parseImageSize(buffer.subarray(0, length));
+        if (parsed !== "need-more") {
+          result = parsed;
+          done = true;
+          controller.abort();
+        }
+      },
+    });
+
+    try {
+      // No CRC check: stopping early on purpose means it can never complete.
+      await entry.getData(writable, {
+        checkCrc32: false,
+        useWebWorkers: false,
+        signal: controller.signal,
+      });
+    } catch (cause) {
+      if (done) return result; // the abort was ours
+      if (closed) throw new CbzError("closed", "CBZ is closed", { cause });
+      throw new CbzError("corrupt-page", `Could not read page "${path}"`, {
+        cause,
+      });
+    }
+    return result;
+  }
+
   return {
     pages,
     readPage,
+    readPageSize,
     close: () => {
       closed = true;
       return reader.close();

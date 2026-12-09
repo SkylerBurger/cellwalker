@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { CbzError, DEFAULT_MAX_PAGE_BYTES, openCbz } from "./index.js";
 import { makeCbz } from "./test/make-cbz.js";
-
-function randomBytes(length: number): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(new ArrayBuffer(length));
-  for (let offset = 0; offset < length; offset += 65536) {
-    crypto.getRandomValues(out.subarray(offset, offset + 65536));
-  }
-  return out;
-}
+import { randomBytes, SpyBlob } from "./test/spy-blob.js";
 
 async function bytesOf(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await blob.arrayBuffer());
@@ -120,22 +113,6 @@ describe("readPage", () => {
     await cbz.close();
   });
 });
-
-class SpyBlob extends Blob {
-  readonly ranges: [number, number][] = [];
-  constructor(parts: BlobPart[]) {
-    super(parts);
-  }
-  get sliced(): number {
-    return this.ranges.reduce((sum, [a, b]) => sum + (b - a), 0);
-  }
-  override slice(start?: number, end?: number, type?: string): Blob {
-    const s = start ?? 0;
-    const e = Math.min(end ?? this.size, this.size);
-    this.ranges.push([s, e]);
-    return super.slice(start, end, type);
-  }
-}
 
 describe("laziness", () => {
   test("reads only the requested page's bytes", async () => {
