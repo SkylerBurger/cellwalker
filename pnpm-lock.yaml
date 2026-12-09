@@ -268,7 +268,11 @@ importers:
 
   packages/cbz: {}
 
-  packages/format: {}
+  packages/format:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/geometry: {}
 
