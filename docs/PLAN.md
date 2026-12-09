@@ -96,7 +96,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 
 ## Open Questions
 
-- ZIP library for `cbz` (zip.js preferred for lazy random access; confirm in CW-6).
+- Decided in CW-6: zip.js (lazy `BlobReader`) for `cbz`.
 - Native file access on mobile without loading the whole CBZ (investigate in the Capacitor spike, CW-18).
 
 ## License and Visibility

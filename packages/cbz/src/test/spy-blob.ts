@@ -1,7 +1,13 @@
 /**
- * A Blob that records every byte range sliced from it. zip.js slices an
- * entry's whole data range up front and then consumes it lazily as a stream,
- * so `streamed` counts the bytes actually pulled out of those slices.
+ * A Blob that records every byte range sliced from it.
+ *
+ * - `sliced` is the total of all requested ranges: an upper bound on the
+ *   bytes read. zip.js slices the ZIP tail, the central directory and each
+ *   entry's data range this way.
+ * - `streamed` counts bytes actually pulled when a slice is consumed via
+ *   `stream()`. zip.js streams entry data (getData) through such a slice,
+ *   but reads the tail and central directory with `arrayBuffer()`, which
+ *   this counter does not see.
  */
 export class SpyBlob extends Blob {
   streamed = 0;

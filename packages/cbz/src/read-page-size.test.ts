@@ -105,6 +105,7 @@ describe("readPageSize", () => {
     // writable 256 KiB chunks (the header is in the first) and buffers a few
     // more 64 KiB pulls ahead (observed: 832 KiB) before the abort lands.
     // Allow up to 1 MiB, half of the 2 MiB page.
+    expect(extra).toBeGreaterThan(0); // the stream path really ran
     expect(extra).toBeLessThanOrEqual(1024 * 1024);
     expect(extra).toBeLessThan(page.length);
     await cbz.close();
