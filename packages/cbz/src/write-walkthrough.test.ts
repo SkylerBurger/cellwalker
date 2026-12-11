@@ -135,6 +135,26 @@ describe("writeWalkthrough", () => {
     await cbz.close();
   });
 
+  test("replaces every root case-variant with one lowercase entry", async () => {
+    const cbz = await openCbz(
+      await makeCbz([
+        ...baseEntries,
+        { path: "Walkthrough.JSON", data: '{"old":1}' },
+        { path: "WALKTHROUGH.json", data: '{"old":2}' },
+      ]),
+    );
+    const out = await cbz.writeWalkthrough(walkthrough());
+    const { names } = await rawEntries(out);
+    expect(names.filter((n) => n.toLowerCase() === "walkthrough.json")).toEqual(
+      ["walkthrough.json"],
+    );
+    expect(names).toContain("extras/walkthrough.json");
+    const { cbz: back, result } = await readBack(out);
+    expect(result?.ok).toBe(true);
+    await back.close();
+    await cbz.close();
+  });
+
   test("preserves the archive comment", async () => {
     const cbz = await openCbz(
       await makeCbz(baseEntries, { comment: "hello comment" }),

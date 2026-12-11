@@ -12,7 +12,7 @@ import {
 import type { Entry, FileEntry } from "@zip.js/zip.js";
 import { parseWalkthrough, serializeWalkthrough } from "@cellwalker/format";
 import type { ParseResult, Walkthrough } from "@cellwalker/format";
-import { WALKTHROUGH_ENTRY } from "./constants.js";
+import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
 import type { PageSize } from "./image-size.js";
@@ -53,13 +53,15 @@ export interface Cbz {
    */
   readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
   /**
-   * True if the archive has a file entry named exactly `walkthrough.json` at
-   * the root. Nested or differently cased names do not count. Safe to call
-   * after `close()`.
+   * True if the archive has a file entry at the root whose name is
+   * `walkthrough.json` under ASCII case folding (spec 2.1). Nested names do
+   * not count. Safe to call after `close()`.
    */
   hasWalkthrough(): boolean;
   /**
-   * Read and parse the root `walkthrough.json`. Resolves `undefined` when
+   * Read and parse the root `walkthrough.json` entry, matched case-insensitively.
+   * If several root variants exist, the exact `walkthrough.json` is used,
+   * otherwise the first in central-directory order. Resolves `undefined` when
    * there is no such entry. Unreadable JSON or invalid content resolves to the
    * format package's failure `ParseResult` rather than throwing. Rejects with a
    * `CbzError` (`page-too-large` if the entry exceeds the page size limit,
@@ -69,10 +71,10 @@ export interface Cbz {
   readWalkthrough(): Promise<ParseResult | undefined>;
   /**
    * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
-   * CBZ is not modified. Every other entry (pages, `ComicInfo.xml`, nested or
-   * differently cased `walkthrough.json`, directories) and the archive comment
-   * are copied as-is, without recompression. An existing root
-   * `walkthrough.json` is replaced. Unless `options.fingerprints` is `false`,
+   * CBZ is not modified. Every other entry (pages, `ComicInfo.xml`, nested
+   * `walkthrough.json`, directories) and the archive comment are copied as-is,
+   * without recompression. Every root `walkthrough.json` entry, whatever its
+   * case, is dropped and replaced by the single lowercase `walkthrough.json`. Unless `options.fingerprints` is `false`,
    * the `sha256` of every entry in `walkthrough.pages` is recomputed with
    * `hashPage` on a copy; the argument is never mutated. Rejects with a
    * `CbzError`: `closed`, the `hashPage` codes (`page-not-found` for a
@@ -171,9 +173,13 @@ export async function openCbz(
       uncompressedSize: entry.uncompressedSize,
     }));
 
-  const walkthroughEntry = entries.find(
-    (entry) => !entry.directory && entry.filename === WALKTHROUGH_ENTRY,
+  // Root case-variants match (spec 2.1); the exact name wins, else the first.
+  const walkthroughEntries = entries.filter(
+    (entry) => !entry.directory && isWalkthroughPath(entry.filename),
   );
+  const walkthroughEntry =
+    walkthroughEntries.find((entry) => entry.filename === WALKTHROUGH_ENTRY) ??
+    walkthroughEntries[0];
 
   // Raw archive comment, copied into written CBZs (zip.js does not copy it).
   const archiveComment = reader.comment;
@@ -270,8 +276,9 @@ export async function openCbz(
   async function readWalkthrough(): Promise<ParseResult | undefined> {
     if (closed) throw new CbzError("closed", "CBZ is closed");
     if (!walkthroughEntry || walkthroughEntry.directory) return undefined;
-    ensureReadable(WALKTHROUGH_ENTRY, walkthroughEntry);
-    const chunks = await readChunks(WALKTHROUGH_ENTRY, walkthroughEntry);
+    const name = walkthroughEntry.filename;
+    ensureReadable(name, walkthroughEntry);
+    const chunks = await readChunks(name, walkthroughEntry);
     // ignoreBOM keeps a leading BOM so the parser can report it (spec 2.4).
     const bytes = new Uint8Array(
       await new Blob(chunks as BlobPart[]).arrayBuffer(),
@@ -304,7 +311,7 @@ export async function openCbz(
       });
       await writer.appendZip(new BlobReader(blob), {
         filter: (entry) =>
-          entry.directory || entry.filename !== WALKTHROUGH_ENTRY,
+          entry.directory || !isWalkthroughPath(entry.filename),
         readerOptions: { useWebWorkers: false },
       });
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {

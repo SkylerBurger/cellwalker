@@ -74,8 +74,22 @@ describe("walkthrough entry", () => {
     await cbz.close();
   });
 
-  test.each(["extras/walkthrough.json", "Walkthrough.JSON"])(
-    "%s is ignored",
+  test("a root entry is matched case-insensitively", async () => {
+    const cbz = await openCbz(
+      await makeCbz([
+        { path: "001.jpg" },
+        { path: "Walkthrough.JSON", data: validText },
+      ]),
+    );
+    expect(cbz.hasWalkthrough()).toBe(true);
+    const result = await cbz.readWalkthrough();
+    expect(result?.ok).toBe(true);
+    expect(cbz.pages.map((p) => p.path)).toEqual(["001.jpg"]);
+    await cbz.close();
+  });
+
+  test.each(["extras/walkthrough.json", "Extras/Walkthrough.JSON"])(
+    "nested %s is ignored",
     async (path) => {
       const cbz = await openCbz(
         await makeCbz([{ path: "001.jpg" }, { path, data: validText }]),
@@ -85,6 +99,37 @@ describe("walkthrough entry", () => {
       await cbz.close();
     },
   );
+
+  test("the exact name wins over a root case-variant", async () => {
+    for (const order of [
+      ["WALKTHROUGH.json", "walkthrough.json"],
+      ["walkthrough.json", "WALKTHROUGH.json"],
+    ]) {
+      const cbz = await openCbz(
+        await makeCbz(
+          order.map((path) => ({
+            path,
+            data: path === "walkthrough.json" ? validText : "{ nope",
+          })),
+        ),
+      );
+      const result = await cbz.readWalkthrough();
+      expect(result?.ok).toBe(true);
+      await cbz.close();
+    }
+  });
+
+  test("without the exact name the first root variant is used", async () => {
+    const cbz = await openCbz(
+      await makeCbz([
+        { path: "Walkthrough.json", data: validText },
+        { path: "WALKTHROUGH.JSON", data: "{ nope" },
+      ]),
+    );
+    const result = await cbz.readWalkthrough();
+    expect(result?.ok).toBe(true);
+    await cbz.close();
+  });
 
   test("a directory named walkthrough.json does not count", async () => {
     const cbz = await openCbz(await makeCbz([{ path: "walkthrough.json/" }]));
