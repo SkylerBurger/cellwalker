@@ -10,6 +10,7 @@ import type { Entry, FileEntry } from "@zip.js/zip.js";
 import { parseWalkthrough } from "@cellwalker/format";
 import type { ParseResult } from "@cellwalker/format";
 import { WALKTHROUGH_ENTRY } from "./constants.js";
+import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
 import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
@@ -32,6 +33,14 @@ export interface Cbz {
    * called finishes normally; only reads started afterwards reject `closed`.
    */
   readPage(page: CbzPage | string): Promise<Blob>;
+  /**
+   * Lowercase hex SHA-256 of a page's uncompressed bytes, as used by the
+   * walkthrough `sha256` field. Accepts a page or its path. Reads the page
+   * like `readPage`, so it rejects with the same `CbzError`s (`page-not-found`,
+   * `page-too-large`, `corrupt-page`, `unsupported-page`, `closed`); a read in
+   * progress when `close()` is called finishes normally.
+   */
+  hashPage(page: CbzPage | string): Promise<string>;
   /**
    * Read a page's pixel size from its image header, without decoding or
    * extracting the whole page. Resolves `undefined` for unknown formats or
@@ -238,6 +247,10 @@ export async function openCbz(
     );
   }
 
+  async function hashPage(page: CbzPage | string): Promise<string> {
+    return sha256Hex(await readPage(page));
+  }
+
   async function readPageSize(
     page: CbzPage | string,
   ): Promise<PageSize | undefined> {
@@ -295,6 +308,7 @@ export async function openCbz(
     pages,
     readPage,
     readPageSize,
+    hashPage,
     hasWalkthrough: () => walkthroughEntry !== undefined,
     readWalkthrough,
     close: () => {
