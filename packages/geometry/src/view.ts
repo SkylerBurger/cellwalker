@@ -52,7 +52,6 @@ export function layoutView(
   });
 
   const scaled = pageSizes.map((s) => s.width / s.height);
-  const total = scaled.reduce((a, b) => a + b, 0);
 
   // Walk pages in on-screen order (left to right) accumulating offsets.
   const screenOrder = pageSizes.map((_, i) => i);
@@ -65,7 +64,7 @@ export function layoutView(
   }
 
   return {
-    width: total,
+    width: acc,
     pages: pageSizes.map((s, i) => ({
       pageIndex: i,
       offsetX: offsets[i]!,

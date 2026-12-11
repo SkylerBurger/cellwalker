@@ -150,4 +150,26 @@ describe("pageToView / viewToPage", () => {
     expect(() => pageToView(l, -1, 0, 0)).toThrow(RangeError);
     expect(() => pageToView(l, 0.5, 0, 0)).toThrow(RangeError);
   });
+
+  it.each(["ltr", "rtl"] as const)(
+    "closes the rightmost page at exactly W with 3 pages (%s)",
+    (direction) => {
+      const l = layoutView(
+        [
+          { width: 1, height: 10 },
+          { width: 2, height: 10 },
+          { width: 3, height: 10 },
+        ],
+        direction,
+      );
+      const rightmost = l.pages.reduce((a, b) =>
+        b.offsetX > a.offsetX ? b : a,
+      );
+      expect(rightmost.offsetX + rightmost.scaledWidth).toBe(l.width);
+      const hit = viewToPage(l, l.width, 0.5);
+      expect(hit).not.toBeNull();
+      expect(hit!.pageIndex).toBe(rightmost.pageIndex);
+      expect(hit!.px).toBeCloseTo(rightmost.width);
+    },
+  );
 });
