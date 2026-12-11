@@ -9,6 +9,8 @@ import type { Walkthrough } from "@cellwalker/format";
 import { openCbz } from "./cbz.js";
 import type { CbzError } from "./cbz.js";
 import { makeCbz } from "./test/make-cbz.js";
+import { renameEntry } from "./test/rename-entries.js";
+import { SpyBlob } from "./test/spy-blob.js";
 
 const sha = (c: string) => c.repeat(64);
 
@@ -215,6 +217,84 @@ describe("writeWalkthrough", () => {
         cbz.writeWalkthrough(walkthrough(), { fingerprints: false }),
       ).resolves.toBeInstanceOf(Blob);
       await cbz.close();
+    });
+  });
+
+  test("an invalid walkthrough rejects invalid-walkthrough before any page is read", async () => {
+    const spy = new SpyBlob([await makeCbz(baseEntries)]);
+    const cbz = await openCbz(spy);
+    const sliced = spy.ranges.length;
+    const invalid = walkthrough();
+    // The schema has no cross-reference check; use a view with no pages.
+    invalid.views = [{ id: "v", pages: [], cells: [] }];
+    await expect(cbz.writeWalkthrough(invalid)).rejects.toMatchObject({
+      name: "CbzError",
+      code: "invalid-walkthrough",
+      cause: expect.anything() as unknown,
+    } satisfies Partial<CbzError>);
+    // No page (or anything else) was sliced from the source.
+    expect(spy.ranges).toHaveLength(sliced);
+    // Control: a valid write does read the source.
+    await cbz.writeWalkthrough(walkthrough());
+    expect(spy.ranges.length).toBeGreaterThan(sliced);
+    await cbz.close();
+  });
+
+  describe("duplicated filenames", () => {
+    async function duplicated() {
+      const first = new Uint8Array(3000).fill(1);
+      const last = new Uint8Array(2500).fill(2);
+      const blob = await makeCbz([
+        { path: "001.jpg", data: first },
+        { path: "001.jp_", data: last, store: true },
+        { path: "002.png", data: new Uint8Array([9, 8, 7]) },
+        { path: "ComicInfo.xml", data: "<ComicInfo>first</ComicInfo>" },
+        { path: "ComicInfo.xm_", data: "<ComicInfo>last!</ComicInfo>" },
+        { path: "extras/" },
+        { path: "extra_/" },
+      ]);
+      let out = await renameEntry(blob, "001.jp_", "001.jpg");
+      out = await renameEntry(out, "ComicInfo.xm_", "ComicInfo.xml");
+      out = await renameEntry(out, "extra_/", "extras/");
+      return { blob: out, first, last };
+    }
+
+    test("keeps only the last copy of each name", async () => {
+      const { blob, last } = await duplicated();
+      const source = await openCbz(blob);
+      expect(
+        (await rawEntries(blob)).names.filter((n) => n === "001.jpg"),
+      ).toHaveLength(2);
+      const out = await source.writeWalkthrough(walkthrough());
+
+      const after = await rawEntries(out);
+      for (const name of ["001.jpg", "ComicInfo.xml", "extras/"]) {
+        expect(
+          after.names.filter((n) => n === name),
+          name,
+        ).toHaveLength(1);
+      }
+      // The surviving copy is the last one: raw bytes and decompressed bytes.
+      const page = after.map.get("001.jpg")!;
+      expect(page.data).toEqual(last);
+      expect(page.raw).toEqual(last); // stored, so raw === data
+      expect(
+        new TextDecoder().decode(after.map.get("ComicInfo.xml")!.data),
+      ).toBe("<ComicInfo>last!</ComicInfo>");
+
+      const back = await openCbz(out);
+      expect(back.pages.map((p) => p.path)).toEqual(
+        source.pages.map((p) => p.path),
+      );
+      for (const p of source.pages) {
+        expect(
+          new Uint8Array(await (await back.readPage(p.path)).arrayBuffer()),
+        ).toEqual(
+          new Uint8Array(await (await source.readPage(p.path)).arrayBuffer()),
+        );
+      }
+      await source.close();
+      await back.close();
     });
   });
 

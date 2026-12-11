@@ -10,7 +10,11 @@ import {
   ZipWriter,
 } from "@zip.js/zip.js";
 import type { Entry, FileEntry } from "@zip.js/zip.js";
-import { parseWalkthrough, serializeWalkthrough } from "@cellwalker/format";
+import {
+  parseWalkthrough,
+  serializeWalkthrough,
+  WalkthroughSchema,
+} from "@cellwalker/format";
 import type { ParseResult, Walkthrough } from "@cellwalker/format";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
@@ -73,11 +77,14 @@ export interface Cbz {
    * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
    * CBZ is not modified. Every other entry (pages, `ComicInfo.xml`, nested
    * `walkthrough.json`, directories) and the archive comment are copied as-is,
-   * without recompression. Every root `walkthrough.json` entry, whatever its
-   * case, is dropped and replaced by the single lowercase `walkthrough.json`. Unless `options.fingerprints` is `false`,
-   * the `sha256` of every entry in `walkthrough.pages` is recomputed with
-   * `hashPage` on a copy; the argument is never mutated. Rejects with a
-   * `CbzError`: `closed`, the `hashPage` codes (`page-not-found` for a
+   * without recompression. If several entries share a filename, only the last
+   * copy is kept (as when reading). Every root `walkthrough.json` entry,
+   * whatever its case, is dropped and replaced by the single lowercase
+   * `walkthrough.json`. The walkthrough is validated first, before any page is
+   * read. Unless `options.fingerprints` is `false`, the `sha256` of every
+   * entry in `walkthrough.pages` is recomputed with `hashPage` on a copy; the
+   * argument is never mutated. Rejects with a `CbzError`: `closed`,
+   * `invalid-walkthrough` (nothing is read or written), the `hashPage` codes (`page-not-found` for a
    * fingerprinted page missing from the CBZ, and so on), or `write-failed` if
    * building the archive fails. Hashing reads through the open reader, so
    * `close()` during a write makes later page reads reject `closed`; calling
@@ -120,6 +127,7 @@ export type CbzErrorCode =
   | "corrupt-page"
   | "unsupported-page"
   | "closed"
+  | "invalid-walkthrough"
   | "write-failed";
 
 export class CbzError extends Error {
@@ -172,6 +180,12 @@ export async function openCbz(
       mimeType: mimeTypeFor(entry.filename),
       uncompressedSize: entry.uncompressedSize,
     }));
+
+  // Every entry (files and directories) with a duplicated name loses to the
+  // last one; keyed by local-header offset, which is unique per entry.
+  const lastOffsetByName = new Map<string, number>();
+  for (const entry of entries)
+    lastOffsetByName.set(entry.filename, entry.offset);
 
   // Root case-variants match (spec 2.1); the exact name wins, else the first.
   const walkthroughEntries = entries.filter(
@@ -294,6 +308,19 @@ export async function openCbz(
   ): Promise<Blob> {
     if (closed) throw new CbzError("closed", "CBZ is closed");
 
+    // Validate before reading (hashing) any page.
+    const checked = WalkthroughSchema.safeParse(walkthrough);
+    if (!checked.success) {
+      const details = checked.error.issues
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+        .join("; ");
+      throw new CbzError(
+        "invalid-walkthrough",
+        `Cannot write an invalid walkthrough: ${details}`,
+        { cause: checked.error },
+      );
+    }
+
     let output = walkthrough;
     if (options.fingerprints !== false) {
       // Sequential on purpose: hash one page at a time to bound memory.
@@ -311,7 +338,8 @@ export async function openCbz(
       });
       await writer.appendZip(new BlobReader(blob), {
         filter: (entry) =>
-          entry.directory || !isWalkthroughPath(entry.filename),
+          lastOffsetByName.get(entry.filename) === entry.offset &&
+          (entry.directory || !isWalkthroughPath(entry.filename)),
         readerOptions: { useWebWorkers: false },
       });
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {

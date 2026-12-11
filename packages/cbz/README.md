@@ -74,13 +74,16 @@ a readable ZIP.
 - Replaces every root `walkthrough.json` entry, whatever its case, with one
   lowercase `walkthrough.json`, or adds one. Every other entry (pages,
   `ComicInfo.xml`, directories, nested `walkthrough.json` files) and the
-  archive comment are copied raw, without recompression.
+  archive comment are copied raw, without recompression. If several entries
+  share a filename, only the last copy is kept (matching how pages are read).
+- Validates `walkthrough` with the format package's schema first, before any
+  page is read; an invalid one rejects with `invalid-walkthrough`.
 - Unless `fingerprints` is `false`, it recomputes `sha256` for every page in
   `walkthrough.pages` with `hashPage`, one page at a time, on a copy; the
   argument is not mutated. With `fingerprints: false` the walkthrough is
   written as given.
 - Resolves a `Blob`; a streaming output is not offered yet.
-- Rejects with `closed`, the `hashPage` codes (such as `page-not-found` for a
+- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes (such as `page-not-found` for a
   listed page missing from the CBZ), or `write-failed` if building the archive
   fails. Do not call `close()` while a write is in progress.
 
@@ -107,15 +110,16 @@ image.
 An `Error` with a `code: CbzErrorCode`. The original error, if any, is in
 `cause`.
 
-| Code               | When                                                                                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid-zip`      | `openCbz`: the blob is not a valid ZIP.                                                                                                               |
-| `page-not-found`   | `readPage` / `readPageSize`: no page has that path.                                                                                                   |
-| `page-too-large`   | `readPage`: the page is over `maxPageBytes`, by its declared size or while extracting.                                                                |
-| `corrupt-page`     | `readPage` / `readPageSize`: the entry could not be extracted, or its CRC is wrong.                                                                   |
-| `unsupported-page` | `readPage` / `readPageSize`: the entry is encrypted or uses a compression method zip.js cannot decompress (it handles stored, deflate and deflate64). |
-| `closed`           | A read started after `close()`.                                                                                                                       |
-| `write-failed`     | `writeWalkthrough`: building the new archive failed.                                                                                                  |
+| Code                  | When                                                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid-zip`         | `openCbz`: the blob is not a valid ZIP.                                                                                                               |
+| `page-not-found`      | `readPage` / `readPageSize`: no page has that path.                                                                                                   |
+| `page-too-large`      | `readPage`: the page is over `maxPageBytes`, by its declared size or while extracting.                                                                |
+| `corrupt-page`        | `readPage` / `readPageSize`: the entry could not be extracted, or its CRC is wrong.                                                                   |
+| `unsupported-page`    | `readPage` / `readPageSize`: the entry is encrypted or uses a compression method zip.js cannot decompress (it handles stored, deflate and deflate64). |
+| `closed`              | A read started after `close()`.                                                                                                                       |
+| `invalid-walkthrough` | `writeWalkthrough`: the walkthrough fails the format schema (`cause` is the Zod error with the issues); no page is read.                              |
+| `write-failed`        | `writeWalkthrough`: building the new archive failed.                                                                                                  |
 
 ## Which entries are pages
 
