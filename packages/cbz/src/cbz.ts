@@ -7,6 +7,9 @@ import {
   ZipReader,
 } from "@zip.js/zip.js";
 import type { Entry, FileEntry } from "@zip.js/zip.js";
+import { parseWalkthrough } from "@cellwalker/format";
+import type { ParseResult } from "@cellwalker/format";
+import { WALKTHROUGH_ENTRY } from "./constants.js";
 import { parseImageSize } from "./image-size.js";
 import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
@@ -37,6 +40,21 @@ export interface Cbz {
    * called finish normally.
    */
   readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
+  /**
+   * True if the archive has a file entry named exactly `walkthrough.json` at
+   * the root. Nested or differently cased names do not count. Safe to call
+   * after `close()`.
+   */
+  hasWalkthrough(): boolean;
+  /**
+   * Read and parse the root `walkthrough.json`. Resolves `undefined` when
+   * there is no such entry. Unreadable JSON or invalid content resolves to the
+   * format package's failure `ParseResult` rather than throwing. Rejects with a
+   * `CbzError` (`page-too-large` if the entry exceeds the page size limit,
+   * `corrupt-page`, `unsupported-page`, `closed`); reads in progress when
+   * `close()` is called finish normally.
+   */
+  readWalkthrough(): Promise<ParseResult | undefined>;
   close(): Promise<void>;
 }
 
@@ -113,6 +131,10 @@ export async function openCbz(
       uncompressedSize: entry.uncompressedSize,
     }));
 
+  const walkthroughEntry = entries.find(
+    (entry) => !entry.directory && entry.filename === WALKTHROUGH_ENTRY,
+  );
+
   let closed = false;
 
   function lookup(page: CbzPage | string): { path: string; entry: FileEntry } {
@@ -122,6 +144,11 @@ export async function openCbz(
     if (!entry || entry.directory) {
       throw new CbzError("page-not-found", `No page at "${path}"`);
     }
+    ensureReadable(path, entry);
+    return { path, entry };
+  }
+
+  function ensureReadable(path: string, entry: FileEntry): void {
     if (entry.encrypted) {
       throw new CbzError("unsupported-page", `Page "${path}" is encrypted`);
     }
@@ -134,7 +161,6 @@ export async function openCbz(
         `Page "${path}" uses unsupported compression method ${entry.compressionMethod}`,
       );
     }
-    return { path, entry };
   }
 
   function readFailure(path: string, cause: unknown): CbzError {
@@ -155,6 +181,12 @@ export async function openCbz(
 
   async function readPage(page: CbzPage | string): Promise<Blob> {
     const { path, entry } = lookup(page);
+    const chunks = await readChunks(path, entry);
+    return new Blob(chunks as BlobPart[], { type: mimeTypeFor(path) });
+  }
+
+  /** Extract an entry's bytes, enforcing `maxPageBytes` and the CRC. */
+  async function readChunks(path: string, entry: FileEntry) {
     const tooLarge = () =>
       new CbzError(
         "page-too-large",
@@ -189,7 +221,21 @@ export async function openCbz(
       throw readFailure(path, cause);
     }
     if (exceeded) throw tooLarge();
-    return new Blob(chunks as BlobPart[], { type: mimeTypeFor(path) });
+    return chunks;
+  }
+
+  async function readWalkthrough(): Promise<ParseResult | undefined> {
+    if (closed) throw new CbzError("closed", "CBZ is closed");
+    if (!walkthroughEntry || walkthroughEntry.directory) return undefined;
+    ensureReadable(WALKTHROUGH_ENTRY, walkthroughEntry);
+    const chunks = await readChunks(WALKTHROUGH_ENTRY, walkthroughEntry);
+    // ignoreBOM keeps a leading BOM so the parser can report it (spec 2.4).
+    const bytes = new Uint8Array(
+      await new Blob(chunks as BlobPart[]).arrayBuffer(),
+    );
+    return parseWalkthrough(
+      new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+    );
   }
 
   async function readPageSize(
@@ -249,6 +295,8 @@ export async function openCbz(
     pages,
     readPage,
     readPageSize,
+    hasWalkthrough: () => walkthroughEntry !== undefined,
+    readWalkthrough,
     close: () => {
       closed = true;
       return reader.close();

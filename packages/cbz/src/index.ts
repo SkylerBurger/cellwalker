@@ -1,4 +1,4 @@
-export const WALKTHROUGH_ENTRY = "walkthrough.json";
+export { WALKTHROUGH_ENTRY } from "./constants.js";
 
 export { openCbz, CbzError, DEFAULT_MAX_PAGE_BYTES } from "./cbz.js";
 export type { Cbz, CbzPage, CbzErrorCode, OpenCbzOptions } from "./cbz.js";
