@@ -1,14 +1,17 @@
 import {
   BlobReader,
+  BlobWriter,
   ERR_ENCRYPTED,
   ERR_UNSUPPORTED_COMPRESSION,
   ERR_UNSUPPORTED_ENCRYPTION,
   getSupportedCompressionMethods,
+  Uint8ArrayReader,
   ZipReader,
+  ZipWriter,
 } from "@zip.js/zip.js";
 import type { Entry, FileEntry } from "@zip.js/zip.js";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { ParseResult } from "@cellwalker/format";
+import { parseWalkthrough, serializeWalkthrough } from "@cellwalker/format";
+import type { ParseResult, Walkthrough } from "@cellwalker/format";
 import { WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
@@ -64,7 +67,34 @@ export interface Cbz {
    * `close()` is called finish normally.
    */
   readWalkthrough(): Promise<ParseResult | undefined>;
+  /**
+   * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
+   * CBZ is not modified. Every other entry (pages, `ComicInfo.xml`, nested or
+   * differently cased `walkthrough.json`, directories) and the archive comment
+   * are copied as-is, without recompression. An existing root
+   * `walkthrough.json` is replaced. Unless `options.fingerprints` is `false`,
+   * the `sha256` of every entry in `walkthrough.pages` is recomputed with
+   * `hashPage` on a copy; the argument is never mutated. Rejects with a
+   * `CbzError`: `closed`, the `hashPage` codes (`page-not-found` for a
+   * fingerprinted page missing from the CBZ, and so on), or `write-failed` if
+   * building the archive fails. Hashing reads through the open reader, so
+   * `close()` during a write makes later page reads reject `closed`; calling
+   * `close()` while a write is in progress is not supported.
+   */
+  writeWalkthrough(
+    walkthrough: Walkthrough,
+    options?: WriteWalkthroughOptions,
+  ): Promise<Blob>;
   close(): Promise<void>;
+}
+
+export interface WriteWalkthroughOptions {
+  /**
+   * Recompute the `sha256` of every page the walkthrough lists, overwriting
+   * any existing value. When `false`, the walkthrough is written exactly as
+   * given. Defaults to `true`.
+   */
+  fingerprints?: boolean;
 }
 
 export const DEFAULT_MAX_PAGE_BYTES = 64 * 1024 * 1024;
@@ -87,7 +117,8 @@ export type CbzErrorCode =
   | "page-too-large"
   | "corrupt-page"
   | "unsupported-page"
-  | "closed";
+  | "closed"
+  | "write-failed";
 
 export class CbzError extends Error {
   readonly code: CbzErrorCode;
@@ -143,6 +174,9 @@ export async function openCbz(
   const walkthroughEntry = entries.find(
     (entry) => !entry.directory && entry.filename === WALKTHROUGH_ENTRY,
   );
+
+  // Raw archive comment, copied into written CBZs (zip.js does not copy it).
+  const archiveComment = reader.comment;
 
   let closed = false;
 
@@ -247,6 +281,41 @@ export async function openCbz(
     );
   }
 
+  async function writeWalkthrough(
+    walkthrough: Walkthrough,
+    options: WriteWalkthroughOptions = {},
+  ): Promise<Blob> {
+    if (closed) throw new CbzError("closed", "CBZ is closed");
+
+    let output = walkthrough;
+    if (options.fingerprints !== false) {
+      // Sequential on purpose: hash one page at a time to bound memory.
+      const pages: Walkthrough["pages"] = [];
+      for (const page of walkthrough.pages) {
+        pages.push({ ...page, sha256: await hashPage(page.file) });
+      }
+      output = { ...walkthrough, pages };
+    }
+    const json = new TextEncoder().encode(serializeWalkthrough(output));
+
+    try {
+      const writer = new ZipWriter(new BlobWriter("application/zip"), {
+        useWebWorkers: false,
+      });
+      await writer.appendZip(new BlobReader(blob), {
+        filter: (entry) =>
+          entry.directory || entry.filename !== WALKTHROUGH_ENTRY,
+        readerOptions: { useWebWorkers: false },
+      });
+      await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {
+        useWebWorkers: false,
+      });
+      return await writer.close(archiveComment);
+    } catch (cause) {
+      throw new CbzError("write-failed", "Could not write the CBZ", { cause });
+    }
+  }
+
   async function hashPage(page: CbzPage | string): Promise<string> {
     return sha256Hex(await readPage(page));
   }
@@ -311,6 +380,7 @@ export async function openCbz(
     hashPage,
     hasWalkthrough: () => walkthroughEntry !== undefined,
     readWalkthrough,
+    writeWalkthrough,
     close: () => {
       closed = true;
       return reader.close();
