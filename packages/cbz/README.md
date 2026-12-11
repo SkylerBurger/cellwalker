@@ -1,9 +1,9 @@
 # @cellwalker/cbz
 
 Opens a CBZ (a ZIP of page images), lists its pages in reading order, and reads
-single pages on demand. It never loads the whole archive. Reading and writing
-the walkthrough entry arrives in CW-7; for now the package only exports its
-name, `WALKTHROUGH_ENTRY` (`"walkthrough.json"`).
+single pages on demand. It never loads the whole archive. It also reads the
+root `walkthrough.json` and writes a copy of the CBZ with a new one. The entry
+name is exported as `WALKTHROUGH_ENTRY` (`"walkthrough.json"`).
 
 Built on [zip.js](https://gildas-lormeau.github.io/zip.js/) (`BlobReader`).
 
@@ -18,6 +18,13 @@ for (const page of cbz.pages) {
 const size = await cbz.readPageSize(cbz.pages[0]); // { width, height } | undefined
 const blob = await cbz.readPage(cbz.pages[0]); // Blob with the page's MIME type
 await cbz.close();
+```
+
+Saving a walkthrough:
+
+```ts
+const parsed = await cbz.readWalkthrough(); // ParseResult | undefined
+const saved = await cbz.writeWalkthrough(walkthrough); // a new CBZ Blob
 ```
 
 ## API
@@ -42,9 +49,44 @@ a readable ZIP.
   type. `page` is a `CbzPage` or its `path`. The CRC is checked.
 - `readPageSize(page)`: resolves a `PageSize`, or `undefined` if the format is
   unknown or the header cannot be read. Same argument as `readPage`.
+- `hashPage(page)`: resolves the lowercase hex SHA-256 of the page's
+  uncompressed bytes, as used by the walkthrough `sha256` field. Reads the page
+  like `readPage`, so it rejects with the same errors.
+- `hasWalkthrough()`: `true` if the archive has a file entry at the root named
+  `walkthrough.json`, matched case-insensitively (spec 2.1). Nested names do
+  not count. Safe to call after `close()`.
+- `readWalkthrough()`: resolves the root `walkthrough.json` (exact name
+  preferred if several case-variants exist, else the first in central-directory
+  order) parsed by
+  `@cellwalker/format` as a `ParseResult`, or `undefined` if there is no such
+  entry. Unreadable JSON or invalid content resolves to a failure `ParseResult`
+  instead of throwing. Rejects like `readPage` (`page-too-large`,
+  `corrupt-page`, `unsupported-page`, `closed`).
+- `writeWalkthrough(walkthrough, options?)`: resolves a new CBZ `Blob` whose
+  root `walkthrough.json` is `walkthrough`; the source is not modified. See
+  below.
 - `close()`: releases the reader. Reads started after it reject with `closed`.
   Reads already in progress when `close()` is called finish normally (or fail
   with their own error, such as `corrupt-page`).
+
+### `writeWalkthrough`
+
+- Replaces every root `walkthrough.json` entry, whatever its case, with one
+  lowercase `walkthrough.json`, or adds one. Every other entry (pages,
+  `ComicInfo.xml`, directories, nested `walkthrough.json` files) and the
+  archive comment are copied raw, without recompression.
+- Unless `fingerprints` is `false`, it recomputes `sha256` for every page in
+  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; the
+  argument is not mutated. With `fingerprints: false` the walkthrough is
+  written as given.
+- Resolves a `Blob`; a streaming output is not offered yet.
+- Rejects with `closed`, the `hashPage` codes (such as `page-not-found` for a
+  listed page missing from the CBZ), or `write-failed` if building the archive
+  fails. Do not call `close()` while a write is in progress.
+
+`WriteWalkthroughOptions`:
+
+- `fingerprints`: default `true`. See above.
 
 ### `CbzPage`
 
@@ -73,6 +115,7 @@ An `Error` with a `code: CbzErrorCode`. The original error, if any, is in
 | `corrupt-page`     | `readPage` / `readPageSize`: the entry could not be extracted, or its CRC is wrong.                                                                   |
 | `unsupported-page` | `readPage` / `readPageSize`: the entry is encrypted or uses a compression method zip.js cannot decompress (it handles stored, deflate and deflate64). |
 | `closed`           | A read started after `close()`.                                                                                                                       |
+| `write-failed`     | `writeWalkthrough`: building the new archive failed.                                                                                                  |
 
 ## Which entries are pages
 

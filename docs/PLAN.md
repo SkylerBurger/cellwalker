@@ -44,7 +44,7 @@ cellwalker/
 
 **Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. WebGL is only worth it for effects like feathered mask edges, or if performance testing on mid-range phones fails.
 
-**Large files:** the `cbz` package reads lazily. It reads the ZIP's central directory, then pulls single pages on demand (`File`/`Blob` slices are lazy), so a large comic is never fully loaded into memory. The player keeps only a few decoded, screen-sized `ImageBitmap`s cached at a time.
+**Large files:** the `cbz` package reads lazily. It reads the ZIP's central directory, then pulls single pages on demand (`File`/`Blob` slices are lazy), so a large comic is never fully loaded into memory. Writing a walkthrough copies every other entry raw (no recompression) and hashes pages one at a time. The player keeps only a few decoded, screen-sized `ImageBitmap`s cached at a time.
 
 **Multi-platform path:**
 
@@ -97,6 +97,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 ## Open Questions
 
 - Decided in CW-6: zip.js (lazy `BlobReader`) for `cbz`.
+- Decided in CW-7: saving copies existing entries raw with zip.js `ZipWriter#appendZip` (no recompression, no hand-written ZIP writer), passing the archive comment to `close()` because `appendZip` does not copy it. The root entry is matched case-insensitively per spec 2.1 (the exact name is preferred if several exist), every root variant is replaced on save by one lowercase `walkthrough.json`, and nested entries are copied untouched byte for byte. `writeWalkthrough` returns a `Blob`; streaming output is deferred to the desktop save-in-place work. Save always recomputes `sha256` for every page in `walkthrough.pages`, one page at a time to bound memory; `fingerprints: false` writes the walkthrough as given.
 - Native file access on mobile without loading the whole CBZ (investigate in the Capacitor spike, CW-18).
 
 ## License and Visibility
