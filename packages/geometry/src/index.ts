@@ -3,3 +3,4 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export * from "./shapes.js";
+export * from "./view.js";
