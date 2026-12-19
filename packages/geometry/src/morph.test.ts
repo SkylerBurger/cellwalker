@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { interpolate, resamplePolygon, type Point } from "./index.js";
+import {
+  alignPolygons,
+  interpolate,
+  polygonArea,
+  resamplePolygon,
+  signedPolygonArea,
+  type Point,
+} from "./index.js";
 
 const square: Point[] = [
   [0, 0],
@@ -208,5 +215,303 @@ describe("interpolate", () => {
     );
     expect(() => interpolate([], [], 0.5)).toThrow(RangeError);
     expect(() => interpolate(a, b, NaN)).toThrow(RangeError);
+  });
+});
+
+describe("alignPolygons", () => {
+  const wide: Point[] = [
+    [0, 0],
+    [8, 0],
+    [8, 2],
+    [0, 2],
+  ];
+  const tall: Point[] = [
+    [0, 0],
+    [2, 0],
+    [2, 8],
+    [0, 8],
+  ];
+  // Four corners vs five, six, and so on: asymmetric so each best shift is unique.
+  const rect: Point[] = [
+    [0, 0],
+    [10, 0],
+    [10, 6],
+    [0, 6],
+  ];
+  const triangle: Point[] = [
+    [2, 1],
+    [9, 2],
+    [4, 8],
+  ];
+  const pentagon: Point[] = [
+    [3, 0],
+    [8, 3],
+    [6, 8],
+    [1, 7],
+    [0, 3],
+  ];
+  const hexagon: Point[] = [
+    [3, 0],
+    [9, 1],
+    [12, 5],
+    [8, 9],
+    [2, 8],
+    [0, 4],
+  ];
+  const lShape: Point[] = [
+    [0, 0],
+    [6, 0],
+    [6, 2],
+    [2, 2],
+    [2, 6],
+    [0, 6],
+  ];
+
+  const rotate = (pts: Point[], k: number): Point[] => [
+    ...pts.slice(k),
+    ...pts.slice(0, k),
+  ];
+  const shift = (pts: Point[], dx: number, dy: number): Point[] =>
+    pts.map(([x, y]): Point => [x + dx, y + dy]);
+  const perimeter = (pts: Point[]): number =>
+    pts.reduce((sum, [x, y], i) => {
+      const [nx, ny] = pts[(i + 1) % pts.length]!;
+      return sum + Math.hypot(nx - x, ny - y);
+    }, 0);
+
+  /** Every vertex of `vertices` appears exactly, in order, in `outline`. */
+  function expectVerticesInOrder(outline: Point[], vertices: Point[]): void {
+    const start = outline.findIndex(
+      ([x, y]) => x === vertices[0]![0] && y === vertices[0]![1],
+    );
+    expect(start).toBeGreaterThanOrEqual(0);
+    let k = 0;
+    for (let i = 0; i < outline.length && k < vertices.length; i++) {
+      const [x, y] = outline[(start + i) % outline.length]!;
+      if (x === vertices[k]![0] && y === vertices[k]![1]) k++;
+    }
+    expect(k).toBe(vertices.length);
+  }
+
+  function expectValidAlignment(a: Point[], b: Point[]): void {
+    const { from, to } = alignPolygons(a, b);
+    expect(from.length).toBe(to.length);
+    expect(from.length).toBeGreaterThanOrEqual(Math.max(a.length, b.length));
+    expect(from.length).toBeLessThanOrEqual(a.length + b.length);
+    expect(from[0]).toEqual(a[0]);
+    expectVerticesInOrder(from, a);
+    expectVerticesInOrder(to, b);
+    expect(signedPolygonArea(from)).toBeCloseTo(signedPolygonArea(a), 9);
+    expect(signedPolygonArea(to)).toBeCloseTo(signedPolygonArea(b), 9);
+    // Same vertices in order plus the same perimeter means the extra points
+    // lie on the original edges.
+    expect(perimeter(from)).toBeCloseTo(perimeter(a), 9);
+    expect(perimeter(to)).toBeCloseTo(perimeter(b), 9);
+  }
+
+  /** Pairs compare equal within float tolerance. */
+  function expectSameAlignment(
+    actual: { from: Point[]; to: Point[] },
+    expected: { from: Point[]; to: Point[] },
+    offset: Point = [0, 0],
+  ): void {
+    expectPoints(actual.from, expected.from);
+    expectPoints(
+      actual.to,
+      expected.to.map(([x, y]): Point => [x + offset[0], y + offset[1]]),
+    );
+  }
+
+  test("wide rect to tall rect pairs matching corners and stays a rect", () => {
+    const { from, to } = alignPolygons(wide, tall);
+    expect(from).toEqual(wide);
+    expect(to).toEqual(tall);
+    // At t the corners are (0,0), (8-6t,0), (8-6t,2+6t), (0,2+6t).
+    expectPoints(interpolate(from, to, 0.5), [
+      [0, 0],
+      [5, 0],
+      [5, 5],
+      [0, 5],
+    ]);
+    for (const t of [0.25, 0.5, 0.75]) {
+      const [p0, p1, p2, p3] = interpolate(from, to, t) as [
+        Point,
+        Point,
+        Point,
+        Point,
+      ];
+      expect(p1[0]).toBeCloseTo(8 - 6 * t, 9);
+      expect(p2[1]).toBeCloseTo(2 + 6 * t, 9);
+      expect(p0[0]).toBeCloseTo(p3[0], 9);
+      expect(p1[0]).toBeCloseTo(p2[0], 9);
+      expect(p0[1]).toBeCloseTo(p1[1], 9);
+      expect(p2[1]).toBeCloseTo(p3[1], 9);
+    }
+  });
+
+  test("opposite winding gives the same pairing", () => {
+    expect(alignPolygons(wide, [...tall].reverse())).toEqual(
+      alignPolygons(wide, tall),
+    );
+    expect(alignPolygons(rect, [...pentagon].reverse())).toEqual(
+      alignPolygons(rect, pentagon),
+    );
+    // Reversing a instead keeps a's direction in `from` and reverses b.
+    const { from, to } = alignPolygons([...rect].reverse(), pentagon);
+    expect(from[0]).toEqual(rect[3]);
+    expect(signedPolygonArea(from)).toBeLessThan(0);
+    expect(signedPolygonArea(to)).toBeLessThan(0);
+  });
+
+  test("rotating b's start vertex gives the same pairing", () => {
+    for (let k = 1; k < 4; k++) {
+      expectSameAlignment(
+        alignPolygons(wide, rotate(tall, k)),
+        alignPolygons(wide, tall),
+      );
+    }
+    const expected = alignPolygons(rect, pentagon);
+    for (let k = 1; k < pentagon.length; k++) {
+      expectSameAlignment(alignPolygons(rect, rotate(pentagon, k)), expected);
+    }
+  });
+
+  test("moving b far away gives the same pairing", () => {
+    expectSameAlignment(
+      alignPolygons(wide, shift(tall, 100, 50)),
+      alignPolygons(wide, tall),
+      [100, 50],
+    );
+    expectSameAlignment(
+      alignPolygons(rect, shift(pentagon, 100, 50)),
+      alignPolygons(rect, pentagon),
+      [100, 50],
+    );
+  });
+
+  test("rect to triangle, rect to hexagon, L-shape to pentagon", () => {
+    expectValidAlignment(rect, triangle);
+    expectValidAlignment(rect, hexagon);
+    expectValidAlignment(lShape, pentagon);
+    expectValidAlignment(triangle, rect);
+    expect(polygonArea(lShape)).toBe(20);
+    expect(polygonArea(alignPolygons(lShape, pentagon).from)).toBeCloseTo(
+      20,
+      9,
+    );
+  });
+
+  test("a square to itself with an extra edge midpoint keeps the square", () => {
+    const square: Point[] = [
+      [0, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+    ];
+    const withMid: Point[] = [
+      [0, 0],
+      [2, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+    ];
+    const forward = alignPolygons(square, withMid);
+    expectPoints(forward.from, withMid);
+    expect(forward.to).toEqual(withMid);
+    // The merged corner is exact on both sides.
+    expect(forward.from[2]).toEqual([4, 0]);
+    expectPoints(interpolate(forward.from, forward.to, 0.5), withMid);
+
+    const backward = alignPolygons(withMid, square);
+    expect(backward.from).toEqual(withMid);
+    expectPoints(backward.to, withMid);
+    expect(backward.to[2]).toEqual([4, 0]);
+    expectPoints(interpolate(backward.from, backward.to, 0.5), withMid);
+  });
+
+  test("a polygon aligned with itself is the identity", () => {
+    for (const poly of [wide, rect, pentagon, lShape]) {
+      const { from, to } = alignPolygons(poly, poly);
+      expect(from).toEqual(poly);
+      expect(to).toEqual(poly);
+    }
+  });
+
+  test("drops consecutive duplicate points", () => {
+    const dup: Point[] = [
+      [0, 0],
+      [0, 0],
+      [8, 0],
+      [8, 2],
+      [8, 2],
+      [0, 2],
+      [0, 0],
+    ];
+    expect(alignPolygons(dup, tall)).toEqual(alignPolygons(wide, tall));
+    expect(
+      alignPolygons(rect, [...pentagon, pentagon[0]!, pentagon[0]!]),
+    ).toEqual(alignPolygons(rect, pentagon));
+  });
+
+  test("does not mutate or alias the inputs", () => {
+    for (const [a, b] of [
+      [wide, tall],
+      [rect, [...pentagon].reverse()],
+      [rect, pentagon],
+    ] as [Point[], Point[]][]) {
+      const aCopy = a.map(([x, y]): Point => [x, y]);
+      const bCopy = b.map(([x, y]): Point => [x, y]);
+      const { from, to } = alignPolygons(a, b);
+      expect(a).toEqual(aCopy);
+      expect(b).toEqual(bCopy);
+      for (const p of [...from, ...to]) {
+        expect(a).not.toContain(p);
+        expect(b).not.toContain(p);
+      }
+      expect(from).not.toBe(a);
+      expect(to).not.toBe(b);
+    }
+  });
+
+  test("throws RangeError for invalid input", () => {
+    expect(() => alignPolygons(wide.slice(0, 2), tall)).toThrow(RangeError);
+    expect(() => alignPolygons(wide, tall.slice(0, 2))).toThrow(RangeError);
+    expect(() => alignPolygons([], tall)).toThrow(RangeError);
+    const bad = (v: number): Point[] => [
+      [0, 0],
+      [v, 0],
+      [1, 1],
+    ];
+    expect(() => alignPolygons(bad(NaN), tall)).toThrow(RangeError);
+    expect(() => alignPolygons(wide, bad(Infinity))).toThrow(RangeError);
+    // Too few distinct points once duplicates are dropped.
+    const collapsed: Point[] = [
+      [0, 0],
+      [0, 0],
+      [1, 1],
+      [1, 1],
+    ];
+    expect(() => alignPolygons(collapsed, tall)).toThrow(RangeError);
+    expect(() => alignPolygons(wide, collapsed)).toThrow(RangeError);
+    expect(() =>
+      alignPolygons(
+        [
+          [0, 0],
+          [1, 1],
+          [0, 0],
+        ],
+        tall,
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      alignPolygons(
+        [
+          [2, 2],
+          [2, 2],
+          [2, 2],
+        ],
+        tall,
+      ),
+    ).toThrow(RangeError);
   });
 });
