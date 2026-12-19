@@ -279,7 +279,7 @@ How much padding the camera leaves around a cell, and the easing curve, are left
 Moving from step A to step B:
 
 - The camera moves from A's camera to B's camera.
-- The clip shape morphs from A's shape to B's shape. How shapes are morphed is left to the reader. (The reference implementation resamples both outlines to the same number of points and interpolates them.)
+- The clip shape morphs from A's shape to B's shape. How shapes are morphed is left to the reader. (The reference implementation matches points on the two outlines and interpolates between them.)
 - The background color changes from A's to B's.
 - If A and B are on different views, the reader also changes the image underneath (the reference implementation cross-fades).
 - All of these run together over B's effective `transitionMs`. Going backward uses the effective `transitionMs` of the step being entered.

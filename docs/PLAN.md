@@ -67,7 +67,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 ## Playback Model
 
 - **Camera:** each cell has a target camera (center + zoom) that fits the cell's bounding box to the screen with padding. Zoom is screen pixels per view unit and padding is in screen pixels (`fitBounds` in `@cellwalker/geometry`). Transitions ease between cameras.
-- **Mask morph:** both the current and next shapes are resampled to the same number of points (resampled by arc length, with start points aligned to keep twisting low), then interpolated at the same time as the camera. Everything outside the mask is filled with the background color.
+- **Mask morph:** the current and next shapes are aligned once per transition into matched point lists, then interpolated at the same time as the camera. Shapes with the same number of corners pair them directly; otherwise the outlines are matched by arc length, keeping every corner of both. Winding and start points are aligned to keep twisting low. Everything outside the mask is filled with the background color.
 - **Page/view changes:** going to a cell on a new view cross-fades the image underneath. "Show full page" adds a whole-view step before and/or after that view's cells, and a `full` cell shows the whole view between cells.
 - **Input:** tap/click left and right zones, arrow keys, swipe; a toggle to switch between guided and plain page mode.
 - **Fallback:** a CBZ with no walkthrough opens in normal page-by-page mode.
