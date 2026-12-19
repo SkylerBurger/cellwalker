@@ -13,7 +13,7 @@ import type { Entry, FileEntry } from "@zip.js/zip.js";
 import {
   parseWalkthrough,
   serializeWalkthrough,
-  WalkthroughSchema,
+  WritableWalkthroughSchema,
 } from "@cellwalker/format";
 import type { ParseResult, Walkthrough } from "@cellwalker/format";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
@@ -80,8 +80,9 @@ export interface Cbz {
    * without recompression. If several entries share a filename, only the last
    * copy is kept (as when reading). Every root `walkthrough.json` entry,
    * whatever its case, is dropped and replaced by the single lowercase
-   * `walkthrough.json`. The walkthrough is validated first, before any page is
-   * read. Unless `options.fingerprints` is `false`, the `sha256` of every
+   * `walkthrough.json`. The walkthrough is validated first (the schema plus the
+   * write-side rules: view pages listed in `pages`, unique page files, unique
+   * ids), before any page is read. Unless `options.fingerprints` is `false`, the `sha256` of every
    * entry in `walkthrough.pages` is recomputed with `hashPage` on a copy; the
    * argument is never mutated. Rejects with a `CbzError`: `closed`,
    * `invalid-walkthrough` (nothing is read or written), the `hashPage` codes (`page-not-found` for a
@@ -309,7 +310,7 @@ export async function openCbz(
     if (closed) throw new CbzError("closed", "CBZ is closed");
 
     // Validate before reading (hashing) any page.
-    const checked = WalkthroughSchema.safeParse(walkthrough);
+    const checked = WritableWalkthroughSchema.safeParse(walkthrough);
     if (!checked.success) {
       const details = checked.error.issues
         .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
