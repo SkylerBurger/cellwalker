@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 328" width="1100" height="328" font-family="sans-serif">
+  <rect width="1100" height="328" fill="#ffffff"/>
+  <g id="t-0.000">
+    <rect x="0" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="30.556,20.000 189.444,20.000 189.444,135.556 30.556,135.556" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="39.222,150.000 131.667,138.444 189.444,173.111 177.889,265.556 97.000,280.000 33.444,236.667" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="30.556,20.000 132.899,20.000 189.444,20.000 189.444,37.473 189.444,135.556 185.184,135.556 94.919,135.556 30.556,135.556 30.556,115.417" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="30.556" cy="20.000" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="132.899" cy="20.000" r="2.5" fill="#212529"/>
+    <circle cx="189.444" cy="20.000" r="2.5" fill="#212529"/>
+    <circle cx="189.444" cy="37.473" r="2.5" fill="#212529"/>
+    <circle cx="189.444" cy="135.556" r="2.5" fill="#212529"/>
+    <circle cx="185.184" cy="135.556" r="2.5" fill="#212529"/>
+    <circle cx="94.919" cy="135.556" r="2.5" fill="#212529"/>
+    <circle cx="30.556" cy="135.556" r="2.5" fill="#212529"/>
+    <circle cx="30.556" cy="115.417" r="2.5" fill="#212529"/>
+    <text x="110" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0</text>
+  </g>
+  <g id="t-0.250">
+    <rect x="220" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="250.556,20.000 409.444,20.000 409.444,135.556 250.556,135.556" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="259.222,150.000 351.667,138.444 409.444,173.111 397.889,265.556 317.000,280.000 253.444,236.667" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="252.722,52.500 352.591,49.611 406.035,56.232 409.444,71.383 406.676,167.093 403.360,168.056 315.439,171.667 255.064,163.415 251.278,145.730" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="252.722" cy="52.500" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="352.591" cy="49.611" r="2.5" fill="#212529"/>
+    <circle cx="406.035" cy="56.232" r="2.5" fill="#212529"/>
+    <circle cx="409.444" cy="71.383" r="2.5" fill="#212529"/>
+    <circle cx="406.676" cy="167.093" r="2.5" fill="#212529"/>
+    <circle cx="403.360" cy="168.056" r="2.5" fill="#212529"/>
+    <circle cx="315.439" cy="171.667" r="2.5" fill="#212529"/>
+    <circle cx="255.064" cy="163.415" r="2.5" fill="#212529"/>
+    <circle cx="251.278" cy="145.730" r="2.5" fill="#212529"/>
+    <text x="330" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.25</text>
+  </g>
+  <g id="t-0.500">
+    <rect x="440" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="470.556,20.000 629.444,20.000 629.444,135.556 470.556,135.556" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="479.222,150.000 571.667,138.444 629.444,173.111 617.889,265.556 537.000,280.000 473.444,236.667" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="474.889,85.000 572.283,79.222 622.625,92.464 629.444,105.292 623.907,198.631 621.536,200.556 535.960,207.778 479.573,191.275 472.000,176.042" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="474.889" cy="85.000" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="572.283" cy="79.222" r="2.5" fill="#212529"/>
+    <circle cx="622.625" cy="92.464" r="2.5" fill="#212529"/>
+    <circle cx="629.444" cy="105.292" r="2.5" fill="#212529"/>
+    <circle cx="623.907" cy="198.631" r="2.5" fill="#212529"/>
+    <circle cx="621.536" cy="200.556" r="2.5" fill="#212529"/>
+    <circle cx="535.960" cy="207.778" r="2.5" fill="#212529"/>
+    <circle cx="479.573" cy="191.275" r="2.5" fill="#212529"/>
+    <circle cx="472.000" cy="176.042" r="2.5" fill="#212529"/>
+    <text x="550" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.5</text>
+  </g>
+  <g id="t-0.750">
+    <rect x="660" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="690.556,20.000 849.444,20.000 849.444,135.556 690.556,135.556" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="699.222,150.000 791.667,138.444 849.444,173.111 837.889,265.556 757.000,280.000 693.444,236.667" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="697.056,117.500 791.975,108.833 839.215,128.696 849.444,139.202 841.139,230.169 839.713,233.056 756.480,243.889 704.082,219.134 692.722,206.354" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="697.056" cy="117.500" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="791.975" cy="108.833" r="2.5" fill="#212529"/>
+    <circle cx="839.215" cy="128.696" r="2.5" fill="#212529"/>
+    <circle cx="849.444" cy="139.202" r="2.5" fill="#212529"/>
+    <circle cx="841.139" cy="230.169" r="2.5" fill="#212529"/>
+    <circle cx="839.713" cy="233.056" r="2.5" fill="#212529"/>
+    <circle cx="756.480" cy="243.889" r="2.5" fill="#212529"/>
+    <circle cx="704.082" cy="219.134" r="2.5" fill="#212529"/>
+    <circle cx="692.722" cy="206.354" r="2.5" fill="#212529"/>
+    <text x="770" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.75</text>
+  </g>
+  <g id="t-1.000">
+    <rect x="880" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="910.556,20.000 1069.444,20.000 1069.444,135.556 910.556,135.556" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="919.222,150.000 1011.667,138.444 1069.444,173.111 1057.889,265.556 977.000,280.000 913.444,236.667" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="919.222,150.000 1011.667,138.444 1055.805,164.928 1069.444,173.111 1058.370,261.707 1057.889,265.556 977.000,280.000 928.591,246.994 913.444,236.667" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="919.222" cy="150.000" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="1011.667" cy="138.444" r="2.5" fill="#212529"/>
+    <circle cx="1055.805" cy="164.928" r="2.5" fill="#212529"/>
+    <circle cx="1069.444" cy="173.111" r="2.5" fill="#212529"/>
+    <circle cx="1058.370" cy="261.707" r="2.5" fill="#212529"/>
+    <circle cx="1057.889" cy="265.556" r="2.5" fill="#212529"/>
+    <circle cx="977.000" cy="280.000" r="2.5" fill="#212529"/>
+    <circle cx="928.591" cy="246.994" r="2.5" fill="#212529"/>
+    <circle cx="913.444" cy="236.667" r="2.5" fill="#212529"/>
+    <text x="990" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 1</text>
+  </g>
+</svg>
