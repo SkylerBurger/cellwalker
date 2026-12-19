@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@cellwalker/format": "workspace:*",
+    "@cellwalker/geometry": "workspace:*",
     "@cellwalker/player": "workspace:*"
   }
 }

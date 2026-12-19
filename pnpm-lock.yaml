@@ -258,6 +258,9 @@ importers:
       '@cellwalker/format':
         specifier: workspace:*
         version: link:../../packages/format
+      '@cellwalker/geometry':
+        specifier: workspace:*
+        version: link:../../packages/geometry
       '@cellwalker/player':
         specifier: workspace:*
         version: link:../../packages/player
