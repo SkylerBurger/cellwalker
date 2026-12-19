@@ -83,8 +83,22 @@ import { serializeWalkthrough } from "@cellwalker/format";
 const text = serializeWalkthrough(walkthrough);
 ```
 
-The input is validated first. An invalid value throws a `TypeError` listing the
-problems, so an editor cannot write an invalid file. The input is not modified.
+The input is validated first with `WritableWalkthroughSchema`. An invalid value
+throws a `TypeError` listing every problem with its path, so an editor cannot
+write an invalid file. The input is not modified. Beyond `WalkthroughSchema`, it
+requires that:
+
+- every page a view uses is listed in `pages`,
+- `pages[].file` is unique,
+- `id` is unique across views and cells (one namespace).
+
+A message looks like `views.2.pages.0: page "004.jpg" is not listed in pages`.
+
+`parseWalkthrough` is more lenient: it drops views with unlisted pages
+(`view_skipped`) and keeps duplicates with `duplicate_file` / `duplicate_id`
+warnings. A file that parsed with either duplicate warning is therefore refused
+on save until the duplicates are fixed, so an editor must repair or show them
+before saving.
 
 Output rules:
 
@@ -123,6 +137,10 @@ with an inferred `type <Name>`: `WalkthroughSchema` / `Walkthrough`,
 (see `src/schema.ts`). Use the schemas to validate a single item, for example
 one cell in an editor form.
 
+`WalkthroughSchema` checks structure only, which is what the parser guarantees.
+`WritableWalkthroughSchema` adds the write-side rules listed under Serializing;
+use it to check a document before saving.
+
 ## JSON Schema file
 
 `schema/walkthrough-0.1.schema.json` is generated from the Zod schema (draft
@@ -135,8 +153,8 @@ import schema from "@cellwalker/format/schema.json" with { type: "json" };
 It is **strict and structural only**. It does not check:
 
 - the major-version rule (a `"1.0"` file passes it),
-- that a view's pages exist in `pages`,
-- unique ids and files,
+- that a view's pages exist in `pages`, or that ids and files are unique (the
+  write-side rules of `WritableWalkthroughSchema`),
 - polygon simplicity.
 
 An Ajv pass therefore does not mean a file is safe to play. Use

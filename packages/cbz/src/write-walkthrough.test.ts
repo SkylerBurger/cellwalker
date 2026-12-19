@@ -225,7 +225,7 @@ describe("writeWalkthrough", () => {
     const cbz = await openCbz(spy);
     const sliced = spy.ranges.length;
     const invalid = walkthrough();
-    // The schema has no cross-reference check; use a view with no pages.
+    // A view with no pages fails the base schema.
     invalid.views = [{ id: "v", pages: [], cells: [] }];
     await expect(cbz.writeWalkthrough(invalid)).rejects.toMatchObject({
       name: "CbzError",
@@ -239,6 +239,58 @@ describe("writeWalkthrough", () => {
     expect(spy.ranges.length).toBeGreaterThan(sliced);
     await cbz.close();
   });
+
+  test.each([
+    {
+      rule: "a view using an unlisted page",
+      path: "views.0.pages.0",
+      problem: "not listed",
+      mutate: (w: Walkthrough) => {
+        w.views = [{ id: "v", pages: ["003.jpg"], cells: [] }];
+      },
+    },
+    {
+      rule: "a duplicate page file",
+      path: "pages.1.file",
+      problem: "already listed",
+      mutate: (w: Walkthrough) => {
+        w.pages = [w.pages[0]!, { ...w.pages[0]! }];
+      },
+    },
+    {
+      rule: "a duplicate id",
+      path: "views.1.id",
+      problem: "already used",
+      mutate: (w: Walkthrough) => {
+        w.views = [
+          { id: "cover", pages: ["001.jpg"], cells: [] },
+          { id: "cover", pages: ["002.png"], cells: [] },
+        ];
+      },
+    },
+  ])(
+    "$rule rejects invalid-walkthrough before any page is read",
+    async ({ mutate, path, problem }) => {
+      const spy = new SpyBlob([await makeCbz(baseEntries)]);
+      const cbz = await openCbz(spy);
+      const sliced = spy.ranges.length;
+      const invalid = walkthrough();
+      mutate(invalid);
+      // Default fingerprints: a late failure would have hashed pages first.
+      const error = await cbz
+        .writeWalkthrough(invalid)
+        .catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        name: "CbzError",
+        code: "invalid-walkthrough",
+        cause: expect.anything() as unknown,
+      } satisfies Partial<CbzError>);
+      expect((error as CbzError).message).toContain(path);
+      expect((error as CbzError).message).toContain(problem);
+      expect(spy.ranges).toHaveLength(sliced);
+      await cbz.close();
+    },
+  );
 
   describe("duplicated filenames", () => {
     async function duplicated() {

@@ -314,4 +314,22 @@ describe("serializeWalkthrough", () => {
       /invalid walkthrough/,
     );
   });
+
+  test("rejects what the reader only warns about", () => {
+    const input = structuredClone(example1) as unknown as Walkthrough;
+    input.pages.push({ ...input.pages[0]! });
+    input.views[1]!.id = "cover";
+
+    const result = parseWalkthrough(JSON.stringify(input));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.issues.map((i) => i.code).sort()).toEqual([
+      "duplicate_file",
+      "duplicate_id",
+    ]);
+    expect(() => serializeWalkthrough(result.walkthrough)).toThrow(TypeError);
+    expect(() => serializeWalkthrough(result.walkthrough)).toThrow(
+      /pages\.2\.file: file "001\.jpg" is already listed at pages\.0; views\.1\.id: id "cover" is already used at views\.0/,
+    );
+  });
 });

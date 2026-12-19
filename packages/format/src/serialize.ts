@@ -1,4 +1,4 @@
-import { WalkthroughSchema, type Walkthrough } from "./schema.js";
+import { WritableWalkthroughSchema, type Walkthrough } from "./schema.js";
 
 // Serializer for walkthrough.json (spec §2.4, §10).
 //
@@ -128,13 +128,14 @@ function print(value: unknown, depth: number): string {
 /**
  * Serialize a walkthrough to the text of walkthrough.json.
  *
- * The input is validated with `WalkthroughSchema` first and an invalid value
- * throws a `TypeError` listing the problems, so an editor can never write an
- * invalid file. The input is not modified. Unknown and `x-` fields are kept
+ * The input is validated with `WritableWalkthroughSchema` first (the schema
+ * plus view pages listed in `pages`, unique page files and unique ids) and an
+ * invalid value throws a `TypeError` listing the problems, so an editor can
+ * never write an invalid file. The input is not modified. Unknown and `x-` fields are kept
  * untouched and written after the known ones.
  */
 export function serializeWalkthrough(walkthrough: Walkthrough): string {
-  const checked = WalkthroughSchema.safeParse(walkthrough);
+  const checked = WritableWalkthroughSchema.safeParse(walkthrough);
   if (!checked.success) {
     const details = checked.error.issues
       .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)

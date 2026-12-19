@@ -7,8 +7,10 @@ import { z } from "zod";
 // These schemas describe the "ideal" valid file. Every object is a loose
 // object so unknown fields and `x-` extension fields survive (spec §10).
 // There are no transforms or `.catch()`, so `z.toJSONSchema` works. Lenient
-// per-item parsing and cross-reference rules (view pages exist in `pages`,
-// unique ids and files) are not expressed here; they are handled in code.
+// per-item parsing is handled in code. Cross-reference rules (view pages
+// exist in `pages`, unique ids and files) are not in `WalkthroughSchema`,
+// which the lenient reader validates against; they live in
+// `WritableWalkthroughSchema`, which the writer uses.
 
 export const HexColorSchema = z
   .string()
@@ -207,3 +209,55 @@ export const WalkthroughSchema = z
       "walkthrough.json: guides a comic reader through a CBZ one cell at a time.",
   });
 export type Walkthrough = z.infer<typeof WalkthroughSchema>;
+
+// Strict write-side rules. Kept out of `WalkthroughSchema` (the reader only
+// warns about these) and out of the JSON Schema. Messages omit the path; the
+// caller adds it. Ids of views and cells share one namespace, counted in
+// document order like the reader (view, then its cells).
+export const WritableWalkthroughSchema = WalkthroughSchema.superRefine(
+  (doc, ctx) => {
+    const files = new Map<string, number>();
+    doc.pages.forEach((page, i) => {
+      const first = files.get(page.file);
+      if (first === undefined) {
+        files.set(page.file, i);
+        return;
+      }
+      ctx.addIssue({
+        code: "custom",
+        path: ["pages", i, "file"],
+        message: `file "${page.file}" is already listed at pages.${first}`,
+      });
+    });
+
+    const ids = new Map<string, string>();
+    const checkId = (id: string | undefined, path: (string | number)[]) => {
+      if (id === undefined) return;
+      const first = ids.get(id);
+      if (first === undefined) {
+        ids.set(id, path.join("."));
+        return;
+      }
+      ctx.addIssue({
+        code: "custom",
+        path: [...path, "id"],
+        message: `id "${id}" is already used at ${first}`,
+      });
+    };
+
+    doc.views.forEach((view, i) => {
+      view.pages.forEach((file, j) => {
+        if (files.has(file)) return;
+        ctx.addIssue({
+          code: "custom",
+          path: ["views", i, "pages", j],
+          message: `page "${file}" is not listed in pages`,
+        });
+      });
+      checkId(view.id, ["views", i]);
+      view.cells.forEach((cell, k) =>
+        checkId(cell.id, ["views", i, "cells", k]),
+      );
+    });
+  },
+);
