@@ -22,8 +22,11 @@ export class HoldingRenderer implements Renderer {
     this.holding = true;
   }
 
-  release(): void {
+  /** Stops holding; returns whether it was. */
+  release(): boolean {
+    const was = this.holding;
     this.holding = false;
+    return was;
   }
 
   resize(viewport: Viewport, pixelRatio: number): void {

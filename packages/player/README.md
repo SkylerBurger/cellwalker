@@ -87,11 +87,11 @@ A book opens in guided mode if it has a walkthrough with at least one playable s
 
 `setMode("page" | "guided")` switches. Nothing happens with no book open, during a load, or for `"guided"` if the book cannot be guided. Asking for the current mode cancels a switch in progress. The getters `mode`, `canGuide` (whether guided mode is possible), `index`, `stepCount` and `readingDirection` describe the open book. `mode` is `null` with no book.
 
-Going to page mode for the first time reads the size of every page, a few at a time, so it can take a while on a large book. The current player stays usable meanwhile, and the switch lands from where the reader is when the sizes are in. A page whose size cannot be read is left out of page mode and reported as `page-skipped`. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. The sizes are read once per book.
+Going to page mode for the first time reads the size of every page, a few at a time, so it can take a while on a large book. The current player stays usable meanwhile, and the switch lands from where the reader is when the sizes are in. A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns). A page whose header read fails, or whose full decode fails, is left out of page mode and reported as `page-skipped` with that cause. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. The sizes are read once per book. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
 
 ### Keeping the place
 
-A switch keeps the reader's place:
+A switch keeps the reader's place. "Where the reader is" is the step playback is heading for, so a move still waiting for its pages (`goTo` right after `load`, or several quick `next()` calls on slow pages) counts, not only the step shown:
 
 - Guided to page: the page of the current step (for a cell, the page under the centre of the cell; for a full-page step, the first page of its view). A page without a usable size goes to the next page that has one, else the closest earlier one.
 - Page to guided: if the reader is on the page they left guided mode from, the same step again. Otherwise the first step on that page, else the first step whose view shows it. A page no step uses goes to the same search on the following pages, then the earlier ones.
@@ -122,7 +122,7 @@ Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`
 
 ## Input
 
-`attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan. While the page is pinch-zoomed it sets `pan-x pan-y pinch-zoom` instead, so the browser can pan the zoomed page in every direction; it follows the `visualViewport` `resize` event. Detaching restores the element's previous inline value.
+`attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. A touch tap that acts (it moves, or calls `onMenu`) produces no `click` on the element, because the browser would send that click to whatever the tap just opened, such as a menu; taps in no zone, swipes and gestures on links or controls keep their `click`. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan. While the page is pinch-zoomed it sets `pan-x pan-y pinch-zoom` instead, so the browser can pan the zoomed page in every direction; it follows the `visualViewport` `resize` event. Detaching restores the element's previous inline value.
 
 | Option      | Default                | Meaning                                                                      |
 | ----------- | ---------------------- | ---------------------------------------------------------------------------- |
@@ -253,6 +253,7 @@ The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms 
 
 - `steps`: the step list, `readonly Step[]`.
 - `index`: the step shown or being moved to; `null` until the first step is shown. During a transition it is already the target.
+- `target`: the step playback is heading for: the one it waits for, else the one shown or moved to. `null` if there are no steps, or every candidate for the first step failed and nothing is shown.
 - `loading`: whether the player is waiting for the pages of its target.
 
 ### Events

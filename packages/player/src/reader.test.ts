@@ -65,6 +65,8 @@ interface BookOptions {
   size?: (path: string) => Promise<Size>;
   /** Page reads wait until `releasePages`. */
   gatePages?: boolean;
+  /** Reads of these pages reject; the set may change during a test. */
+  failPages?: Set<string>;
 }
 
 function makeBook(options: BookOptions = {}) {
@@ -79,6 +81,9 @@ function makeBook(options: BookOptions = {}) {
     pages: pages.map((path) => ({ path })),
     readPage(path) {
       pageReads.push(path);
+      if (options.failPages?.has(path)) {
+        return Promise.reject(new Error(`read ${path}`));
+      }
       const blob = new Blob([path]);
       if (!options.gatePages) return Promise.resolve(blob);
       return new Promise<Blob>((resolve) => gated.push(() => resolve(blob)));
@@ -137,6 +142,8 @@ function makeReader(options: Partial<ReaderOptions> = {}) {
     renderer,
     clock,
     decode: () => Promise.resolve({ close() {} } as unknown as ImageBitmap),
+    // Pages whose header has no size fail to decode unless a test says so.
+    decodeWhole: () => Promise.reject(new Error("no whole-page decode")),
     onEvent: (event) => events.push(event),
     ...options,
   });
@@ -384,7 +391,11 @@ describe("page mode and fallbacks", () => {
     const h = makeReader();
     await h.reader.load(book);
     expect(h.events).toMatchObject([
-      { type: "page-skipped", file: "a.jpg", cause: undefined },
+      {
+        type: "page-skipped",
+        file: "a.jpg",
+        cause: { message: "no whole-page decode" },
+      },
       { type: "page-skipped", file: "c.jpg", cause },
       { type: "page-skipped", file: "d.jpg" },
       { type: "page-skipped", file: "e.jpg" },
@@ -1228,5 +1239,240 @@ describe("setMode", () => {
       h.reader.resize(500, 900, 1);
       expect(h.frames).toEqual([0]);
     });
+  });
+});
+
+describe("a switch keeps moves still loading", () => {
+  async function loadedGated() {
+    const b = guidedBook({ gatePages: true });
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    return { ...h, ...b };
+  }
+
+  it("lands on a step set with goTo straight after load, and back", async () => {
+    const h = await loadedGated();
+    h.reader.goTo(3);
+    expect(h.reader.index).toBeNull();
+    await h.reader.setMode("page");
+    await h.releasePages();
+    await h.releasePages();
+    expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p3"] });
+
+    // Back at once: the exact step that was heading, not the one shown.
+    await h.reader.setMode("guided");
+    await h.releasePages();
+    await h.releasePages();
+    expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 3 });
+  });
+
+  it("lands on the step several next() calls are loading", async () => {
+    const h = await loadedGated();
+    // The neighbouring view loads after the first.
+    for (let i = 0; i < 3; i++) await h.releasePages();
+    for (let i = 0; i < 4; i++) h.reader.next();
+    await settle();
+    expect(h.reader.index).toBe(3);
+    await h.reader.setMode("page");
+    await h.releasePages();
+    await h.releasePages();
+    expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p4"] });
+  });
+
+  it("lands on the page a page-mode move is loading", async () => {
+    const h = await loadedGated();
+    await h.releasePages();
+    await h.reader.setMode("page");
+    await h.releasePages();
+    await h.releasePages();
+    h.reader.goTo(5);
+    await settle();
+    expect(h.reader.index).not.toBe(5);
+    await h.reader.setMode("guided");
+    await h.releasePages();
+    await h.releasePages();
+    // p5 has no step; the closest earlier page with one is p4.
+    expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 4 });
+  });
+});
+
+describe("pages whose header gives no size", () => {
+  const noHeader = () => Promise.resolve(undefined);
+
+  function wholeDecoder(
+    options: { gate?: boolean; fail?: unknown; size?: Size } = {},
+  ) {
+    const log = { calls: 0, active: 0, maxActive: 0, closed: 0, opened: 0 };
+    const gates: Deferred<void>[] = [];
+    const decodeWhole = async () => {
+      log.calls++;
+      log.maxActive = Math.max(log.maxActive, ++log.active);
+      try {
+        if (options.gate) {
+          const gate = deferred<void>();
+          gates.push(gate);
+          await gate.promise;
+        }
+        if (options.fail) throw options.fail;
+      } catch (error) {
+        log.active--;
+        throw error;
+      }
+      log.opened++;
+      const { width, height } = options.size ?? { width: 100, height: 200 };
+      return {
+        width,
+        height,
+        close() {
+          log.closed++;
+          log.active--;
+        },
+      };
+    };
+    const releaseAll = async () => {
+      for (let round = 0; round < 40; round++) {
+        for (const gate of gates.splice(0)) gate.resolve();
+        await settle();
+      }
+    };
+    return { log, decodeWhole, releaseAll };
+  }
+
+  it("opens a book whose pages all lack a header size, closing every bitmap", async () => {
+    const d = wholeDecoder();
+    const { book } = makeBook({ size: noHeader });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    await h.reader.load(book);
+    expect(h.types()).toEqual(["loaded"]);
+    expect(h.reader.stepCount).toBe(3);
+    expect(d.log).toMatchObject({ calls: 3, opened: 3, closed: 3, active: 0 });
+  });
+
+  it("decodes at most two pages at a time, apart from the header reads", async () => {
+    const pages = Array.from({ length: 10 }, (_, i) => `p${i}.jpg`);
+    const d = wholeDecoder({ gate: true });
+    const b = makeBook({ pages, size: noHeader });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    const loading = h.reader.load(b.book);
+    await settle();
+    // Every header was read while two decodes are stuck.
+    expect(b.sizeCalls).toHaveLength(10);
+    expect(d.log.active).toBe(2);
+    await d.releaseAll();
+    await loading;
+    expect(d.log.calls).toBe(10);
+    expect(d.log.maxActive).toBe(2);
+    expect(h.reader.stepCount).toBe(10);
+  });
+
+  it("never decodes a page whose header gave a size, or whose header read rejected", async () => {
+    const d = wholeDecoder();
+    const cause = new Error("corrupt");
+    const { book } = makeBook({
+      size: (p) =>
+        p === "b.jpg"
+          ? Promise.reject(cause)
+          : Promise.resolve({ width: 10, height: 20 }),
+    });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    await h.reader.load(book);
+    expect(d.log.calls).toBe(0);
+    expect(h.events[0]).toEqual({ type: "page-skipped", file: "b.jpg", cause });
+  });
+
+  it("skips a page whose fallback fails, with that cause", async () => {
+    const cause = new Error("cannot decode");
+    const d = wholeDecoder({ fail: cause });
+    const { book } = makeBook({ size: noHeader });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    await h.reader.load(book);
+    expect(h.events.slice(0, 3)).toEqual(
+      ["a.jpg", "b.jpg", "c.jpg"].map((file) => ({
+        type: "page-skipped",
+        file,
+        cause,
+      })),
+    );
+    expect(h.reader.stepCount).toBe(0);
+    expect(d.log.active).toBe(0);
+  });
+
+  it("skips a page whose read fails, and one that decodes to no size", async () => {
+    const read = makeBook({
+      size: noHeader,
+      failPages: new Set(["a.jpg"]),
+    });
+    const d = wholeDecoder({ size: { width: 0, height: 0 } });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    await h.reader.load(read.book);
+    expect(h.events.slice(0, 3)).toMatchObject([
+      { type: "page-skipped", file: "a.jpg", cause: { message: "read a.jpg" } },
+      { type: "page-skipped", file: "b.jpg", cause: undefined },
+      { type: "page-skipped", file: "c.jpg", cause: undefined },
+    ]);
+    expect(d.log).toMatchObject({ calls: 2, closed: 2 });
+  });
+
+  it("does not decode after destroy during the read", async () => {
+    const d = wholeDecoder();
+    const b = makeBook({ size: noHeader, gatePages: true });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    const loading = h.reader.load(b.book);
+    await settle();
+    expect(b.pageReads.length).toBeGreaterThan(0);
+    h.reader.destroy();
+    await b.releasePages();
+    await loading;
+    expect(d.log.calls).toBe(0);
+    expect(h.events).toEqual([]);
+  });
+
+  it("closes the bitmap of a decode that finishes after destroy", async () => {
+    const d = wholeDecoder({ gate: true });
+    const b = makeBook({ size: noHeader });
+    const h = makeReader({ decodeWhole: d.decodeWhole });
+    const loading = h.reader.load(b.book);
+    await settle();
+    expect(d.log.calls).toBe(2);
+    h.reader.destroy();
+    await d.releaseAll();
+    await loading;
+    expect(d.log).toMatchObject({ calls: 2, opened: 2, closed: 2, active: 0 });
+    expect(h.events).toEqual([]);
+  });
+});
+
+describe("a switch that cannot show anything", () => {
+  it("clears the old picture when every page of the new mode fails", async () => {
+    const failPages = new Set<string>();
+    const h = await opened({ failPages });
+    const before = h.canvasState.clears;
+    for (const p of BOOK_PAGES) failPages.add(p);
+    await h.reader.setMode("page");
+    await settle();
+    await settle();
+    expect(h.events.filter((e) => e.type === "error").length).toBeGreaterThan(
+      0,
+    );
+    expect(h.reader.index).toBeNull();
+    expect(h.canvasState.clears).toBe(before + 1);
+  });
+
+  it("keeps holding while another candidate is still pending", async () => {
+    const failPages = new Set<string>();
+    const h = await opened({ gatePages: true, failPages });
+    await h.releasePages();
+    h.frames.length = 0;
+    const before = h.canvasState.clears;
+    failPages.add("p1");
+    await h.reader.setMode("page");
+    await settle();
+    expect(h.events.some((e) => e.type === "error")).toBe(true);
+    expect(h.canvasState.clears).toBe(before);
+    expect(h.frames).toEqual([]);
+    await h.releasePages();
+    expect(h.frames[0]).toBeGreaterThan(0);
+    expect(h.canvasState.clears).toBe(before);
   });
 });

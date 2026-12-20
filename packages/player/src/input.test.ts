@@ -12,7 +12,15 @@ class Fake {
   isContentEditable = false;
   private readonly listeners = new Map<string, Set<(e: Event) => void>>();
 
-  addEventListener(type: string, listener: (e: Event) => void): void {
+  /** The options each event type was registered with. */
+  registered: Record<string, unknown> = {};
+
+  addEventListener(
+    type: string,
+    listener: (e: Event) => void,
+    options?: unknown,
+  ): void {
+    this.registered[type] = options;
     let set = this.listeners.get(type);
     if (!set) this.listeners.set(type, (set = new Set()));
     set.add(listener);
@@ -424,6 +432,85 @@ describe("cancelled and foreign gestures", () => {
     const [x, y] = at(0.9, 0.5);
     gesture(element, [x, y], [x, y], { defaultPrevented: true });
     expect(reader.calls).toEqual([]);
+  });
+});
+
+describe("ghost click", () => {
+  const tap = (element: FakeElement, f: [number, number]) =>
+    gesture(element, at(...f), at(...f));
+  const touchend = (element: FakeElement, props: Props = {}) =>
+    element.fire("touchend", props);
+
+  it("is cancelled after a touch tap that moved or opened the menu", () => {
+    const { element } = setup({ onMenu: () => undefined });
+    for (const f of [
+      [0.9, 0.5],
+      [0.1, 0.5],
+      [0.5, 0.5],
+    ] as [number, number][]) {
+      tap(element, f);
+      expect(touchend(element).defaultPrevented).toBe(true);
+    }
+  });
+
+  it("is listened for without passive, so it can be cancelled", () => {
+    const { element } = setup();
+    expect(element.registered["touchend"]).toEqual({ passive: false });
+  });
+
+  it("is left alone for a tap in no zone, a menu tap without onMenu, swipes and mouse", () => {
+    const { element } = setup({ tapZones: [] });
+    tap(element, [0.9, 0.5]);
+    expect(touchend(element).defaultPrevented).toBe(false);
+
+    const menu = setup();
+    tap(menu.element, [0.5, 0.5]);
+    expect(touchend(menu.element).defaultPrevented).toBe(false);
+
+    const other = setup({ onMenu: () => undefined });
+    gesture(other.element, at(0.9, 0.5), at(0.2, 0.5));
+    expect(touchend(other.element).defaultPrevented).toBe(false);
+    gesture(other.element, at(0.9, 0.5), at(0.9, 0.5), {
+      pointerType: "mouse",
+    });
+    expect(touchend(other.element).defaultPrevented).toBe(false);
+  });
+
+  it("is left alone for gestures on interactive descendants", () => {
+    const { element } = setup();
+    const link = new Fake();
+    link.parent = element;
+    link.closestResult = true;
+    const [x, y] = at(0.9, 0.5);
+    link.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    link.fire("pointerup", pointer({ clientX: x, clientY: y }));
+    expect(touchend(element).defaultPrevented).toBe(false);
+  });
+
+  it("applies to one touchend only, and not past the next pointerdown", () => {
+    const { element } = setup();
+    tap(element, [0.9, 0.5]);
+    expect(touchend(element).defaultPrevented).toBe(true);
+    expect(touchend(element).defaultPrevented).toBe(false);
+
+    tap(element, [0.9, 0.5]);
+    element.fire("pointerdown", pointer({ clientX: 150, clientY: 100 }));
+    expect(touchend(element).defaultPrevented).toBe(false);
+  });
+
+  it("does not try to cancel an event that cannot be cancelled", () => {
+    const { element } = setup();
+    tap(element, [0.9, 0.5]);
+    const preventDefault = vi.fn();
+    touchend(element, { cancelable: false, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("stops after detach", () => {
+    const { element, detach } = setup();
+    tap(element, [0.9, 0.5]);
+    detach();
+    expect(touchend(element).defaultPrevented).toBe(false);
   });
 });
 

@@ -165,6 +165,15 @@ export class Player {
     return this.current;
   }
 
+  /**
+   * The step playback is heading for: the one it waits for, else the one shown
+   * or animated to. Null if there are no steps, or if every candidate for the
+   * first step failed and nothing is shown.
+   */
+  get target(): number | null {
+    return this.pending ?? this.current;
+  }
+
   /** Whether playback is waiting for the pages of its target. */
   get loading(): boolean {
     return this.waiting;

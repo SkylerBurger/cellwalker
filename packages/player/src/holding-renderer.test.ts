@@ -50,6 +50,14 @@ describe("HoldingRenderer", () => {
     expect(calls.at(-1)).toBe("render 0");
   });
 
+  it("says whether release stopped a hold", () => {
+    const { renderer } = setup();
+    expect(renderer.release()).toBe(false);
+    renderer.hold();
+    expect(renderer.release()).toBe(true);
+    expect(renderer.release()).toBe(false);
+  });
+
   it("stops holding on release", () => {
     const { calls, renderer, frame } = setup();
     renderer.hold();

@@ -89,6 +89,13 @@ export type ReaderEvent =
   | { type: "page-skipped"; file: string; cause: unknown }
   | Exclude<PlayerEvent, { type: "step" }>;
 
+/** What `decodeWhole` returns: an image whose size is read, then closed. */
+export interface MeasuredImage {
+  width: number;
+  height: number;
+  close(): void;
+}
+
 export interface ReaderOptions extends Pick<
   PlayerOptions,
   | "canvas"
@@ -101,13 +108,43 @@ export interface ReaderOptions extends Pick<
   | "clock"
 > {
   onEvent?: (event: ReaderEvent) => void;
+  /**
+   * Decodes a whole page to find its size, for a page whose header gives none
+   * (`readPageSize` resolves without a size). The reader closes the result.
+   * Default: `createImageBitmap`.
+   */
+  decodeWhole?: (blob: Blob) => Promise<MeasuredImage>;
 }
 
 /** Page sizes read at once; headers are small, so a few in flight are enough. */
 const PAGE_SIZE_CONCURRENCY = 6;
 
+/** Pages decoded in full at once to learn their size; they are memory-heavy. */
+const MEASURE_CONCURRENCY = 2;
+
 function isSize(value: number): boolean {
   return Number.isFinite(value) && value > 0;
+}
+
+/** At most `max` tasks at a time; the others wait in turn. */
+function slots(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return {
+    async acquire(): Promise<void> {
+      if (active < max) {
+        active++;
+        return;
+      }
+      // The slot is handed over by `release`, so `active` stays as it is.
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    },
+    release(): void {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    },
+  };
 }
 
 interface SizedPage {
@@ -173,6 +210,7 @@ export class Reader {
   private readonly onEvent: ((event: ReaderEvent) => void) | undefined;
   private readonly playerOptions: Omit<ReaderOptions, "onEvent" | "renderer">;
   private readonly rendererOption: Renderer | undefined;
+  private readonly decodeWhole: (blob: Blob) => Promise<MeasuredImage>;
   /** One renderer for all players, so a switch can keep the picture. */
   private heldRenderer: HoldingRenderer | undefined;
   private open: OpenBook | null = null;
@@ -189,8 +227,9 @@ export class Reader {
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
-    const { onEvent, renderer, ...playerOptions } = options;
+    const { onEvent, renderer, decodeWhole, ...playerOptions } = options;
     this.onEvent = onEvent;
+    this.decodeWhole = decodeWhole ?? ((blob) => createImageBitmap(blob));
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
@@ -319,6 +358,11 @@ export class Reader {
     canvas.width = width;
   }
 
+  /** Where the reader is heading: the step it waits for, else the one shown. */
+  private get place(): number {
+    return this.player?.target ?? this.startIndex;
+  }
+
   private get renderer(): HoldingRenderer {
     return (this.heldRenderer ??= new HoldingRenderer(
       this.rendererOption ?? new CanvasRenderer(this.playerOptions.canvas),
@@ -436,7 +480,7 @@ export class Reader {
     const sizes = await this.readSizes(open);
     if (!live() || !this.emitSkipped(open, sizes, out, live)) return;
     // Decided now, not when asked: the reader may have moved meanwhile.
-    const step = this.player?.index ?? this.startIndex;
+    const step = this.place;
     const usable = sizes.usable.map((p) => p.file);
     const index = pageLanding(
       stepPage(open.steps[step]!),
@@ -452,7 +496,7 @@ export class Reader {
 
   private async switchToGuided(open: OpenBook, out: Delivery): Promise<void> {
     const { usable } = open.pageSizes!;
-    const page = usable[this.player?.index ?? this.startIndex]!.file;
+    const page = usable[this.place]!.file;
     const step = stepLanding(
       page,
       open.source.pages.map((p) => p.path),
@@ -473,24 +517,57 @@ export class Reader {
 
   /**
    * Reads the size of every page, a few at a time. Both lists keep page order.
-   * Stops starting reads once the book is replaced or the reader destroyed.
+   * A page whose header gives no size is read and decoded for it, two at a
+   * time; one whose header read fails is skipped. Stops starting reads once the
+   * book is replaced or the reader destroyed.
    */
   private async readAllSizes(open: OpenBook): Promise<PageSizes> {
     const { pages } = open.source;
     const sizes: (SizedPage | null)[] = pages.map(() => null);
     const causes = new Map<number, unknown>();
+    const measuring: Promise<void>[] = [];
+    const slot = slots(MEASURE_CONCURRENCY);
+
+    /** Never rejects; a failure becomes the page's cause. */
+    const measure = async (i: number): Promise<void> => {
+      const { path } = pages[i]!;
+      await slot.acquire();
+      try {
+        if (!this.isLive(open)) return;
+        const blob = await open.source.readPage(path);
+        if (!this.isLive(open)) return;
+        const image = await this.decodeWhole(blob);
+        try {
+          const { width, height } = image;
+          if (isSize(width) && isSize(height)) {
+            sizes[i] = { file: path, width, height };
+          }
+        } finally {
+          image.close();
+        }
+      } catch (cause) {
+        causes.set(i, cause);
+      } finally {
+        slot.release();
+      }
+    };
+
     let next = 0;
     const worker = async (): Promise<void> => {
       while (next < pages.length && this.isLive(open)) {
         const i = next++;
         const { path } = pages[i]!;
+        let size;
         try {
-          const size = await open.source.readPageSize(path);
-          if (size && isSize(size.width) && isSize(size.height)) {
-            sizes[i] = { file: path, width: size.width, height: size.height };
-          }
+          size = await open.source.readPageSize(path);
         } catch (cause) {
           causes.set(i, cause);
+          continue;
+        }
+        if (size && isSize(size.width) && isSize(size.height)) {
+          sizes[i] = { file: path, width: size.width, height: size.height };
+        } else {
+          measuring.push(measure(i));
         }
       }
     };
@@ -500,6 +577,7 @@ export class Reader {
         () => worker(),
       ),
     );
+    await Promise.all(measuring);
 
     const result: PageSizes = { usable: [], skipped: [] };
     pages.forEach(({ path }, i) => {
@@ -563,6 +641,11 @@ export class Reader {
       startIndex,
       onEvent: (event) => {
         if (this.player !== player) return;
+        // Nothing shown and nothing left to try: the held picture of the other
+        // mode would stay up for good.
+        if (event.type === "error" && player.target === null) {
+          if (this.renderer.release()) this.clearCanvas();
+        }
         this.forward(mode, event);
       },
     });

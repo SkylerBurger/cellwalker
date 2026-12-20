@@ -69,6 +69,10 @@ function closest(target: EventTarget | null, selector: string): boolean {
  *
  * Gestures use pointer events. The reading direction is read at each gesture,
  * so a book that changes direction needs no re-attaching.
+ *
+ * A touch tap that acts (moves, or opens the menu through `onMenu`) produces
+ * no `click` on the element: the browser's compatibility click would land on
+ * whatever the tap just opened. Taps in no zone, swipes and pans keep theirs.
  */
 export function attachInput(
   element: HTMLElement,
@@ -94,6 +98,8 @@ export function attachInput(
   viewport?.addEventListener("resize", updateTouchAction);
 
   let gesture: Gesture | null = null;
+  /** The touch tap that just ended acted; its compatibility click is unwanted. */
+  let tapActed = false;
 
   const perform = (action: TapAction): void => {
     if (action === "next") reader.next();
@@ -129,6 +135,7 @@ export function attachInput(
     }
     // A new primary pointer always starts fresh, even if the last one was lost.
     gesture = null;
+    tapActed = false;
     if (event.button !== 0 || event.defaultPrevented) return;
     if (closest(event.target, INTERACTIVE)) return;
     const rect = visibleArea(element.getBoundingClientRect(), viewport);
@@ -147,6 +154,7 @@ export function attachInput(
 
   // Another pointer going down anywhere on the page also cancels a pinch.
   const onDocumentPointerDown = (raw: Event): void => {
+    tapActed = false;
     if (!(raw as PointerEvent).isPrimary) gesture = null;
   };
 
@@ -174,7 +182,12 @@ export function attachInput(
         current.fractionY,
         direction,
       );
-      if (action !== null) perform(action);
+      if (action !== null) {
+        tapActed =
+          current.pointerType === "touch" &&
+          (action !== "menu" || options.onMenu !== undefined);
+        perform(action);
+      }
       return;
     }
     // Swiping left pulls the next page in, as in a left-to-right book.
@@ -191,7 +204,17 @@ export function attachInput(
     }
   };
 
+  // The browser sends a `click` after a touch tap, to whatever is under the
+  // finger by then: a menu that the tap opened would receive it. Cancelling
+  // `touchend` stops it.
+  const onTouchEnd = (raw: Event): void => {
+    if (!tapActed) return;
+    tapActed = false;
+    if (raw.cancelable) raw.preventDefault();
+  };
+
   keyTarget.addEventListener("keydown", onKeyDown);
+  element.addEventListener("touchend", onTouchEnd, { passive: false });
   element.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("pointerdown", onDocumentPointerDown);
   document.addEventListener("pointerup", onPointerUp);
@@ -202,7 +225,9 @@ export function attachInput(
     if (!attached) return;
     attached = false;
     gesture = null;
+    tapActed = false;
     keyTarget.removeEventListener("keydown", onKeyDown);
+    element.removeEventListener("touchend", onTouchEnd);
     element.removeEventListener("pointerdown", onPointerDown);
     document.removeEventListener("pointerdown", onDocumentPointerDown);
     document.removeEventListener("pointerup", onPointerUp);
