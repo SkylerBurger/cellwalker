@@ -1100,3 +1100,32 @@ describe("random sequences", () => {
     },
   );
 });
+
+describe("target", () => {
+  it("is where playback is heading: the pending step, else the one shown", async () => {
+    const h = harness({ neighbours: 0 });
+    // The starting step, before it is shown.
+    expect(h.player.target).toBe(0);
+    expect(h.player.index).toBeNull();
+    h.player.resize(400, 800, 1);
+    await h.load();
+    await h.load();
+    expect(h.player.index).toBe(0);
+    expect(h.player.target).toBe(0);
+    h.player.goTo(4);
+    expect(h.player.index).toBe(0);
+    expect(h.player.target).toBe(4);
+    await h.load();
+    await h.load();
+    expect(h.player.target).toBe(4);
+  });
+
+  it("is null when every candidate for the first step failed", async () => {
+    const h = harness({ neighbours: 0 });
+    h.player.resize(400, 800, 1);
+    for (let i = 0; i < 4; i++) await h.fail(file(i));
+    expect(h.errors()).toEqual([0, 1, 2, 3]);
+    expect(h.player.index).toBeNull();
+    expect(h.player.target).toBeNull();
+  });
+});

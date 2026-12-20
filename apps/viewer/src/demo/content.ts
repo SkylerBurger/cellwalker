@@ -1,15 +1,11 @@
-import type { Issue, Walkthrough } from "@cellwalker/format";
-import type { PageSource } from "@cellwalker/player";
+import type { Issue } from "@cellwalker/format";
+import type { ReaderBook } from "@cellwalker/player";
 
-/** Something the demo can play: a walkthrough and where its pages come from. */
+/** Something the demo can open: a book for the reader and what to tell about it. */
 export interface Content {
   name: string;
-  walkthrough: Walkthrough;
-  source: PageSource;
-  /** Page files absent from the archive; the player skips their views. */
-  missingFiles?: ReadonlySet<string>;
-  /** Parse issues and other things worth telling the reader. */
-  issues: Issue[];
+  book: ReaderBook;
+  /** Things worth telling the reader about the file itself. */
   notes: string[];
   /** Frees what the content holds (an open archive); never throws. */
   dispose(): Promise<void>;

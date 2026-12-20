@@ -8,11 +8,12 @@
     />
     <meta name="color-scheme" content="dark" />
     <title>Player demo</title>
-    <!-- Dev-only demo for CW-10's playback engine; not part of the production build. -->
+    <!-- Dev-only demo for the reader and its input; not part of the production build. -->
   </head>
   <body>
     <div id="stage">
       <canvas id="canvas" aria-label="Walkthrough player"></canvas>
+      <div id="zone-overlay" aria-hidden="true" hidden></div>
     </div>
     <p id="status" role="status" aria-live="polite" hidden></p>
 
@@ -26,6 +27,14 @@
         <output id="position" aria-label="Step position">- / -</output>
         <button id="next" type="button" class="primary">Next</button>
         <button id="auto" type="button" aria-pressed="false">Auto</button>
+        <div id="mode" role="group" aria-label="Reading mode" data-mode="">
+          <button id="mode-guided" type="button" aria-pressed="false" disabled>
+            Guided
+          </button>
+          <button id="mode-page" type="button" aria-pressed="false" disabled>
+            Page
+          </button>
+        </div>
         <button
           id="settings-toggle"
           type="button"
@@ -38,6 +47,7 @@
           Hide
         </button>
       </div>
+      <output id="timing" aria-live="off"></output>
 
       <form id="settings" onsubmit="return false;" hidden>
         <label>
@@ -59,6 +69,14 @@
             step="50"
             placeholder="as authored"
           />
+        </label>
+        <label>
+          Tap zones
+          <select id="tap-zones"></select>
+        </label>
+        <label class="check">
+          <input id="show-zones" type="checkbox" />
+          Show zones
         </label>
         <div class="row">
           <button id="benchmark" type="button">Run benchmark</button>

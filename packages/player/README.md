@@ -1,8 +1,170 @@
 # @cellwalker/player
 
-Playback engine. It plays a walkthrough on a canvas: it moves between steps with a camera pan and zoom and a mask morph, keeps the pages near the reader decoded, and draws only while something changes. It draws with Canvas 2D. It has no UI and no input handling: the host calls `next()` and `previous()`.
+Playback engine and reader. It plays a walkthrough on a canvas: it moves between steps with a camera pan and zoom and a mask morph, keeps the pages near the reader decoded, and draws only while something changes. It draws with Canvas 2D.
 
-## Usage
+There are two levels:
+
+- `Reader` is the normal entry point. It opens a book, chooses between guided and page mode, switches between them keeping the place, and reports what it does as events. `attachInput` connects taps, swipes and arrow keys to it.
+- `Player` plays one fixed walkthrough with `next()`, `previous()` and `goTo()`. The reader is built on it. Use it directly only for a walkthrough you hold already and no book.
+
+## Reader
+
+```ts
+import { openCbz } from "@cellwalker/cbz";
+import { attachInput, Reader } from "@cellwalker/player";
+
+const stage = document.querySelector<HTMLElement>("#stage")!;
+const canvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
+
+const reader = new Reader({
+  canvas,
+  onEvent: (event) => {
+    if (event.type === "loaded") console.log(event.mode, event.stepCount);
+    if (event.type === "position") console.log(event.index + 1, event.stepCount);
+  },
+});
+
+// The app sets the canvas's CSS size; the reader sets only its pixel size.
+const observer = new ResizeObserver(() => {
+  const { width, height } = stage.getBoundingClientRect();
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  reader.resize(width, height, window.devicePixelRatio);
+});
+observer.observe(stage);
+
+const detachInput = attachInput(stage, reader, {
+  onMenu: () => console.log("menu tap"),
+});
+
+const cbz = await openCbz(file); // a File or Blob
+await reader.load(cbz);
+
+// Later:
+detachInput();
+observer.disconnect();
+reader.destroy();
+await cbz.close();
+```
+
+### Books
+
+`load(book)` takes a `ReaderBook`:
+
+```ts
+interface ReaderBook {
+  readonly pages: readonly { path: string }[];
+  readPage(path: string): Promise<Blob>;
+  readPageSize(
+    path: string,
+  ): Promise<{ width: number; height: number } | undefined>;
+  readWalkthrough(): Promise<ParseResult | undefined>;
+}
+```
+
+An open `Cbz` satisfies it as it is. The player does not depend on the CBZ package, so any object of this shape works.
+
+The book belongs to the caller. The reader never closes it, and it must stay open while the reader uses it: until `load` of another book or `destroy`. Close the old book after `load` of the next one has returned.
+
+`load` resolves when the book is open, or when a newer `load`, `setMode` or `destroy` has replaced the request; only the newest request counts. It does not reject because of the book's contents. It rejects only if `onEvent` throws: the work still finishes, the remaining events are delivered, and the first error is rethrown at the end. Loading a book over a shown one clears the canvas at once; `destroy` leaves the canvas to the host.
+
+### Modes
+
+- `guided`: panel by panel, from the book's walkthrough.
+- `page`: one whole page at a time, in book order. A step is a page; there are no cells.
+
+A book opens in guided mode if it has a walkthrough with at least one playable step. Otherwise it opens in page mode, and the `loaded` event's `fallback` says why:
+
+| `fallback.reason`     | Meaning                                              |
+| --------------------- | ---------------------------------------------------- |
+| `no-walkthrough`      | The book has no walkthrough.                         |
+| `invalid`             | The walkthrough could not be parsed.                 |
+| `unsupported-version` | Its major version is newer than the reader supports. |
+| `unreadable`          | Reading it failed; `cause` holds the error.          |
+| `unplayable`          | It parsed, but none of its views can be played.      |
+
+`fallback` is `null` when the book opened in guided mode. The parse `issues` are in the event either way.
+
+`setMode("page" | "guided")` switches. Nothing happens with no book open, during a load, or for `"guided"` if the book cannot be guided. Asking for the current mode cancels a switch in progress. The getters `mode`, `canGuide` (whether guided mode is possible), `index`, `stepCount` and `readingDirection` describe the open book. `mode` is `null` with no book.
+
+Going to page mode for the first time reads the size of every page, a few at a time, so it can take a while on a large book. The current player stays usable meanwhile, and the switch lands from where the reader is when the sizes are in. A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns). A page whose header read fails, or whose full decode fails, is left out of page mode and reported as `page-skipped` with that cause. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. The sizes are read once per book. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
+
+### Keeping the place
+
+A switch keeps the reader's place. "Where the reader is" is the step playback is heading for, so a move still waiting for its pages (`goTo` right after `load`, or several quick `next()` calls on slow pages) counts, not only the step shown:
+
+- Guided to page: the page of the current step (for a cell, the page under the centre of the cell; for a full-page step, the first page of its view). A page without a usable size goes to the next page that has one, else the closest earlier one.
+- Page to guided: if the reader is on the page they left guided mode from, the same step again. Otherwise the first step on that page, else the first step whose view shows it. A page no step uses goes to the same search on the following pages, then the earlier ones.
+
+`suggestPageMode` on the `loaded` event is true when the book opened in guided mode and more than half of the walkthrough's views have no step, so a host can offer page mode.
+
+### Moving
+
+`next()` and `prev()` move one step and `goTo(stepIndex)` moves to a step, in the current mode. `goTo` takes a step index, the position in the list of stops, not a cell index: cell indexes restart in each view, and a full-page step may have no cell. It throws `RangeError` for an index that is not a step. `resize(width, height, pixelRatio)` works as `Player.resize` and is remembered for the books opened later.
+
+### Reader events
+
+`onEvent` receives a `ReaderEvent`. Callbacks may call any method.
+
+| Event                                                                             | When                                                                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `{ type: "loaded", mode, stepCount, issues, fallback, suggestPageMode }`          | A book is open. `stepCount` is 0 if nothing can be shown. Resets the loading state.           |
+| `{ type: "mode", mode, stepCount }`                                               | `setMode` took effect. The getters describe the new mode. Resets the loading state.           |
+| `{ type: "position", mode, index, stepCount, viewIndex, cellIndex, files, step }` | Playback moves to a step, or shows the first one. `cellIndex` is `null` for a full-page step. |
+| `{ type: "page-skipped", file, cause }`                                           | A page is left out of page mode; `cause` is `undefined` if there was no usable size.          |
+| `{ type: "loading", loading, index }`                                             | Started or stopped waiting for the pages of a step.                                           |
+| `{ type: "error", viewIndex, file, cause }`                                       | A view was skipped because a page failed to load.                                             |
+| `{ type: "boundary", edge }`                                                      | The reader tried to go past the first or last step.                                           |
+
+`loading`, `error` and `boundary` are the `Player` events described below. `Player`'s `step` event arrives as `position`, with the mode and the view and cell the step belongs to.
+
+Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`. Each `load` and each switch makes a new player, and a replaced one may have emitted `loading: true` and never emits the matching `false`.
+
+## Input
+
+`attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. A touch tap that acts (it moves, or calls `onMenu`) produces no `click` on the element, because the browser would send that click to whatever the tap just opened, such as a menu; taps in no zone, swipes and gestures on links or controls keep their `click`. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan. While the page is pinch-zoomed it sets `pan-x pan-y pinch-zoom` instead, so the browser can pan the zoomed page in every direction; it follows the `visualViewport` `resize` event. Detaching restores the element's previous inline value.
+
+| Option      | Default                | Meaning                                                                      |
+| ----------- | ---------------------- | ---------------------------------------------------------------------------- |
+| `tapZones`  | `DEFAULT_TAP_ZONES`    | The tap zones. Fixed while attached: detach and attach again to change them. |
+| `onMenu`    | none                   | Called when a tap lands in a `menu` zone.                                    |
+| `keyTarget` | the element's document | Where arrow keys are heard.                                                  |
+
+The second argument needs only `next()`, `prev()` and `readingDirection` (`InputTarget`), so a wrapper around a reader works too, for example to stop auto-play on a user move.
+
+### Tap zones
+
+A tap zone is plain data, so a settings page can store, edit and restore a layout as JSON:
+
+```ts
+interface TapZone {
+  x: number; // 0..1, left edge, as a fraction of the element
+  y: number; // 0..1, top edge
+  w: number; // width
+  h: number; // height
+  action: "next" | "previous" | "menu";
+}
+```
+
+The default, `DEFAULT_TAP_ZONES`, is three full-height vertical thirds: previous, menu, next. Zones are described for a left-to-right book. `tapActionAt(zones, x, y, direction)` gives the action of the first zone that contains the point, or `null`; so where zones overlap, the earlier one wins. Zones are half-open, so a shared border belongs to the later zone, and a zone that reaches the far edge also owns the edge. A point that no zone contains does nothing.
+
+A right-to-left book mirrors the tap point, not the zones: a left/right layout flips (the previous third is on the right), and a top/bottom layout does not. The direction is read at every gesture, so a book that changes direction needs no re-attaching.
+
+To change the layout, call the detach function and `attachInput` again with other `tapZones`. Any layout works: two L shapes, a narrow centre band, top and bottom zones.
+
+### Gestures
+
+- A tap moves at most `TAP_MAX_TRAVEL` (10 CSS px) and lasts at most `TAP_MAX_DURATION` (500 ms). It performs the action of the zone it lands in.
+- A swipe travels at least `SWIPE_MIN_TRAVEL` (40 CSS px) horizontally, and at least `SWIPE_HORIZONTAL_RATIO` (2) times farther horizontally than vertically. Swiping left goes forward in a left-to-right book and back in a right-to-left one. A mouse never swipes: dragging with it is selecting. `classifyGesture` is the pure function behind this.
+- Anything else does nothing.
+- Zoom: the page counts as zoomed when `visualViewport.scale` is above 1 by more than `ZOOM_TOLERANCE` (0.01). Without a `visualViewport` it is never zoomed. While zoomed, nothing is a swipe, because a sideways drag pans the page; a gesture that starts or ends zoomed counts as zoomed. Tap travel is multiplied by the zoom, so the tap limit stays the same finger movement on screen. Mouse taps and arrow keys work zoomed or not.
+- Zoomed, the tap zones cover the visible part of the element, not the whole of it, since the rest may be off screen. Unzoomed they cover the whole element, so an on-screen keyboard that shrinks the viewport changes nothing. `visibleArea(rect, viewport)` gives that area (in the same CSS px as `getBoundingClientRect()` and `clientX`), or `null` if none of the element is visible, in which case the gesture is ignored. A host drawing its zones can use it to put them in the same place; `isZoomed(viewport)` is the test it uses.
+- A second pointer (a pinch) cancels the gesture. Gestures that start on a link, button, form control or editable element belong to that control. Only the primary button counts.
+- `ArrowRight` and `ArrowLeft` go forward and back in a left-to-right book, and the other way round in a right-to-left one. Keys with a modifier, keys that arrive while typing in a form field or editable element, and key events already handled (`defaultPrevented`) are ignored. Holding a key moves once.
+
+## Player
+
+### Usage
 
 ```ts
 import { openCbz } from "@cellwalker/cbz";
@@ -42,8 +204,8 @@ const observer = new ResizeObserver(() => {
 });
 observer.observe(stage);
 
-// Connect your own input. Before the first resize, next() only changes the
-// starting step.
+// Connect your own input, or use `attachInput` with a `Reader`. Before the
+// first resize, next() only changes the starting step.
 canvas.addEventListener("click", () => player.next());
 
 // Later:
@@ -54,7 +216,7 @@ await cbz.close();
 
 `PageSource` is `{ readPage(file: string): Promise<Blob> }`. `Cbz.readPage` accepts a page's path, which is the file name the walkthrough uses, so the adapter is one line.
 
-The demo also watches `matchMedia("(resolution: <ratio>dppx)")`, because a change of `devicePixelRatio` alone (for example a move to another display) does not fire a `ResizeObserver`.
+The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a change of `devicePixelRatio` alone (for example a move to another display) does not fire a `ResizeObserver`.
 
 ## API
 
@@ -91,6 +253,7 @@ The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms 
 
 - `steps`: the step list, `readonly Step[]`.
 - `index`: the step shown or being moved to; `null` until the first step is shown. During a transition it is already the target.
+- `target`: the step playback is heading for: the one it waits for, else the one shown or moved to. `null` if there are no steps, or every candidate for the first step failed and nothing is shown.
 - `loading`: whether the player is waiting for the pages of its target.
 
 ### Events
@@ -172,7 +335,7 @@ pnpm --filter @cellwalker/viewer dev
 
 Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same network, start the server with `pnpm --filter @cellwalker/viewer dev --host` and use the computer's address.
 
-It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. Use Prev, Next, the arrow keys, or click the left or right half of the canvas. Auto plays on its own. Under Settings you can override the transition duration for every step.
+The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), and draw the zones over the page. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
 
 Run benchmark plays up to 60 transitions from the first step and then shows a text report: content, canvas size and pixel ratio, frame count, average fps, median, 95th percentile and worst frame time, the display refresh rate, dropped frames, and the user agent. Copy puts it on the clipboard. A frame counts as dropped when its interval is longer than 1.5 refresh intervals, and each such frame counts as the intervals it missed.
 
@@ -204,4 +367,5 @@ The Pixel 10 Pro Fold is a high-end phone. The Pixel 7 Pro is a 2022 flagship an
 
 - With a concave cell, the mask can briefly cross itself in the middle of a morph. It is exact at both ends. See the geometry package.
 - A new transition always starts from rest. When the reader taps quickly, the new transition begins at the frame on screen, but its easing starts slow, so the speed of the earlier transition is not carried over.
-- Input handling (taps, swipes, keys) and plain page mode are not included. They come with CW-11.
+- Page mode shows one page per step. Two pages that form a spread are not shown together.
+- The tap zones are fixed while input is attached; changing them means attaching again.
