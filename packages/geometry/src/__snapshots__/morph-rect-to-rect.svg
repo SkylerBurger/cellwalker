@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 328" width="1100" height="328" font-family="sans-serif">
+  <rect width="1100" height="328" fill="#ffffff"/>
+  <g id="t-0.000">
+    <rect x="0" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="29.310,20.000 178.736,20.000 178.736,103.678 29.310,103.678" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="107.011,124.598 190.690,124.598 190.690,280.000 107.011,280.000" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="29.310,20.000 178.736,20.000 178.736,103.678 29.310,103.678" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="29.310" cy="20.000" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="178.736" cy="20.000" r="2.5" fill="#212529"/>
+    <circle cx="178.736" cy="103.678" r="2.5" fill="#212529"/>
+    <circle cx="29.310" cy="103.678" r="2.5" fill="#212529"/>
+    <text x="110" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0</text>
+  </g>
+  <g id="t-0.250">
+    <rect x="220" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="249.310,20.000 398.736,20.000 398.736,103.678 249.310,103.678" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="327.011,124.598 410.690,124.598 410.690,280.000 327.011,280.000" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="268.736,46.149 401.724,46.149 401.724,147.759 268.736,147.759" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="268.736" cy="46.149" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="401.724" cy="46.149" r="2.5" fill="#212529"/>
+    <circle cx="401.724" cy="147.759" r="2.5" fill="#212529"/>
+    <circle cx="268.736" cy="147.759" r="2.5" fill="#212529"/>
+    <text x="330" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.25</text>
+  </g>
+  <g id="t-0.500">
+    <rect x="440" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="469.310,20.000 618.736,20.000 618.736,103.678 469.310,103.678" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="547.011,124.598 630.690,124.598 630.690,280.000 547.011,280.000" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="508.161,72.299 624.713,72.299 624.713,191.839 508.161,191.839" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="508.161" cy="72.299" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="624.713" cy="72.299" r="2.5" fill="#212529"/>
+    <circle cx="624.713" cy="191.839" r="2.5" fill="#212529"/>
+    <circle cx="508.161" cy="191.839" r="2.5" fill="#212529"/>
+    <text x="550" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.5</text>
+  </g>
+  <g id="t-0.750">
+    <rect x="660" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="689.310,20.000 838.736,20.000 838.736,103.678 689.310,103.678" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="767.011,124.598 850.690,124.598 850.690,280.000 767.011,280.000" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="747.586,98.448 847.701,98.448 847.701,235.920 747.586,235.920" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="747.586" cy="98.448" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="847.701" cy="98.448" r="2.5" fill="#212529"/>
+    <circle cx="847.701" cy="235.920" r="2.5" fill="#212529"/>
+    <circle cx="747.586" cy="235.920" r="2.5" fill="#212529"/>
+    <text x="770" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 0.75</text>
+  </g>
+  <g id="t-1.000">
+    <rect x="880" y="0" width="220" height="300" fill="#f4f4f4" stroke="#cccccc"/>
+    <polygon points="909.310,20.000 1058.736,20.000 1058.736,103.678 909.310,103.678" fill="none" stroke="#2a7fff" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="987.011,124.598 1070.690,124.598 1070.690,280.000 987.011,280.000" fill="none" stroke="#e8590c" stroke-opacity="0.45" stroke-dasharray="4 3"/>
+    <polygon points="987.011,124.598 1070.690,124.598 1070.690,280.000 987.011,280.000" fill="#ffd8a8" fill-opacity="0.8" stroke="#212529" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="987.011" cy="124.598" r="6" fill="#d6336c" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="1070.690" cy="124.598" r="2.5" fill="#212529"/>
+    <circle cx="1070.690" cy="280.000" r="2.5" fill="#212529"/>
+    <circle cx="987.011" cy="280.000" r="2.5" fill="#212529"/>
+    <text x="990" y="319" text-anchor="middle" font-size="14" fill="#212529">t = 1</text>
+  </g>
+</svg>

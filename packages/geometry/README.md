@@ -1,6 +1,6 @@
 # @cellwalker/geometry
 
-Math shared by the editor and the player: shapes, view/spread coordinates, and camera fitting. Polygon morphing (mask resampling) is not here yet; it comes with the player (M2).
+Math shared by the editor and the player: shapes, view/spread coordinates, camera fitting, and polygon morphing.
 
 ## Units
 
@@ -50,5 +50,35 @@ const shape = { type: "rect", x: 0.1, y: 0.2, w: 0.5, h: 0.3 } as const;
 const camera = fitBounds(shapeBounds(shape, 0.667), { width: 800, height: 600 }, 24);
 // camera.center is [0.35, 0.35]; camera.zoom is screen pixels per view unit
 ```
+
+## Morphing
+
+Turns one cell shape into another, even when they have different numbers of corners. Align once per transition, then interpolate on every frame:
+
+```ts
+import { alignPolygons, interpolate, rectToPolygon } from "@cellwalker/geometry";
+
+const a = rectToPolygon({ x: 0.05, y: 0.05, w: 0.55, h: 0.25 });
+const b = rectToPolygon({ x: 0.3, y: 0.4, w: 0.28, h: 0.52 });
+
+const { from, to } = alignPolygons(a, b); // once per transition
+const mask = interpolate(from, to, 0.5); // every frame, t from 0 to 1
+```
+
+- `alignPolygons(a, b)`: returns `{ from, to }`, two matched point lists of equal length that trace `a` and `b` exactly. `b` is reversed if it winds the other way. Redundant points (near-duplicates, or on a straight edge) are ignored, so only real corners count.
+  - Same number of corners: corners are paired directly, using the rotation that moves them least, so a rect stays a rect all the way through.
+  - Different numbers: the outlines are matched by arc length from the best start point, and every corner of both shapes is kept.
+- `interpolate(from, to, t)`: blends two matched lists point by point. `t` is clamped to 0..1, so easing that overshoots stops at the target shape.
+- `resamplePolygon(points, n)`: `n` points evenly spaced by arc length, starting at the first point. Even samples usually miss corners, so use `alignPolygons` for morphs.
+
+All three throw `RangeError` on invalid input, such as fewer than 3 points. They take point lists, so convert other shapes first (for example with `rectToPolygon`).
+
+Limits:
+
+- With different corner counts, corners can look cut off partway through a morph. They are exact at both ends.
+- Strongly concave shapes can briefly cross over themselves.
+- Alignment time grows with the product of the two corner counts. It is well under a millisecond for typical panels, but can take longer than a frame when both shapes have 100 or more corners.
+
+To see morphs in motion, run `pnpm --filter @cellwalker/viewer dev` and open <http://localhost:5174/morph-demo.html>. The page is for development only and is not part of the viewer build. The SVG filmstrips in `src/__snapshots__` show the same kind of morphs frame by frame.
 
 `clamp(value, min, max)` limits a number to a range.

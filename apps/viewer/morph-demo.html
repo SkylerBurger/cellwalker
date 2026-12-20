@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Polygon morph demo</title>
+    <!-- Dev-only demo for CW-9's polygon morphing; not part of the production build. -->
+  </head>
+  <body>
+    <main>
+      <h1>Polygon morph demo</h1>
+      <form id="controls" onsubmit="return false;">
+        <label>
+          Preset
+          <select id="preset"></select>
+        </label>
+        <label>
+          View
+          <select id="view">
+            <option value="mask">Mask</option>
+            <option value="outline">Outline</option>
+          </select>
+        </label>
+        <label>
+          Duration (ms)
+          <input
+            id="duration"
+            type="number"
+            min="50"
+            max="10000"
+            step="50"
+            value="400"
+          />
+        </label>
+        <div class="row">
+          <button id="play" type="button">Play</button>
+          <button id="swap" type="button">Swap direction</button>
+        </div>
+        <label class="wide">
+          t = <output id="t-value">0.000</output>
+          <input id="t" type="range" min="0" max="1" step="0.001" value="0" />
+        </label>
+      </form>
+      <div id="stage">
+        <canvas id="canvas" aria-label="Morph preview"></canvas>
+      </div>
+    </main>
+    <script type="module" src="/src/demo/morph-demo.ts"></script>
+  </body>
+</html>
