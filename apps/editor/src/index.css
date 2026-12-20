@@ -114,10 +114,92 @@ h1 {
   display: flex;
 }
 
-.canvas-placeholder {
+.canvas {
+  position: relative;
   flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.canvas-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 2rem;
-  opacity: 0.7;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.canvas-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: color-mix(in srgb, currentColor 6%, Canvas);
+}
+
+.canvas-surface:focus-visible {
+  outline-offset: -3px;
+}
+
+.canvas-svg {
+  display: block;
+}
+
+.page-box {
+  fill: color-mix(in srgb, currentColor 12%, Canvas);
+  stroke: color-mix(in srgb, currentColor 30%, transparent);
+  stroke-width: 1;
+}
+
+.page-note {
+  fill: currentColor;
+  opacity: 0.8;
+}
+
+.cell-outline * {
+  fill: none;
+  pointer-events: none;
+}
+
+.cell-halo {
+  stroke: rgb(0 0 0 / 0.7);
+  stroke-width: 5;
+}
+
+.cell-line {
+  stroke: #ffd400;
+  stroke-width: 2;
+}
+
+.canvas-toolbar {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, Canvas 90%, transparent);
+}
+
+.canvas-toolbar .button {
+  min-width: 2.25rem;
+}
+
+.canvas-toolbar .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.canvas-zoom {
+  min-width: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .strip {

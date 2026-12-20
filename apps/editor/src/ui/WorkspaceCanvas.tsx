@@ -1,0 +1,403 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import type { Walkthrough } from "@cellwalker/format";
+import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { LoadedBook } from "../book/load-book.js";
+import {
+  normalizeWheel,
+  panCamera,
+  wheelZoomFactor,
+  zoomAtScreenPoint,
+  zoomLimits,
+  zoomPercent,
+  type Rect,
+  type ZoomLimits,
+} from "../canvas/camera.js";
+import {
+  fitCamera,
+  resizedCamera,
+  shouldRefit,
+  type FitKey,
+} from "../canvas/fit.js";
+import { buildScene, imageWindow } from "../canvas/scene.js";
+import { useEditor } from "../state/app-store.js";
+import { CanvasContent } from "./CanvasContent.js";
+import { usePageImages } from "./use-page-images.js";
+
+/** Screen pixels moved by one arrow key press. */
+const KEY_PAN_PX = 64;
+/** Zoom factor of the toolbar buttons and the + and - keys. */
+const STEP_ZOOM = 1.25;
+
+const INITIAL_CAMERA: Camera = { center: [0.5, 0.5], zoom: 1 };
+const NO_VIEWPORT: Viewport = { width: 0, height: 0 };
+
+export function WorkspaceCanvas() {
+  const book = useEditor((s) => s.book);
+  const walkthrough = useEditor((s) => s.walkthrough);
+  const viewIndex = useEditor((s) => s.selectedView);
+  if (!book || !walkthrough) return null;
+  if (walkthrough.views.length === 0) {
+    return (
+      <div className="canvas canvas-empty">
+        <p>
+          This walkthrough has no views yet. Add a page from the strip to start.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <CanvasStage book={book} walkthrough={walkthrough} viewIndex={viewIndex} />
+  );
+}
+
+/**
+ * Whether a space key press belongs to the canvas: it (or nothing) has focus,
+ * or the mouse is over it and focus was only left behind by a click, e.g. on a
+ * thumbnail. Text fields and controls reached by keyboard keep their space.
+ */
+function spaceBelongsToCanvas(target: EventTarget | null, surface: Element) {
+  if (
+    target === surface ||
+    target === document.body ||
+    target === document.documentElement
+  ) {
+    return true;
+  }
+  return (
+    target instanceof HTMLButtonElement &&
+    !target.matches(":focus-visible") &&
+    surface.matches(":hover")
+  );
+}
+
+function CanvasStage({
+  book,
+  walkthrough,
+  viewIndex,
+}: {
+  book: LoadedBook;
+  walkthrough: Walkthrough;
+  viewIndex: number;
+}) {
+  const archivePaths = useMemo(
+    () => new Set(book.pages.map((p) => p.path)),
+    [book],
+  );
+  const scene = useMemo(
+    () =>
+      buildScene({
+        walkthrough,
+        viewIndex,
+        archivePaths,
+        sizes: book.sizes,
+      }),
+    [walkthrough, viewIndex, archivePaths, book.sizes],
+  );
+
+  // Page images: the selected view's pages first, then its neighbours'.
+  const pageWindow = useMemo(
+    () => imageWindow(walkthrough, viewIndex, archivePaths),
+    [walkthrough, viewIndex, archivePaths],
+  );
+  const states = usePageImages(book.cbz, pageWindow.current, pageWindow.near);
+
+  // Camera state is local: panning re-renders only this component, and
+  // the memoised content below stays as it is.
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const [camera, setCameraState] = useState<Camera>(INITIAL_CAMERA);
+  const [viewport, setViewport] = useState<Viewport>(NO_VIEWPORT);
+  const cameraRef = useRef(camera);
+  const fittedRef = useRef(true);
+  const lastFitKey = useRef<FitKey | null>(null);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [panning, setPanning] = useState(false);
+
+  const sceneWidth = scene?.width ?? 1;
+  const layoutKey = scene?.layoutKey ?? "";
+  const content: Rect = useMemo(
+    () => ({ x: 0, y: 0, w: sceneWidth, h: 1 }),
+    [sceneWidth],
+  );
+  const fit = useMemo(() => fitCamera(content, viewport), [content, viewport]);
+  const limits: ZoomLimits | null = useMemo(
+    () => (fit ? zoomLimits(fit.zoom) : null),
+    [fit],
+  );
+
+  // The latest values, for event handlers that outlive a render.
+  const latest = useRef({ content, fit, limits, viewport });
+  useLayoutEffect(() => {
+    latest.current = { content, fit, limits, viewport };
+  });
+
+  const setCamera = useCallback((next: Camera) => {
+    cameraRef.current = next;
+    setCameraState(next);
+  }, []);
+  /** A camera change the user made: the view is no longer "fitted". */
+  const moveCamera = useCallback(
+    (next: Camera) => {
+      fittedRef.current = false;
+      setCamera(next);
+    },
+    [setCamera],
+  );
+
+  // Measure the area, and follow its size.
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const measure = () =>
+      setViewport((old) =>
+        old.width === surface.clientWidth && old.height === surface.clientHeight
+          ? old
+          : { width: surface.clientWidth, height: surface.clientHeight },
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, []);
+
+  // Fit when the book, the selected view or its layout changes (not when only
+  // its cells do); when only the size changes, stay fitted or keep the camera.
+  useLayoutEffect(() => {
+    if (!fit) return; // Zero-size: try again when there is room.
+    const key: FitKey = { book, viewIndex, layoutKey };
+    if (shouldRefit(lastFitKey.current, key)) {
+      lastFitKey.current = key;
+      fittedRef.current = true;
+      setCamera(fit);
+    } else {
+      setCamera(
+        resizedCamera(
+          cameraRef.current,
+          fittedRef.current,
+          fit,
+          latest.current.viewport,
+          latest.current.content,
+        ),
+      );
+    }
+  }, [fit, book, viewIndex, layoutKey, setCamera]);
+
+  const screenPoint = useCallback((clientX: number, clientY: number): Point => {
+    const rect = surfaceRef.current?.getBoundingClientRect();
+    return [clientX - (rect?.left ?? 0), clientY - (rect?.top ?? 0)];
+  }, []);
+
+  const zoomBy = useCallback(
+    (factor: number, at?: Point) => {
+      const { content, limits, viewport } = latest.current;
+      if (!limits) return;
+      moveCamera(
+        zoomAtScreenPoint(
+          cameraRef.current,
+          viewport,
+          content,
+          limits,
+          factor,
+          at ?? [viewport.width / 2, viewport.height / 2],
+        ),
+      );
+    },
+    [moveCamera],
+  );
+  const panBy = useCallback(
+    (dx: number, dy: number) => {
+      const { content, limits, viewport } = latest.current;
+      if (!limits) return;
+      moveCamera(
+        panCamera(cameraRef.current, viewport, content, limits, dx, dy),
+      );
+    },
+    [moveCamera],
+  );
+  const fitView = useCallback(() => {
+    const { fit } = latest.current;
+    if (!fit) return;
+    fittedRef.current = true;
+    setCamera(fit);
+  }, [setCamera]);
+
+  // Wheel: a native, non-passive listener, so the page never scrolls or zooms.
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const { viewport } = latest.current;
+      let { dx, dy } = normalizeWheel(event, viewport);
+      if (event.ctrlKey || event.metaKey) {
+        zoomBy(wheelZoomFactor(dy), screenPoint(event.clientX, event.clientY));
+        return;
+      }
+      // Shift turns vertical scrolling sideways where the browser has not.
+      if (event.shiftKey && dx === 0) [dx, dy] = [dy, 0];
+      // Scrolling down moves the content up.
+      panBy(-dx, -dy);
+    };
+    surface.addEventListener("wheel", onWheel, { passive: false });
+    return () => surface.removeEventListener("wheel", onWheel);
+  }, [zoomBy, panBy, screenPoint]);
+
+  // Space turns a drag into a pan. Typing and buttons elsewhere keep space.
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const surface = surfaceRef.current;
+      if (!surface || !spaceBelongsToCanvas(event.target, surface)) return;
+      event.preventDefault();
+      // Take focus from a clicked button, so releasing space can't press it.
+      surface.focus({ preventScroll: true });
+      setSpaceDown(true);
+    };
+    const release = () => setSpaceDown(false);
+    const onKeyUp = (event: globalThis.KeyboardEvent) => {
+      if (event.key === " ") release();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", release);
+    };
+  }, []);
+
+  // Dragging with the space bar or the middle button pans.
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const endDrag = () => {
+    drag.current = null;
+    setPanning(false);
+  };
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    surfaceRef.current?.focus({ preventScroll: true });
+    const middle = event.button === 1;
+    if (!middle && !(event.button === 0 && spaceDown)) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    setPanning(true);
+  }
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d || d.id !== event.pointerId) return;
+    panBy(event.clientX - d.x, event.clientY - d.y);
+    d.x = event.clientX;
+    d.y = event.clientY;
+  }
+  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id === event.pointerId) endDrag();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const handled = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    switch (event.key) {
+      case "+":
+      case "=":
+        return handled(() => zoomBy(STEP_ZOOM));
+      case "-":
+      case "_":
+        return handled(() => zoomBy(1 / STEP_ZOOM));
+      case "0":
+        return handled(fitView);
+      case "ArrowLeft":
+        return handled(() => panBy(KEY_PAN_PX, 0));
+      case "ArrowRight":
+        return handled(() => panBy(-KEY_PAN_PX, 0));
+      case "ArrowUp":
+        return handled(() => panBy(0, KEY_PAN_PX));
+      case "ArrowDown":
+        return handled(() => panBy(0, -KEY_PAN_PX));
+    }
+  }
+
+  const transform = `translate(${viewport.width / 2 - camera.center[0] * camera.zoom} ${
+    viewport.height / 2 - camera.center[1] * camera.zoom
+  }) scale(${camera.zoom})`;
+  const cursor = panning ? "grabbing" : spaceDown ? "grab" : undefined;
+
+  return (
+    <div className="canvas">
+      <div
+        ref={surfaceRef}
+        className="canvas-surface"
+        style={{ cursor }}
+        tabIndex={0}
+        role="group"
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan."
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
+        onMouseDown={(e) => {
+          // No middle-click autoscroll.
+          if (e.button === 1) e.preventDefault();
+        }}
+        onAuxClick={(e) => e.preventDefault()}
+        onKeyDown={onKeyDown}
+      >
+        <svg
+          className="canvas-svg"
+          width={viewport.width}
+          height={viewport.height}
+          aria-hidden="true"
+        >
+          <g transform={transform}>
+            {scene && <CanvasContent scene={scene} states={states} />}
+          </g>
+        </svg>
+      </div>
+      <div className="canvas-toolbar" role="toolbar" aria-label="Zoom">
+        <button
+          type="button"
+          className="button"
+          aria-label="Zoom out"
+          disabled={!limits}
+          onClick={() => zoomBy(1 / STEP_ZOOM)}
+        >
+          −
+        </button>
+        <span className="canvas-zoom" aria-label="Zoom level">
+          {zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}%
+        </span>
+        <button
+          type="button"
+          className="button"
+          aria-label="Zoom in"
+          disabled={!limits}
+          onClick={() => zoomBy(STEP_ZOOM)}
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={!limits}
+          onClick={fitView}
+        >
+          Fit
+        </button>
+      </div>
+    </div>
+  );
+}
