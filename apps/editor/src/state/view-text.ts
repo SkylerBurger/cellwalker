@@ -1,4 +1,5 @@
 import type { ReadingDirection, Walkthrough } from "@cellwalker/format";
+import { isWidePage, type LayoutKind } from "../model/index.js";
 import type { ViewEditKind } from "./view-actions.js";
 
 // The words of the view controls and their dialogs, kept apart from the UI so
@@ -12,6 +13,16 @@ export const cellCount = (n: number) => plural(n, "cell", "cells");
 export const DIRECTION_LABELS: Record<ReadingDirection, string> = {
   ltr: "Left to right",
   rtl: "Right to left",
+};
+
+/** Chip texts for what a view shows. */
+export const LAYOUT_LABELS: Record<
+  LayoutKind,
+  { short: string; long: string }
+> = {
+  single: { short: "Single", long: "Single page" },
+  wide: { short: "Wide", long: "Single wide page" },
+  pair: { short: "Pair", long: "Two pages paired" },
 };
 
 const WHY_REMOVED =
@@ -101,7 +112,7 @@ export function describeLayout(
   const sizes = new Map(doc.pages.map((p) => [p.file, p]));
   const isWide = (file: string) => {
     const size = sizes.get(file);
-    return size !== undefined && size.width > size.height;
+    return size !== undefined && isWidePage(size);
   };
   const name = (file: string) => {
     const n = number.get(file);

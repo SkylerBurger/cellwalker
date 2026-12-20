@@ -14,6 +14,7 @@ import {
   translateShape,
   type Slot,
 } from "./remap.js";
+import { isWidePage } from "./layout.js";
 import type { EditResult } from "./types.js";
 
 // Pure, immutable edits of a walkthrough. Each returns the new walkthrough and
@@ -158,10 +159,7 @@ export function autoPair(
   );
   const fileOf = (s: Slot) => doc.views[s.view]!.pages[s.page]!;
   slots.forEach((s) => pageOf(doc, fileOf(s))); // every page must be listed
-  const isWide = (s: Slot) => {
-    const page = pageOf(doc, fileOf(s));
-    return page.width > page.height;
-  };
+  const isWide = (s: Slot) => isWidePage(pageOf(doc, fileOf(s)));
 
   const groups: Slot[][] = [];
   for (let i = 0; i < slots.length;) {

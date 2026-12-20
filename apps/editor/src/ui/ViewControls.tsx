@@ -13,6 +13,8 @@ import {
   type ViewEditPlan,
 } from "../state/view-actions.js";
 import { DIRECTION_LABELS, STALE_MESSAGE } from "../state/view-text.js";
+import { layoutKind } from "../model/index.js";
+import { LayoutChip } from "./LayoutChip.js";
 import { AutoPairDialog } from "./AutoPairDialog.js";
 import { ConfirmEditDialog } from "./ConfirmEditDialog.js";
 
@@ -68,6 +70,7 @@ export function ViewControls() {
 
   if (!book || !walkthrough || walkthrough.views.length === 0) return null;
 
+  const view = walkthrough.views[selected];
   const direction = walkthrough.readingDirection ?? "ltr";
   const action = primaryAction(walkthrough, selected);
   const availability =
@@ -95,6 +98,12 @@ export function ViewControls() {
         role="toolbar"
         aria-label="Selected view"
       >
+        {view && (
+          <span className="current-view">
+            View {selected + 1}{" "}
+            <LayoutChip kind={layoutKind(walkthrough, view)} />
+          </span>
+        )}
         {action === "split" ? (
           <button
             key="split"

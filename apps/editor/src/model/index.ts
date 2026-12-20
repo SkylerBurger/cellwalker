@@ -14,6 +14,7 @@ export {
   autoPair,
   type AutoPairOptions,
 } from "./edits.js";
+export { isWidePage, layoutKind, type LayoutKind } from "./layout.js";
 export {
   buildStrip,
   createStripBuilder,

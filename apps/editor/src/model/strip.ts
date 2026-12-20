@@ -1,5 +1,6 @@
 import type { PageSize } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
+import { layoutKind, type LayoutKind } from "./layout.js";
 import { effectiveDirection } from "./remap.js";
 import { viewInsertionIndex } from "./walkthrough.js";
 
@@ -20,6 +21,7 @@ export interface StripViewItem {
   /** In screen order: for an rtl spread the page read first is last. */
   pages: StripPage[];
   cellCount: number;
+  layout: LayoutKind;
 }
 
 export interface StripUnusedItem {
@@ -97,6 +99,7 @@ export function buildStrip(input: StripInput): StripItem[] {
       viewIndex,
       pages: rtl ? pages.reverse() : pages,
       cellCount: view.cells.length,
+      layout: layoutKind(doc, view),
     });
   });
   items.push(...(before.get(doc.views.length) ?? []));

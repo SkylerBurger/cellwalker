@@ -62,6 +62,7 @@ describe("buildStrip", () => {
         key: "view:0",
         viewIndex: 0,
         cellCount: 2,
+        layout: "single",
         pages: [{ file: "p1", number: 1, aspect: 0.25, exists: true }],
       },
       {
@@ -69,6 +70,7 @@ describe("buildStrip", () => {
         key: "view:1",
         viewIndex: 1,
         cellCount: 0,
+        layout: "single",
         // Not measured: falls back to the walkthrough's listed size.
         pages: [{ file: "p2", number: 2, aspect: 1, exists: true }],
       },

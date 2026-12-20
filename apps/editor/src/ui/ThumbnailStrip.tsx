@@ -17,6 +17,8 @@ import {
 import { editorStore, useEditor } from "../state/app-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
 import { THUMBNAIL_CSS_HEIGHT } from "../thumbnails/render.js";
+import { LAYOUT_LABELS } from "../state/view-text.js";
+import { LayoutChip } from "./LayoutChip.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
   VisibilityContext,
@@ -80,6 +82,7 @@ const ViewItem = memo(function ViewItem({
   const label =
     `View ${n}, ${item.pages.length === 1 ? "page" : "pages"} ` +
     item.pages.map((p) => p.number ?? `${p.file} (missing)`).join(" and ") +
+    `, ${LAYOUT_LABELS[item.layout].long.toLowerCase()}` +
     (item.cellCount > 0 ? `, ${plural(item.cellCount, "cell", "cells")}` : "");
   return (
     <li className="strip-item" data-view-index={item.viewIndex}>
@@ -98,7 +101,9 @@ const ViewItem = memo(function ViewItem({
         </span>
         <span className="strip-caption">
           <span className="strip-title">
-            View {n}
+            <span className="strip-heading">
+              View {n} <LayoutChip kind={item.layout} />
+            </span>
             {item.cellCount > 0 && (
               <span className="strip-cells">
                 {plural(item.cellCount, "cell", "cells")}

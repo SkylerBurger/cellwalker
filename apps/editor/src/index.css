@@ -440,6 +440,37 @@ h1 {
   font-weight: 600;
 }
 
+.strip-heading,
+.current-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.current-view {
+  font-weight: 600;
+}
+
+/* Told apart by fill and border as well as by text, not by hue alone. */
+.chip {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.chip-wide {
+  border: 1px dashed currentColor;
+}
+
+.chip-pair {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
 .strip-cells {
   font-weight: normal;
   opacity: 0.8;
