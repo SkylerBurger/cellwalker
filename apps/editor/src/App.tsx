@@ -1,15 +1,52 @@
-import { FORMAT_VERSION } from "@cellwalker/format";
-import { clamp } from "@cellwalker/geometry";
-import { PLAYER_VERSION } from "@cellwalker/player";
+import { pickBookFile } from "./book/pick-file.js";
+import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
+import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
+import { Banners } from "./ui/Banners.js";
+import { BookHeader } from "./ui/BookHeader.js";
+import { EmptyState } from "./ui/EmptyState.js";
+import { ViewControls } from "./ui/ViewControls.js";
+import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
+import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
+import { useFileDrop } from "./ui/use-file-drop.js";
+
+function openDropped(files: File[]) {
+  const file = pickBookFile(files);
+  if (file) requestOpen(file);
+  else editorStore.getState().showError(NO_BOOK_FILE_MESSAGE);
+}
 
 export function App() {
+  const status = useEditor((s) => s.status);
+  const hasBook = useEditor((s) => s.book !== null);
+  const dragging = useFileDrop(openDropped);
+
   return (
-    <main>
-      <h1>cellwalker editor</h1>
-      <p>
-        format v{FORMAT_VERSION} · player v{PLAYER_VERSION} · clamp(15, 0, 10) ={" "}
-        {clamp(15, 0, 10)}
-      </p>
-    </main>
+    <div className="app">
+      <Banners />
+      {hasBook ? (
+        <>
+          <BookHeader />
+          <main className="workspace" inert={status === "loading"}>
+            <ThumbnailStrip />
+            <div className="stage">
+              <ViewControls />
+              <WorkspaceCanvas />
+            </div>
+          </main>
+        </>
+      ) : (
+        status !== "loading" && <EmptyState />
+      )}
+      {status === "loading" && (
+        <div className="loading" role="status">
+          Opening book…
+        </div>
+      )}
+      {dragging && (
+        <div className="drop-highlight" aria-hidden="true">
+          Drop a CBZ to open it
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,8 +1,531 @@
+:root {
+  color-scheme: light dark;
+  --accent: #2563eb;
+  --border: color-mix(in srgb, currentColor 25%, transparent);
+}
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
 }
 
-main {
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   padding: 2rem;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.hint {
+  opacity: 0.7;
+}
+
+.banners {
+  display: flex;
+  flex-direction: column;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner-error {
+  background: color-mix(in srgb, #dc2626 18%, transparent);
+}
+
+.banner-notice {
+  background: color-mix(in srgb, #d97706 15%, transparent);
+}
+
+.book-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.book-header h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-facts {
+  flex: 1;
+  margin: 0;
+  opacity: 0.8;
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.view-controls .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.direction {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.direction-label {
+  margin-right: 0.25rem;
+  opacity: 0.8;
+}
+
+.button-selected {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
+}
+
+.controls-reason {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.button-danger {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: white;
+}
+
+.modal {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.modal-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.modal p {
+  margin: 0.5rem 0;
+}
+
+.modal-label {
+  display: block;
+  font-weight: 600;
+}
+
+.modal-help {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.modal-error {
+  color: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  .modal-error {
+    color: #fca5a5;
+  }
+}
+
+.modal-warning {
+  font-weight: 600;
+}
+
+.stepper {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.stepper input {
+  width: 5rem;
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.preview {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+.preview-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.preview-text {
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.modal-actions .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.canvas-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.canvas-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: color-mix(in srgb, currentColor 6%, Canvas);
+}
+
+.canvas-surface:focus-visible {
+  outline-offset: -3px;
+}
+
+.canvas-svg {
+  display: block;
+}
+
+.page-box {
+  fill: color-mix(in srgb, currentColor 12%, Canvas);
+  stroke: color-mix(in srgb, currentColor 30%, transparent);
+  stroke-width: 1;
+}
+
+.page-note {
+  fill: currentColor;
+  opacity: 0.8;
+}
+
+.cell-outline * {
+  fill: none;
+  pointer-events: none;
+}
+
+.cell-halo {
+  stroke: rgb(0 0 0 / 0.7);
+  stroke-width: 5;
+}
+
+.cell-line {
+  stroke: #ffd400;
+  stroke-width: 2;
+}
+
+.canvas-toolbar {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, Canvas 90%, transparent);
+}
+
+.canvas-toolbar .button {
+  min-width: 2.25rem;
+}
+
+.canvas-toolbar .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.canvas-zoom {
+  min-width: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip {
+  flex: none;
+  width: 16rem;
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.strip-list {
+  flex: 1;
+  margin: 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.strip-view {
+  display: block;
+  width: 100%;
+  padding: 0.4rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.strip-view:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.strip-view[aria-current="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.strip-pages {
+  display: flex;
+  justify-content: center;
+  height: var(--thumb-height);
+}
+
+.thumb {
+  flex: 0 1 auto;
+  height: 100%;
+  aspect-ratio: var(--aspect);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.thumb-note {
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.strip-caption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.strip-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.strip-heading,
+.current-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.current-view {
+  font-weight: 600;
+}
+
+/* Told apart by fill and border as well as by text, not by hue alone. */
+.chip {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.chip-wide {
+  border: 1px dashed currentColor;
+}
+
+.chip-pair {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+.strip-cells {
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+.strip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.strip-unused {
+  padding: 0.4rem;
+}
+
+.strip-unused-page {
+  opacity: 0.5;
+}
+
+.strip-add {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+.strip-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.strip-reason {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+}
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, Canvas 70%, transparent);
+  font-size: 1.1rem;
+}
+
+.drop-highlight {
+  position: fixed;
+  inset: 0.5rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed var(--accent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-size: 1.25rem;
+  pointer-events: none;
 }

@@ -1,0 +1,64 @@
+// Decisions about when and how the canvas fits the view to its area.
+
+import { fitBounds, type Camera, type Viewport } from "@cellwalker/geometry";
+import { constrainCamera, zoomLimits, type Rect } from "./camera.js";
+
+/** Screen pixels left around the view when fitted. */
+export const FIT_PADDING = 24;
+
+/**
+ * The camera that fits `content` in the viewport with padding, or null if
+ * there is nothing to fit or no room (zero-size container).
+ */
+export function fitCamera(
+  content: Rect,
+  viewport: Viewport,
+  padding = FIT_PADDING,
+): Camera | null {
+  const { width, height } = viewport;
+  const sizes = [width, height, content.x, content.y, content.w, content.h];
+  if (!sizes.every(Number.isFinite)) return null;
+  if (width <= 0 || height <= 0) return null;
+  if (content.w < 0 || content.h < 0 || (content.w === 0 && content.h === 0)) {
+    return null;
+  }
+  // Never let padding eat the viewport.
+  const pad = Math.max(0, Math.min(padding, Math.min(width, height) / 4));
+  return fitBounds(content, viewport, pad);
+}
+
+/** What a fit was made for. A new key means the camera should fit again. */
+export interface FitKey {
+  /** The open book (compared by identity). */
+  book: unknown;
+  viewIndex: number;
+  /** Changes when the view's pages, their sizes or the direction change. */
+  layoutKey: string;
+}
+
+/** Refit on a new book, another view, or a changed layout; not on cell edits. */
+export function shouldRefit(prev: FitKey | null, next: FitKey): boolean {
+  return (
+    prev === null ||
+    prev.book !== next.book ||
+    prev.viewIndex !== next.viewIndex ||
+    prev.layoutKey !== next.layoutKey
+  );
+}
+
+/**
+ * The camera after the container is resized: refitted if the user has not
+ * moved the camera since the last fit, else the same centre and zoom (kept
+ * within the new limits).
+ */
+export function resizedCamera(
+  camera: Camera,
+  fitted: boolean,
+  fit: Camera,
+  viewport: Viewport,
+  content: Rect,
+): Camera {
+  return fitted
+    ? fit
+    : constrainCamera(camera, viewport, content, zoomLimits(fit.zoom));
+}

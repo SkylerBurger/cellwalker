@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { zoomLimits } from "./camera.js";
+import { FIT_PADDING, fitCamera, resizedCamera, shouldRefit } from "./fit.js";
+
+const content = { x: 0, y: 0, w: 1.5, h: 1 };
+
+describe("fitCamera", () => {
+  it("fits with padding", () => {
+    const cam = fitCamera(content, { width: 800, height: 600 })!;
+    expect(cam.center).toEqual([0.75, 0.5]);
+    expect(cam.zoom).toBeCloseTo(Math.min(752 / 1.5, 552));
+    expect(FIT_PADDING).toBe(24);
+  });
+
+  it("returns null when there is no room or nothing to fit", () => {
+    expect(fitCamera(content, { width: 0, height: 600 })).toBeNull();
+    expect(fitCamera(content, { width: 800, height: 0 })).toBeNull();
+    expect(fitCamera(content, { width: NaN, height: 600 })).toBeNull();
+    expect(
+      fitCamera({ x: 0, y: 0, w: 0, h: 0 }, { width: 10, height: 10 }),
+    ).toBeNull();
+  });
+
+  it("copes with a tiny container", () => {
+    const cam = fitCamera(content, { width: 20, height: 20 })!;
+    expect(cam.zoom).toBeGreaterThan(0);
+  });
+});
+
+describe("shouldRefit", () => {
+  const book = {};
+  const key = { book, viewIndex: 2, layoutKey: "ltr|a:1x1" };
+
+  it("fits the first time", () => {
+    expect(shouldRefit(null, key)).toBe(true);
+  });
+
+  it("refits for another book, view or layout", () => {
+    expect(shouldRefit(key, { ...key, book: {} })).toBe(true);
+    expect(shouldRefit(key, { ...key, viewIndex: 3 })).toBe(true);
+    expect(shouldRefit(key, { ...key, layoutKey: "rtl|a:1x1" })).toBe(true);
+  });
+
+  it("does not refit when nothing relevant changed (cell edits)", () => {
+    expect(shouldRefit(key, { ...key })).toBe(false);
+  });
+});
+
+describe("resizedCamera", () => {
+  const vp = { width: 800, height: 600 };
+  const fit = fitCamera(content, vp)!;
+
+  it("stays fitted when the user has not moved the camera", () => {
+    expect(
+      resizedCamera({ center: [9, 9], zoom: 1 }, true, fit, vp, content),
+    ).toBe(fit);
+  });
+
+  it("keeps centre and zoom otherwise", () => {
+    const moved = { center: [0.6, 0.4] as const, zoom: fit.zoom * 2 };
+    const out = resizedCamera(moved, false, fit, vp, content);
+    expect(out.center[0]).toBeCloseTo(0.6);
+    expect(out.center[1]).toBeCloseTo(0.4);
+    expect(out.zoom).toBe(moved.zoom);
+  });
+
+  it("keeps the zoom within the new limits", () => {
+    const out = resizedCamera(
+      { center: [0.75, 0.5], zoom: 1e9 },
+      false,
+      fit,
+      vp,
+      content,
+    );
+    expect(out.zoom).toBe(zoomLimits(fit.zoom).max);
+  });
+});

@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { makeDoc, narrow, view, wide } from "../model/test-helpers.js";
+import {
+  autoPairApplyLabel,
+  confirmBody,
+  confirmButtonLabel,
+  autoPairRemovalNote,
+  describeLayout,
+  droppedSettingsSentence,
+  removalSentence,
+} from "./view-text.js";
+
+const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+const singles = (n: number) =>
+  makeDoc(
+    names(n).map(narrow),
+    names(n).map((f) => view([f])),
+  );
+
+describe("messages", () => {
+  it("uses the singular and plural correctly", () => {
+    expect(removalSentence(1)).toBe(
+      "1 cell will be removed because it crosses the gutter between two pages or uses a shape this app doesn't know how to move.",
+    );
+    expect(removalSentence(3)).toBe(
+      "3 cells will be removed because they cross the gutter between two pages or use a shape this app doesn't know how to move.",
+    );
+    expect(confirmBody(2)).toMatch(/This can't be undone\.$/);
+  });
+
+  it("puts the count on the buttons", () => {
+    expect(confirmButtonLabel("pair", 1)).toBe("Pair and remove 1 cell");
+    expect(confirmButtonLabel("split", 2)).toBe("Split and remove 2 cells");
+    expect(confirmButtonLabel("direction", 5)).toBe(
+      "Change direction and remove 5 cells",
+    );
+    expect(autoPairApplyLabel(0)).toBe("Auto-pair");
+    expect(autoPairApplyLabel(1)).toBe("Auto-pair and remove 1 cell");
+    expect(autoPairApplyLabel(2)).toBe("Auto-pair and remove 2 cells");
+  });
+});
+
+describe("dropped settings texts", () => {
+  it("uses the singular and plural correctly", () => {
+    expect(droppedSettingsSentence(1)).toBe(
+      "The full-page or custom settings of 1 view will be lost.",
+    );
+    expect(droppedSettingsSentence(3)).toBe(
+      "The full-page or custom settings of 3 views will be lost.",
+    );
+  });
+
+  it("covers cells only, settings only and both", () => {
+    expect(confirmBody(0, 2)).toBe(
+      "The full-page or custom settings of 2 views will be lost. This can't be undone.",
+    );
+    expect(confirmBody(1, 1)).toBe(
+      `${removalSentence(1)} ${droppedSettingsSentence(1)} This can't be undone.`,
+    );
+    expect(confirmBody(2)).toBe(`${removalSentence(2)} This can't be undone.`);
+    expect(autoPairRemovalNote(0, 1)).toBe(
+      "The full-page or custom settings of 1 view will be lost. This can't be undone.",
+    );
+    expect(autoPairRemovalNote(2, 3)).toBe(
+      `${removalSentence(2)} ${droppedSettingsSentence(3)} This can't be undone.`,
+    );
+  });
+
+  it("labels the buttons", () => {
+    expect(confirmButtonLabel("pair", 0, 1)).toBe("Pair and lose settings");
+    expect(confirmButtonLabel("pair", 2, 1)).toBe(
+      "Pair, remove 2 cells and lose settings",
+    );
+    expect(autoPairApplyLabel(0, 2)).toBe("Auto-pair and lose settings");
+    expect(autoPairApplyLabel(1, 2)).toBe(
+      "Auto-pair, remove 1 cell and lose settings",
+    );
+    expect(autoPairApplyLabel(0, 0)).toBe("Auto-pair");
+  });
+});
+
+describe("describeLayout", () => {
+  const order = (n: number) => names(n);
+
+  it("lists views by archive number", () => {
+    const doc = makeDoc(
+      names(6).map(narrow),
+      [["p1"], ["p2", "p3"], ["p4", "p5"], ["p6"]].map((p) => view(p)),
+    );
+    expect(describeLayout(doc, order(6))).toEqual({
+      text: "1 · 2+3 · 4+5 · 6",
+      notes: [],
+    });
+  });
+
+  it("marks wide pages and notes that they stay single", () => {
+    const doc = makeDoc(
+      [narrow("p1"), wide("p2"), narrow("p3")],
+      [view(["p1"]), view(["p2"]), view(["p3"])],
+    );
+    expect(describeLayout(doc, order(3))).toEqual({
+      text: "1 · 2 (wide) · 3",
+      notes: ["Wide pages stay single."],
+    });
+  });
+
+  it("shortens long books", () => {
+    const text = describeLayout(singles(40), order(40)).text;
+    expect(text).toBe(
+      "1 · 2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · and 28 more",
+    );
+    expect(describeLayout(singles(13), order(13)).text).toMatch(
+      /12 · and 1 more$/,
+    );
+    expect(describeLayout(singles(12), order(12)).text).not.toMatch(/more/);
+    expect(describeLayout(singles(5), order(5), 2).text).toBe(
+      "1 · 2 · and 3 more",
+    );
+  });
+
+  it("names pages the archive does not have", () => {
+    const doc = makeDoc(
+      [narrow("p1"), narrow("gone.png")],
+      [view(["p1"]), view(["gone.png"])],
+    );
+    expect(describeLayout(doc, ["p1"]).text).toBe("1 · gone.png (missing)");
+  });
+
+  it("says the order for right-to-left spreads, only when there is one", () => {
+    const rtl = makeDoc(
+      names(3).map(narrow),
+      [view(["p1"]), view(["p2", "p3"])],
+      { readingDirection: "rtl" },
+    );
+    const d = describeLayout(rtl, order(3));
+    expect(d.text).toBe("1 · 2+3");
+    expect(d.notes[0]).toMatch(/reading order/);
+    const none = makeDoc(
+      names(2).map(narrow),
+      names(2).map((f) => view([f])),
+      {
+        readingDirection: "rtl",
+      },
+    );
+    expect(describeLayout(none, order(2)).notes).toEqual([]);
+  });
+
+  it("copes with no views", () => {
+    expect(describeLayout(makeDoc([], []), [])).toEqual({
+      text: "",
+      notes: [],
+    });
+  });
+});

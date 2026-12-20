@@ -74,7 +74,12 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 
 ## Editor Features
 
-- Open a CBZ; thumbnail strip of pages; single-page or spread view (choose which pages pair up, and RTL).
+- Open a CBZ with the file picker or by dropping it on the window. An existing walkthrough is loaded, with notices for ignored parts, duplicates, missing pages and size mismatches; an unusable one is replaced by a new walkthrough.
+- **Thumbnail strip:** one item per view in reading order, labelled single, wide or pair. Pages in no view are dimmed at their place in the archive, with an "Add as view" action.
+- **Canvas:** SVG in view coordinates, with the camera as a transform. Scroll pans, Ctrl+scroll or pinch zooms at the cursor, Space+drag or middle-drag pans; plain drag is kept for the drawing tools.
+- **Views:** pair a page with the next, split a spread, and set the reading direction (LTR or RTL) for the book. Auto-pair re-pairs the whole book, with an adjustable number of single pages before the first pair (for two covers, or a blank page added or removed) and a preview. Wide pages stay single.
+- **Cells follow the artwork** when views are paired, split or change direction. Cells that cross the gutter (beyond a small rounding tolerance) can't survive a split or a direction change, and unknown shape types can't be moved, so the editor says how many would be removed and asks first. A paired cell keeps its own view's effective background and transition time, and a page with no cells gets a full-page cell when its partner has cells, so playback does not skip it. View settings that can't be carried over (a different full-page setting, custom fields) are counted and confirmed the same way.
+- **State:** a Zustand store holds the open book, walkthrough and selection; the edit rules are pure functions outside it.
 - Tools: **box** (drag to draw) and **polygon** (click to add points; closes when you click the first point). Select, move, and resize shapes; drag vertices. An "insert full-page step" action adds a `full` cell.
 - Cell list: numbered overlays on the canvas; drag to reorder; delete.
 - Settings: background color, full-page before/after, transition speed — book-wide with per-view overrides.

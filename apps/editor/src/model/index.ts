@@ -1,0 +1,27 @@
+export type { EditResult } from "./types.js";
+export {
+  createWalkthrough,
+  unusedPages,
+  addPageAsView,
+  viewInsertionIndex,
+} from "./walkthrough.js";
+export {
+  canPairWithNext,
+  canSplit,
+  pairWithNext,
+  splitView,
+  setReadingDirection,
+  autoPair,
+  type AutoPairOptions,
+} from "./edits.js";
+export { isWidePage, layoutKind, type LayoutKind } from "./layout.js";
+export {
+  buildStrip,
+  createStripBuilder,
+  knownPageSize,
+  type StripInput,
+  type StripItem,
+  type StripPage,
+  type StripUnusedItem,
+  type StripViewItem,
+} from "./strip.js";
