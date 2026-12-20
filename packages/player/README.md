@@ -190,10 +190,15 @@ Transitions of 400 ms, 60 transitions per comic.
 | Pixel 10 Pro Fold, Chrome 161, 2076 x 1756 device px | real comic 1          | 60.0        | 22.6 ms     | 0 of 1,440     |
 | Pixel 10 Pro Fold, Chrome 161, 2076 x 1756 device px | real comic 2          | 60.0        | 17.5 ms     | 0 of 1,440     |
 | Pixel 10 Pro Fold, Chrome 161, 2076 x 1756 device px | generated sample book | 59.8        | 66.7 ms     | 3 of 893       |
+| Pixel 7 Pro, Chrome 161, 1440 x 2500 device px       | real comic 1          | 60.0        | 27.3 ms     | 1 of 1,445     |
+| Pixel 7 Pro, Chrome 161, 1440 x 2500 device px       | real comic 2          | 59.9        | 31.2 ms     | 2 of 1,447     |
+| Pixel 7 Pro, Chrome 161, 1440 x 2500 device px       | generated sample book | 58.8        | 116.9 ms    | 17 of 884      |
 
 The sample book plays 26 transitions of 0 to 1,200 ms.
 
-These runs were made before the refresh rate was measured while idle; their 60 Hz rate was estimated from the benchmark frames. The Pixel 10 Pro Fold is a high-end phone. A mid-range phone has not been measured yet, so these numbers do not show that 60 fps holds on one. So far Canvas 2D is fast enough on the devices tested, so there is no reason to add WebGL now.
+The refresh rate was 60 Hz in every run: measured while idle on the Pixel 7 Pro, and estimated from the benchmark frames in the other runs, which were made before the idle measurement was added.
+
+The Pixel 10 Pro Fold is a high-end phone. The Pixel 7 Pro is a 2022 flagship and stands in for a mid-range phone. Real comics hold 60 fps on both, so there is no reason to add WebGL now. The sample book is built to be demanding (spreads, concave cells, varied durations) and drops some frames on the Pixel 7 Pro; the cause of its worst frame has not been traced.
 
 ## Known limits
 
