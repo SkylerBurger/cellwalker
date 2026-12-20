@@ -372,3 +372,108 @@ describe("applyEdit selection", () => {
     expect(store.getState().edited).toBe(false);
   });
 });
+
+describe("tool and cell selection", () => {
+  const withCells = (a: LoadedBook, count: number) => {
+    const views = a.walkthrough.views.map((v, i) =>
+      i === 0
+        ? {
+            ...v,
+            cells: Array.from({ length: count }, () => ({
+              shape: { type: "rect" as const, x: 0, y: 0, w: 0.1, h: 0.1 },
+            })),
+          }
+        : v,
+    );
+    return {
+      walkthrough: { ...a.walkthrough, views },
+      removedCells: 0,
+      droppedSettings: 0,
+    };
+  };
+
+  async function withTwoCells() {
+    const { store, book } = await readyStore(3);
+    store.getState().applyEdit(withCells(book, 2));
+    return { store, book };
+  }
+
+  it("has defaults and sets the tool", () => {
+    const { store } = controlledStore();
+    expect(store.getState().tool).toBe("select");
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().setTool("polygon");
+    expect(store.getState().tool).toBe("polygon");
+  });
+
+  it("selectCell accepts valid indexes and rejects the rest", async () => {
+    const { store } = await withTwoCells();
+    store.getState().selectCell(1);
+    expect(store.getState().selectedCell).toBe(1);
+    store.getState().selectCell(2);
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().selectCell(0);
+    store.getState().selectCell(-1);
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().selectCell(0);
+    store.getState().selectCell(0.5);
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().selectCell(0);
+    store.getState().selectCell(null);
+    expect(store.getState().selectedCell).toBeNull();
+  });
+
+  it("selectCell does nothing without a walkthrough", () => {
+    const { store } = controlledStore();
+    store.getState().selectCell(0);
+    expect(store.getState().selectedCell).toBeNull();
+  });
+
+  it("applyEdit keeps or sets the selection with selectCell, else clears", async () => {
+    const { store, book } = await withTwoCells();
+    const three = withCells(book, 3);
+    store.getState().applyEdit(three, { selectCell: 2 });
+    expect(store.getState().selectedCell).toBe(2);
+    store.getState().applyEdit(withCells(book, 3), { selectCell: 9 });
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().applyEdit(withCells(book, 3), { selectCell: 1 });
+    store.getState().applyEdit(withCells(book, 3));
+    expect(store.getState().selectedCell).toBeNull();
+  });
+
+  it("a dropped edit keeps the selection", async () => {
+    const { store } = await withTwoCells();
+    store.getState().selectCell(1);
+    store.getState().applyEdit({
+      walkthrough: store.getState().walkthrough!,
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    expect(store.getState().selectedCell).toBe(1);
+  });
+
+  it("selectView clears the selection only when the view changes", async () => {
+    const { store } = await withTwoCells();
+    store.getState().selectCell(1);
+    store.getState().selectView(0);
+    expect(store.getState().selectedCell).toBe(1);
+    store.getState().selectView(2);
+    expect(store.getState().selectedCell).toBeNull();
+  });
+
+  it("open resets the selection and keeps the tool", async () => {
+    const { store, pending, file } = controlledStore();
+    const first = store.getState().open(file("a.cbz"));
+    const a = fakeBook("a.cbz");
+    pending[0]!.resolve(a);
+    await first;
+    store.getState().applyEdit(withCells(a, 2));
+    store.getState().setTool("box");
+    store.getState().selectCell(1);
+    const second = store.getState().open(file("b.cbz"));
+    pending[1]!.resolve(fakeBook("b.cbz"));
+    await second;
+    expect(store.getState().selectedCell).toBeNull();
+    expect(store.getState().tool).toBe("box");
+  });
+});

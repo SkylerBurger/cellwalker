@@ -197,6 +197,44 @@ describe("resizeRect", () => {
   });
 });
 
+describe("resizeRect near and outside the view", () => {
+  it("keeps the dragged edge in the view when the fixed edge is near the boundary", () => {
+    // fixed left edge at 1.98, dragging east: right stops at the view edge
+    const east = resizeRect(
+      rectShape(1.98, 0.2, 0.01, 0.2),
+      "e",
+      [5, 0],
+      W,
+      0.05,
+    );
+    expect(east.x).toBe(1.98);
+    expect(east.x + east.w).toBeLessThanOrEqual(W);
+    expect(east.w).toBeGreaterThan(0);
+    // fixed top edge at 0.98, dragging south
+    const south = resizeRect(
+      rectShape(0.2, 0.98, 0.3, 0.01),
+      "s",
+      [0, 5],
+      W,
+      0.05,
+    );
+    expect(south.y).toBe(0.98);
+    expect(south.y + south.h).toBeLessThanOrEqual(1);
+    expect(south.h).toBeGreaterThan(0);
+  });
+  it("leaves the dragged edge alone when the fixed edge is outside the view", () => {
+    const out = rectShape(2.1, 1.1, 0.2, 0.2);
+    const e = resizeRect(out, "e", [5, 5], W, 0.05);
+    expect([e.x, e.w]).toEqual([2.1, expect.closeTo(0.2)]);
+    const s = resizeRect(out, "s", [5, 5], W, 0.05);
+    expect(s.y).toBe(1.1);
+    expect(s.h).toBeCloseTo(0.2);
+    const se = resizeRect(out, "se", [5, 5], W, 0.05);
+    expect(se.w).toBeGreaterThan(0);
+    expect(se.h).toBeGreaterThan(0);
+  });
+});
+
 describe("moveVertex", () => {
   const square: Point[] = [
     [0.2, 0.2],

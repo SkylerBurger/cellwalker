@@ -67,7 +67,11 @@ export function moveShape(
 
 /**
  * Moves the edge(s) owned by `handle` to the clamped point `p`. The opposite
- * edges stay fixed and an edge never gets closer than `minSize` to them.
+ * edges stay fixed and an edge never gets closer than `minSize` to them. Each
+ * dragged edge is then clamped into the view, so near a boundary a side can end
+ * up shorter than `minSize`. If clamping would leave a side with no length (the
+ * fixed edge is at or past the boundary, e.g. a loaded shape outside the
+ * view), that dragged edge stays where it was.
  */
 export function resizeRect(
   rect: RectShape,
@@ -85,6 +89,22 @@ export function resizeRect(
   if (handle.includes("e")) right = Math.max(px, left + minSize);
   if (handle.includes("n")) top = Math.min(py, bottom - minSize);
   if (handle.includes("s")) bottom = Math.max(py, top + minSize);
+  if (handle.includes("w")) {
+    const l = clampTo(left, 0, W);
+    left = l < right ? l : rect.x;
+  }
+  if (handle.includes("e")) {
+    const e = clampTo(right, 0, W);
+    right = e > left ? e : rect.x + rect.w;
+  }
+  if (handle.includes("n")) {
+    const t = clampTo(top, 0, 1);
+    top = t < bottom ? t : rect.y;
+  }
+  if (handle.includes("s")) {
+    const b = clampTo(bottom, 0, 1);
+    bottom = b > top ? b : rect.y + rect.h;
+  }
   return { ...rect, x: left, y: top, w: right - left, h: bottom - top };
 }
 

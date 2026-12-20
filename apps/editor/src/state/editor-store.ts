@@ -9,6 +9,8 @@ export interface Notice {
   text: string;
 }
 
+export type Tool = "select" | "box" | "polygon";
+
 export type EditorStatus = "empty" | "loading" | "ready";
 
 export interface EditorState {
@@ -21,6 +23,10 @@ export interface EditorState {
   /** True once an edit changed the walkthrough since the book was opened. */
   edited: boolean;
   notices: Notice[];
+  /** The active canvas tool. Kept when a book is opened. */
+  tool: Tool;
+  /** Index into the selected view's cells, or null when no cell is selected. */
+  selectedCell: number | null;
 }
 
 export interface EditorActions {
@@ -29,11 +35,17 @@ export interface EditorActions {
   /**
    * Applies an edit's walkthrough. The selection stays on the same index
    * (clamped) unless `select` names the view to select afterwards, which an
-   * edit that inserts views before the selected one should do. Does nothing
-   * while a book is loading.
+   * edit that inserts views before the selected one should do. The cell
+   * selection is cleared unless `selectCell` names a cell of the selected view
+   * afterwards (an invalid one also clears it); cell edits pass it to keep or
+   * set a selection. Does nothing while a book is loading.
    */
   applyEdit(result: EditResult, options?: ApplyEditOptions): void;
+  /** Selects a view; the cell selection is cleared if the view changes. */
   selectView(index: number): void;
+  setTool(tool: Tool): void;
+  /** Selects a cell of the selected view; anything else clears the selection. */
+  selectCell(index: number | null): void;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
@@ -43,6 +55,8 @@ export interface EditorActions {
 export interface ApplyEditOptions {
   /** Index in the edited walkthrough's views. */
   select?: number;
+  /** Cell index to select in the edited walkthrough's selected view. */
+  selectCell?: number | null;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -53,6 +67,17 @@ export interface EditorDeps {
 
 const clampIndex = (index: number, count: number) =>
   Math.max(0, Math.min(Math.trunc(index) || 0, count - 1));
+
+/** The index if it names a cell of the given view, else null. */
+function validCell(
+  walkthrough: Walkthrough | null,
+  view: number,
+  index: number | null | undefined,
+): number | null {
+  if (index == null || !Number.isInteger(index)) return null;
+  const cells = walkthrough?.views[view]?.cells;
+  return cells && index >= 0 && index < cells.length ? index : null;
+}
 
 export function createEditorStore(deps: EditorDeps): EditorStore {
   let latest = 0;
@@ -67,6 +92,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     selectedView: 0,
     edited: false,
     notices: [],
+    tool: "select",
+    selectedCell: null,
 
     async open(file) {
       const mine = ++latest;
@@ -101,6 +128,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         walkthrough: loaded.walkthrough,
         selectedView: 0,
         edited: false,
+        selectedCell: null,
         notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
       });
       await previous?.cbz.close().catch(() => undefined);
@@ -116,19 +144,34 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       ) {
         return;
       }
+      const selectedView = clampIndex(
+        options?.select ?? state.selectedView,
+        walkthrough.views.length,
+      );
       set({
         walkthrough,
         edited: true,
-        selectedView: clampIndex(
-          options?.select ?? state.selectedView,
-          walkthrough.views.length,
-        ),
+        selectedView,
+        selectedCell: validCell(walkthrough, selectedView, options?.selectCell),
       });
     },
 
     selectView(index) {
       const count = get().walkthrough?.views.length ?? 0;
-      set({ selectedView: clampIndex(index, count) });
+      const selectedView = clampIndex(index, count);
+      set((s) => ({
+        selectedView,
+        selectedCell: selectedView === s.selectedView ? s.selectedCell : null,
+      }));
+    },
+
+    setTool(tool) {
+      set({ tool });
+    },
+
+    selectCell(index) {
+      const { walkthrough, selectedView } = get();
+      set({ selectedCell: validCell(walkthrough, selectedView, index) });
     },
 
     dismissNotice(id) {
