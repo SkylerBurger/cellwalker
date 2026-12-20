@@ -5,3 +5,5 @@ export * from "./transition.js";
 export * from "./easing.js";
 export * from "./renderer.js";
 export * from "./canvas-renderer.js";
+export * from "./page-plan.js";
+export * from "./page-cache.js";
