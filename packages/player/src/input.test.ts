@@ -1,0 +1,475 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ReadingDirection } from "@cellwalker/format";
+import { attachInput, type InputTarget } from "./input.js";
+import type { TapZone } from "./tap-zones.js";
+
+type Props = Record<string, unknown>;
+
+/** Just enough of an EventTarget to deliver events with chosen properties. */
+class Fake {
+  parent: Fake | null = null;
+  closestResult = false;
+  isContentEditable = false;
+  private readonly listeners = new Map<string, Set<(e: Event) => void>>();
+
+  addEventListener(type: string, listener: (e: Event) => void): void {
+    let set = this.listeners.get(type);
+    if (!set) this.listeners.set(type, (set = new Set()));
+    set.add(listener);
+  }
+
+  removeEventListener(type: string, listener: (e: Event) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  count(): number {
+    let n = 0;
+    for (const set of this.listeners.values()) n += set.size;
+    return n;
+  }
+
+  closest(): unknown {
+    return this.closestResult ? this : null;
+  }
+
+  private deliver(event: Event): void {
+    for (const listener of [...(this.listeners.get(event.type) ?? [])]) {
+      listener(event);
+    }
+    this.parent?.deliver(event);
+  }
+
+  /** Delivers to this target, then its parents, like a bubbling event. */
+  fire(type: string, props: Props = {}): Event {
+    const event = new Event(type, { cancelable: true, bubbles: true });
+    for (const [key, value] of Object.entries({ target: this, ...props })) {
+      Object.defineProperty(event, key, { value, configurable: true });
+    }
+    this.deliver(event);
+    return event;
+  }
+}
+
+class FakeElement extends Fake {
+  readonly style = { touchAction: "" };
+  readonly ownerDocument = new Fake();
+  rect = { left: 100, top: 50, width: 300, height: 600 };
+
+  constructor() {
+    super();
+    this.parent = this.ownerDocument;
+  }
+
+  getBoundingClientRect() {
+    return this.rect;
+  }
+}
+
+class FakeReader implements InputTarget {
+  readingDirection: ReadingDirection = "ltr";
+  calls: string[] = [];
+  next(): void {
+    this.calls.push("next");
+  }
+  prev(): void {
+    this.calls.push("prev");
+  }
+}
+
+function setup(options: Parameters<typeof attachInput>[2] = {}) {
+  const element = new FakeElement();
+  const reader = new FakeReader();
+  const detach = attachInput(
+    element as unknown as HTMLElement,
+    reader,
+    options,
+  );
+  return { element, document: element.ownerDocument, reader, detach };
+}
+
+let clock = 1000;
+const pointer = (props: Props): Props => ({
+  isPrimary: true,
+  button: 0,
+  pointerId: 1,
+  pointerType: "touch",
+  clientX: 0,
+  clientY: 0,
+  timeStamp: clock,
+  ...props,
+});
+
+/** A press and release; positions are page coordinates. */
+function gesture(
+  element: FakeElement,
+  from: [number, number],
+  to: [number, number],
+  extra: Props = {},
+  ms = 100,
+  releaseOn: Fake = element,
+) {
+  clock += 10_000;
+  element.fire(
+    "pointerdown",
+    pointer({ clientX: from[0], clientY: from[1], ...extra }),
+  );
+  releaseOn.fire(
+    "pointerup",
+    pointer({
+      clientX: to[0],
+      clientY: to[1],
+      timeStamp: clock + ms,
+      ...extra,
+    }),
+  );
+}
+
+/** Page coordinates of a point given as fractions of the default rect. */
+const at = (fx: number, fy: number): [number, number] => [
+  100 + fx * 300,
+  50 + fy * 600,
+];
+
+const key = (props: Props) => ({
+  key: "ArrowRight",
+  repeat: false,
+  altKey: false,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  ...props,
+});
+
+describe("arrow keys", () => {
+  it("move by direction", () => {
+    const { document, reader } = setup();
+    document.fire("keydown", key({ key: "ArrowRight" }));
+    document.fire("keydown", key({ key: "ArrowLeft" }));
+    reader.readingDirection = "rtl";
+    document.fire("keydown", key({ key: "ArrowRight" }));
+    document.fire("keydown", key({ key: "ArrowLeft" }));
+    expect(reader.calls).toEqual(["next", "prev", "prev", "next"]);
+  });
+
+  it("prevent default only when handled", () => {
+    const { document } = setup();
+    expect(document.fire("keydown", key({})).defaultPrevented).toBe(true);
+    expect(document.fire("keydown", key({ key: "a" })).defaultPrevented).toBe(
+      false,
+    );
+    expect(
+      document.fire("keydown", key({ key: "ArrowUp" })).defaultPrevented,
+    ).toBe(false);
+  });
+
+  it("are ignored when already prevented", () => {
+    const { document, reader } = setup();
+    document.fire("keydown", key({ defaultPrevented: true }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("are ignored with a modifier held", () => {
+    const { document, reader } = setup();
+    for (const mod of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      const event = document.fire("keydown", key({ [mod]: true }));
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("are ignored in form fields and editable content", () => {
+    const { document, reader } = setup();
+    const field = new Fake();
+    field.parent = document;
+    field.closestResult = true;
+    field.fire("keydown", key({}));
+    const editable = new Fake();
+    editable.parent = document;
+    editable.isContentEditable = true;
+    editable.fire("keydown", key({}));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("do not repeat, yet still stop scrolling", () => {
+    const { document, reader } = setup();
+    const event = document.fire("keydown", key({ repeat: true }));
+    expect(reader.calls).toEqual([]);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("listen on keyTarget when given", () => {
+    const keyTarget = new Fake();
+    const { document, reader } = setup({
+      keyTarget: keyTarget as unknown as EventTarget,
+    });
+    document.fire("keydown", key({}));
+    expect(reader.calls).toEqual([]);
+    keyTarget.fire("keydown", key({}));
+    expect(reader.calls).toEqual(["next"]);
+  });
+});
+
+describe("taps", () => {
+  it("act by zone, mouse or touch", () => {
+    const onMenu = vi.fn();
+    const { element, reader } = setup({ onMenu });
+    gesture(element, at(0.1, 0.5), at(0.1, 0.5), { pointerType: "mouse" });
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5));
+    gesture(element, at(0.5, 0.5), at(0.5, 0.5), { pointerType: "pen" });
+    expect(reader.calls).toEqual(["prev", "next"]);
+    expect(onMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it("flip in right-to-left", () => {
+    const { element, reader } = setup();
+    reader.readingDirection = "rtl";
+    gesture(element, at(0.1, 0.5), at(0.1, 0.5));
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5));
+    expect(reader.calls).toEqual(["next", "prev"]);
+  });
+
+  it("use the point where the pointer went down", () => {
+    const { element, reader } = setup();
+    gesture(element, at(0.9, 0.5), [at(0.9, 0.5)[0] - 8, at(0.9, 0.5)[1]]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("use the rect at the time of the press", () => {
+    const { element, reader } = setup();
+    element.rect = { left: 0, top: 0, width: 100, height: 100 };
+    gesture(element, [95, 50], [95, 50]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("ignore a tap in no zone, and do not call onMenu for other zones", () => {
+    const onMenu = vi.fn();
+    const zones: TapZone[] = [{ x: 0, y: 0, w: 0.5, h: 0.5, action: "next" }];
+    const { element, reader } = setup({ tapZones: zones, onMenu });
+    gesture(element, at(0.9, 0.9), at(0.9, 0.9));
+    gesture(element, at(0.1, 0.1), at(0.1, 0.1));
+    expect(reader.calls).toEqual(["next"]);
+    expect(onMenu).not.toHaveBeenCalled();
+  });
+
+  it("do nothing for a menu tap without onMenu", () => {
+    const { element, reader } = setup();
+    gesture(element, at(0.5, 0.5), at(0.5, 0.5));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("need little movement and little time", () => {
+    const { element, reader } = setup();
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5), { pointerType: "mouse" }, 100);
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5), {}, 500);
+    expect(reader.calls).toEqual(["next", "next"]);
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5), {}, 501);
+    gesture(element, at(0.9, 0.5), [at(0.9, 0.5)[0] + 11, at(0.9, 0.5)[1]], {
+      pointerType: "mouse",
+    });
+    expect(reader.calls).toHaveLength(2);
+  });
+
+  it("use all zone layouts passed in, fixed until reattached", () => {
+    const zones: TapZone[] = [{ x: 0, y: 0, w: 1, h: 0.5, action: "next" }];
+    const { element, reader } = setup({ tapZones: zones });
+    gesture(element, at(0.1, 0.1), at(0.1, 0.1));
+    gesture(element, at(0.1, 0.9), at(0.1, 0.9));
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("ignore an element with no size", () => {
+    const { element, reader } = setup();
+    element.rect = { left: 0, top: 0, width: 0, height: 0 };
+    gesture(element, [0, 0], [0, 0]);
+    gesture(element, [0, 0], [-80, 0]);
+    expect(reader.calls).toEqual([]);
+  });
+});
+
+describe("swipes", () => {
+  it("move by direction", () => {
+    const { element, reader } = setup();
+    gesture(element, at(0.5, 0.5), [at(0.5, 0.5)[0] - 60, at(0.5, 0.5)[1]]);
+    gesture(element, at(0.5, 0.5), [at(0.5, 0.5)[0] + 60, at(0.5, 0.5)[1]]);
+    reader.readingDirection = "rtl";
+    gesture(element, at(0.5, 0.5), [at(0.5, 0.5)[0] - 60, at(0.5, 0.5)[1]]);
+    gesture(element, at(0.5, 0.5), [at(0.5, 0.5)[0] + 60, at(0.5, 0.5)[1]]);
+    expect(reader.calls).toEqual(["next", "prev", "prev", "next"]);
+  });
+
+  it("work with a pen but not a mouse", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.5, 0.5);
+    gesture(element, [x, y], [x - 80, y], { pointerType: "mouse" });
+    expect(reader.calls).toEqual([]);
+    gesture(element, [x, y], [x - 80, y], { pointerType: "pen" });
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("ignore vertical, diagonal and short moves", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.5, 0.5);
+    gesture(element, [x, y], [x, y - 200]);
+    gesture(element, [x, y], [x - 60, y + 50]);
+    gesture(element, [x, y], [x - 30, y]);
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("never also fire a tap, even from a zone that says otherwise", () => {
+    const onMenu = vi.fn();
+    const { element, reader } = setup({ onMenu });
+    // Starts in the next zone but swipes toward previous, and vice versa.
+    gesture(element, at(0.9, 0.5), [at(0.9, 0.5)[0] + 80, at(0.9, 0.5)[1]]);
+    gesture(element, at(0.1, 0.5), [at(0.1, 0.5)[0] - 80, at(0.1, 0.5)[1]]);
+    gesture(element, at(0.5, 0.5), [at(0.5, 0.5)[0] + 80, at(0.5, 0.5)[1]]);
+    expect(reader.calls).toEqual(["prev", "next", "prev"]);
+    expect(onMenu).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelled and foreign gestures", () => {
+  it("a second pointer cancels the gesture", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    element.fire(
+      "pointerdown",
+      pointer({ pointerId: 2, isPrimary: false, clientX: x, clientY: y }),
+    );
+    element.fire("pointerup", pointer({ pointerId: 2, isPrimary: false }));
+    element.fire("pointerup", pointer({ clientX: x, clientY: y }));
+    expect(reader.calls).toEqual([]);
+    // Cancelled until a new primary pointer goes down.
+    gesture(element, [x, y], [x, y]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("a second pointer anywhere on the page cancels a swipe", () => {
+    const { element, document, reader } = setup();
+    const [x, y] = at(0.5, 0.5);
+    element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    document.fire("pointerdown", pointer({ pointerId: 2, isPrimary: false }));
+    element.fire("pointerup", pointer({ clientX: x - 80, clientY: y }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("a non-primary pointer alone never starts a gesture", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y], { isPrimary: false, pointerId: 2 });
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("pointercancel cancels", () => {
+    const { element, document, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    document.fire("pointercancel", pointer({}));
+    document.fire("pointerup", pointer({ clientX: x, clientY: y }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("a release outside the element still completes", () => {
+    const { element, document, reader } = setup();
+    const [x, y] = at(0.5, 0.5);
+    gesture(element, [x, y], [x - 80, y], {}, 100, document);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("a lost release does not leave stuck state", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    gesture(element, [x, y], [x, y]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("only button 0 counts", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y], { button: 2, pointerType: "mouse" });
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("ignores gestures on interactive descendants", () => {
+    const { element, reader } = setup();
+    const link = new Fake();
+    link.parent = element;
+    link.closestResult = true;
+    const [x, y] = at(0.9, 0.5);
+    link.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    link.fire("pointerup", pointer({ clientX: x, clientY: y }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("ignores pointerdown that was already prevented", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y], { defaultPrevented: true });
+    expect(reader.calls).toEqual([]);
+  });
+});
+
+describe("direction changes", () => {
+  it("apply to the next gesture without re-attaching", () => {
+    const { element, reader } = setup();
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y]);
+    reader.readingDirection = "rtl";
+    gesture(element, [x, y], [x, y]);
+    expect(reader.calls).toEqual(["next", "prev"]);
+  });
+});
+
+describe("touch-action and detach", () => {
+  it("sets touch-action and restores the previous value", () => {
+    const element = new FakeElement();
+    element.style.touchAction = "manipulation";
+    const detach = attachInput(
+      element as unknown as HTMLElement,
+      new FakeReader(),
+    );
+    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    detach();
+    expect(element.style.touchAction).toBe("manipulation");
+  });
+
+  it("removes every listener, and is idempotent", () => {
+    const { element, document, detach } = setup();
+    expect(element.count() + document.count()).toBeGreaterThan(0);
+    detach();
+    detach();
+    expect(element.count()).toBe(0);
+    expect(document.count()).toBe(0);
+  });
+
+  it("removes keyTarget listeners and does not restore twice", () => {
+    const keyTarget = new Fake();
+    const { element, detach } = setup({
+      keyTarget: keyTarget as unknown as EventTarget,
+    });
+    detach();
+    element.style.touchAction = "none";
+    detach();
+    expect(keyTarget.count()).toBe(0);
+    expect(element.style.touchAction).toBe("none");
+  });
+
+  it("drops a gesture in progress", () => {
+    const { element, document, reader, detach } = setup();
+    const [x, y] = at(0.9, 0.5);
+    element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
+    detach();
+    document.fire("pointerup", pointer({ clientX: x, clientY: y }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("does nothing after detach", () => {
+    const { element, document, reader, detach } = setup();
+    detach();
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y]);
+    document.fire("keydown", key({}));
+    expect(reader.calls).toEqual([]);
+  });
+});

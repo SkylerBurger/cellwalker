@@ -10,3 +10,6 @@ export * from "./page-cache.js";
 export * from "./player.js";
 export * from "./page-walkthrough.js";
 export * from "./reader.js";
+export * from "./tap-zones.js";
+export * from "./gesture.js";
+export * from "./input.js";
