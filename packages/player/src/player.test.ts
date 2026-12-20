@@ -1,0 +1,1058 @@
+import { describe, expect, it } from "vitest";
+import { parseWalkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@cellwalker/format";
+import {
+  Player,
+  type Clock,
+  type Frame,
+  type ImageLookup,
+  type PlayerEvent,
+  type PlayerOptions,
+  type Renderer,
+  stepFrame,
+} from "./index.js";
+
+const rect = (i: number) => ({
+  type: "rect",
+  x: 0.1 * i,
+  y: 0.1 * i,
+  w: 0.3,
+  h: 0.2,
+});
+
+/**
+ * Four views of one page each (p0..p3). Steps: view 0 -> 0,1; view 1 -> 2,3;
+ * view 2 -> 4; view 3 -> 5.
+ */
+function makeWalkthrough(
+  cellCounts = [2, 2, 1, 1],
+  transitionMs?: number,
+): Walkthrough {
+  const result = parseWalkthrough({
+    format: "cellwalker-walkthrough",
+    version: "0.1",
+    pages: cellCounts.map((_, i) => ({
+      file: `p${i}.jpg`,
+      width: 1000,
+      height: 2000,
+    })),
+    defaults: transitionMs === undefined ? undefined : { transitionMs },
+    views: cellCounts.map((n, i) => ({
+      pages: [`p${i}.jpg`],
+      background: i === 0 ? "#102030" : "#000000",
+      cells: Array.from({ length: n }, (_, k) => ({ shape: rect(k + 1) })),
+    })),
+  });
+  if (!result.ok) throw new Error("test walkthrough failed to parse");
+  return result.walkthrough;
+}
+
+const file = (view: number) => `p${view}.jpg`;
+
+interface FakeBitmap {
+  file: string;
+  closed: boolean;
+  close(): void;
+}
+
+interface PendingRead {
+  file: string;
+  resolve(): void;
+  reject(cause: unknown): void;
+}
+
+/** Let promise callbacks run. */
+const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+
+interface HarnessOptions extends Partial<PlayerOptions> {
+  cellCounts?: number[];
+  transitionMs?: number;
+  /** Reads finish by themselves. */
+  auto?: boolean;
+  /** Called while rendering, for tests that act in the middle of a frame. */
+  onRender?: () => void;
+}
+
+function harness(options: HarnessOptions = {}) {
+  const {
+    cellCounts,
+    transitionMs,
+    auto = false,
+    onRender,
+    ...playerOptions
+  } = options;
+
+  // Clock.
+  let time = 0;
+  let nextId = 1;
+  const scheduled = new Map<number, () => void>();
+  const clockStats = { requested: 0, cancelled: 0, maxScheduled: 0 };
+  const clock: Clock = {
+    now: () => time,
+    requestFrame(callback) {
+      const id = nextId++;
+      scheduled.set(id, callback);
+      clockStats.requested++;
+      clockStats.maxScheduled = Math.max(
+        clockStats.maxScheduled,
+        scheduled.size,
+      );
+      return id;
+    },
+    cancelFrame(id) {
+      if (scheduled.delete(id)) clockStats.cancelled++;
+    },
+  };
+  /** Moves time on and runs the scheduled frame, if any. */
+  const advance = (ms: number) => {
+    time += ms;
+    const callbacks = [...scheduled.values()];
+    scheduled.clear();
+    for (const callback of callbacks) callback();
+  };
+  /** Runs frames every 16 ms until nothing is scheduled (or `limit` ms). */
+  const runFrames = (limit = 5000) => {
+    for (let t = 0; scheduled.size > 0 && t < limit; t += 16) advance(16);
+  };
+
+  // Pages.
+  const reads: PendingRead[] = [];
+  const bitmaps: FakeBitmap[] = [];
+  const readLog: string[] = [];
+  const source = {
+    readPage(name: string) {
+      readLog.push(name);
+      return new Promise<Blob>((resolve, reject) => {
+        const read = {
+          file: name,
+          resolve: () => resolve(new Blob([name])),
+          reject,
+        };
+        if (auto) read.resolve();
+        else reads.push(read);
+      });
+    },
+  };
+  const decode = (_blob: Blob, request: { file: string }) => {
+    const bitmap: FakeBitmap = {
+      file: request.file,
+      closed: false,
+      close() {
+        this.closed = true;
+      },
+    };
+    bitmaps.push(bitmap);
+    return Promise.resolve(bitmap as unknown as ImageBitmap);
+  };
+  /** Finishes the pending reads of `name` (all pending reads if omitted). */
+  const load = async (name?: string) => {
+    for (const read of reads.splice(0)) {
+      if (name === undefined || read.file === name) read.resolve();
+      else reads.push(read);
+    }
+    await flush();
+  };
+  const fail = async (name: string, cause: unknown = new Error(name)) => {
+    for (const read of reads.splice(0)) {
+      if (read.file === name) read.reject(cause);
+      else reads.push(read);
+    }
+    await flush();
+  };
+  const open = (name: string) =>
+    bitmaps.filter((b) => b.file === name && !b.closed).length;
+
+  // Renderer.
+  const frames: Frame[] = [];
+  const violations: string[] = [];
+  const sizes: [number, number, number][] = [];
+  const renderer: Renderer = {
+    resize(viewport, pixelRatio) {
+      sizes.push([viewport.width, viewport.height, pixelRatio]);
+    },
+    render(frame, images: ImageLookup) {
+      frames.push(frame);
+      for (const layer of frame.layers) {
+        for (const name of layer.view.files) {
+          const image = images(name) as unknown as FakeBitmap | undefined;
+          if (image?.closed) violations.push(`closed bitmap of ${name}`);
+        }
+      }
+      onRender?.();
+    },
+  };
+
+  const events: PlayerEvent[] = [];
+  const player = new Player({
+    canvas: {} as HTMLCanvasElement,
+    walkthrough: makeWalkthrough(cellCounts, transitionMs),
+    source,
+    renderer,
+    decode,
+    clock,
+    onEvent: (event) => events.push(event),
+    ...playerOptions,
+  });
+  const types = () => events.map((e) => e.type);
+  const steps = () =>
+    events.flatMap((e) => (e.type === "step" ? [e.index] : []));
+  const errors = () =>
+    events.flatMap((e) => (e.type === "error" ? [e.viewIndex] : []));
+  const loadings = () =>
+    events.flatMap((e) => (e.type === "loading" ? [e.loading] : []));
+  const last = () => frames[frames.length - 1]!;
+  return {
+    player,
+    events,
+    types,
+    steps,
+    errors,
+    loadings,
+    frames,
+    last,
+    violations,
+    sizes,
+    reads,
+    readLog,
+    bitmaps,
+    open,
+    load,
+    fail,
+    advance,
+    runFrames,
+    scheduled,
+    clockStats,
+    now: () => time,
+  };
+}
+
+type Harness = ReturnType<typeof harness>;
+
+/** Sizes the canvas and loads the first step's pages, so playback rests. */
+async function start(h: Harness, width = 400, height = 800) {
+  h.player.resize(width, height, 1);
+  await h.load();
+  await h.load();
+}
+
+/** Checks two frames match, numbers to a tolerance, views by identity. */
+function expectClose(a: unknown, b: unknown, path = "frame"): void {
+  if (typeof a === "number" && typeof b === "number") {
+    expect(a, path).toBeCloseTo(b, 6);
+  } else if (Array.isArray(a) && Array.isArray(b)) {
+    expect(a.length, path).toBe(b.length);
+    a.forEach((x, i) => expectClose(x, b[i], `${path}[${i}]`));
+  } else if (typeof a === "object" && a && typeof b === "object" && b) {
+    for (const key of Object.keys(a)) {
+      const x = (a as Record<string, unknown>)[key];
+      const y = (b as Record<string, unknown>)[key];
+      if (key === "view") expect(x, path).toBe(y);
+      else expectClose(x, y, `${path}.${key}`);
+    }
+  } else {
+    expect(a, path).toBe(b);
+  }
+}
+
+describe("before the first size", () => {
+  it("loads and draws nothing, and navigation picks the starting step", async () => {
+    const h = harness();
+    h.player.next();
+    h.player.next();
+    h.player.previous();
+    await flush();
+    expect(h.readLog).toEqual([]);
+    expect(h.frames).toEqual([]);
+    expect(h.events).toEqual([]);
+    expect(h.player.index).toBeNull();
+    expect(h.player.loading).toBe(false);
+
+    h.player.resize(400, 800, 2);
+    expect(h.sizes).toEqual([[400, 800, 2]]);
+    expect(h.readLog).toContain(file(0));
+    expect(h.player.loading).toBe(true);
+    await h.load();
+    await h.load();
+    expect(h.steps()).toEqual([1]);
+    expect(h.player.index).toBe(1);
+  });
+
+  it("honours startIndex and rejects a bad one", async () => {
+    const h = harness({ startIndex: 4 });
+    await start(h);
+    expect(h.steps()).toEqual([4]);
+    expect(() => harness({ startIndex: 6 })).toThrow(RangeError);
+    expect(() => harness({ startIndex: -1 })).toThrow(RangeError);
+  });
+
+  it("shows the first step at rest, after drawing its background", async () => {
+    const h = harness();
+    h.player.resize(400, 800, 1);
+    expect(h.frames).toHaveLength(1);
+    expect(h.last().layers).toEqual([]);
+    expect(h.last().background).toBe("#102030");
+    expect(h.types()).toEqual(["loading"]);
+    await h.load();
+    expect(h.last().layers).toHaveLength(1);
+    expect(h.types()).toEqual(["loading", "loading", "step"]);
+    expect(h.loadings()).toEqual([true, false]);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.clockStats.requested).toBe(0);
+  });
+
+  it("emits boundary while still unsized", () => {
+    const h = harness();
+    h.player.previous();
+    expect(h.events).toEqual([{ type: "boundary", edge: "start" }]);
+  });
+});
+
+describe("navigation", () => {
+  it("adds up quick taps while loading; the latest target wins", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.events.length = 0;
+    h.player.next();
+    h.player.next();
+    h.player.next();
+    // The first tap stays inside view 0 and starts at once.
+    expect(h.player.index).toBe(1);
+    expect(h.loadings()).toEqual([true]);
+    h.player.previous();
+    expect(h.loadings()).toEqual([true]);
+    await h.load();
+    await h.load();
+    expect(h.steps()).toEqual([1, 2]);
+    expect(h.loadings()).toEqual([true, false]);
+    const loading = h.events.find((e) => e.type === "loading");
+    expect(loading).toEqual({ type: "loading", loading: true, index: 2 });
+  });
+
+  it("cancels the pending target when it equals the current step", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.events.length = 0;
+    h.player.goTo(4);
+    expect(h.player.loading).toBe(true);
+    h.player.goTo(0);
+    expect(h.player.loading).toBe(false);
+    expect(h.events).toEqual([
+      { type: "loading", loading: true, index: 4 },
+      { type: "loading", loading: false, index: 4 },
+    ]);
+    await h.load();
+    expect(h.steps()).toEqual([]);
+    expect(h.player.index).toBe(0);
+  });
+
+  it("emits boundary past either end and changes nothing", async () => {
+    const h = harness({ startIndex: 5 });
+    await start(h);
+    h.events.length = 0;
+    h.player.next();
+    expect(h.events).toEqual([{ type: "boundary", edge: "end" }]);
+    h.player.goTo(0);
+    h.player.goTo(5);
+    h.events.length = 0;
+    h.player.goTo(0);
+    h.player.previous();
+    expect(h.events.filter((e) => e.type === "boundary")).toEqual([
+      { type: "boundary", edge: "start" },
+    ]);
+    expect(h.player.index).toBe(5);
+  });
+
+  it("goTo throws RangeError for a bad index", async () => {
+    const h = harness();
+    await start(h);
+    for (const bad of [-1, 6, 1.5, NaN, Infinity]) {
+      expect(() => h.player.goTo(bad)).toThrow(RangeError);
+    }
+    expect(h.player.index).toBe(0);
+  });
+
+  it("moves between steps with a transition driven by the clock", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.events.length = 0;
+    h.player.next();
+    expect(h.steps()).toEqual([1]);
+    expect(h.player.index).toBe(1);
+    expect(h.scheduled.size).toBe(1);
+    const before = h.frames.length;
+    h.advance(200);
+    h.advance(100);
+    expect(h.frames.length).toBe(before + 2);
+    h.advance(100);
+    expect(h.scheduled.size).toBe(0);
+    const rest = h.last();
+    expect(rest.layers).toHaveLength(1);
+    expect(h.clockStats.maxScheduled).toBe(1);
+  });
+
+  it("does not request frames at rest", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    expect(h.clockStats.requested).toBe(0);
+    h.player.resize(300, 500, 1);
+    h.player.next();
+    h.runFrames();
+    const requested = h.clockStats.requested;
+    expect(requested).toBeGreaterThan(0);
+    await flush();
+    h.advance(1000);
+    expect(h.clockStats.requested).toBe(requested);
+  });
+});
+
+describe("retargeting mid-flight", () => {
+  it("continues from the frame on screen", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(150);
+    const before = h.last();
+    h.player.next();
+    h.advance(0);
+    expectClose(h.last(), before);
+    // And it then runs on to the new target.
+    h.runFrames();
+    expect(h.player.index).toBe(3);
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("continues from the frame on screen when going back", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(1);
+    h.advance(120);
+    const before = h.last();
+    h.player.goTo(0);
+    h.advance(0);
+    expectClose(h.last(), before);
+    h.runFrames();
+    expect(h.steps()).toEqual([0, 1, 0]);
+  });
+});
+
+describe("waiting for pages during a transition", () => {
+  it("lets the transition finish, then starts when the pages arrive", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.player.goTo(2);
+    await h.load();
+    h.runFrames(100);
+    h.player.goTo(4);
+    expect(h.player.loading).toBe(true);
+    expect(h.player.index).toBe(2);
+    h.runFrames();
+    expect(h.scheduled.size).toBe(0);
+    expect(h.player.index).toBe(2);
+    h.events.length = 0;
+    await h.load();
+    expect(h.steps()).toEqual([4]);
+    expect(h.loadings()).toEqual([false]);
+    expect(h.scheduled.size).toBe(1);
+  });
+
+  it("starts mid-flight when the pages arrive before the end", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.player.goTo(2);
+    await h.load();
+    h.advance(100);
+    h.player.goTo(4);
+    h.advance(50);
+    const before = h.last();
+    h.events.length = 0;
+    await h.load();
+    expect(h.steps()).toEqual([4]);
+    h.advance(0);
+    expectClose(h.last(), before);
+  });
+});
+
+describe("failed pages", () => {
+  it("skips a failed view going forward and emits error once", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.events.length = 0;
+    h.player.goTo(2);
+    const cause = new Error("bad");
+    await h.fail(file(1), cause);
+    expect(h.events.find((e) => e.type === "error")).toEqual({
+      type: "error",
+      viewIndex: 1,
+      file: file(1),
+      cause,
+    });
+    expect(h.player.loading).toBe(true);
+    await h.load();
+    expect(h.errors()).toEqual([1]);
+    // Entered at the first step of view 2.
+    expect(h.steps()).toEqual([4]);
+  });
+
+  it("skips going backward and enters at the last step of the view", async () => {
+    const h = harness({ neighbours: 0, startIndex: 4 });
+    await start(h);
+    h.events.length = 0;
+    h.player.previous();
+    await h.fail(file(1));
+    await h.load();
+    expect(h.errors()).toEqual([1]);
+    expect(h.steps()).toEqual([1]);
+    expect(h.player.index).toBe(1);
+  });
+
+  it("drops the target when no view is left, at the end", async () => {
+    const h = harness({ neighbours: 0, startIndex: 4 });
+    await start(h);
+    h.events.length = 0;
+    h.player.next();
+    await h.fail(file(3));
+    expect(h.errors()).toEqual([3]);
+    expect(h.loadings()).toEqual([true, false]);
+    expect(h.steps()).toEqual([]);
+    expect(h.events).toContainEqual({ type: "boundary", edge: "end" });
+    expect(h.player.index).toBe(4);
+    expect(h.player.loading).toBe(false);
+  });
+
+  it("drops the target when no view is left, at the start", async () => {
+    const h = harness({ neighbours: 0, startIndex: 2 });
+    await start(h);
+    h.events.length = 0;
+    h.player.goTo(1);
+    await h.fail(file(0));
+    expect(h.errors()).toEqual([0]);
+    expect(h.events).toContainEqual({ type: "boundary", edge: "start" });
+    expect(h.player.index).toBe(2);
+    expect(h.loadings()).toEqual([true, false]);
+  });
+
+  it("emits no loading events when the view after a failed one is ready", async () => {
+    const h = harness({ neighbours: 2 });
+    h.player.resize(400, 800, 1);
+    await h.fail(file(1));
+    await h.load();
+    await h.load();
+    h.events.length = 0;
+    h.player.goTo(2);
+    expect(h.types()).toEqual(["error", "step"]);
+    expect(h.player.index).toBe(4);
+  });
+
+  it("does not emit for a failing neighbour until the reader goes there", async () => {
+    const h = harness();
+    h.player.resize(400, 800, 1);
+    await h.load(file(0));
+    await h.fail(file(1));
+    await h.load();
+    expect(h.steps()).toEqual([0]);
+    expect(h.errors()).toEqual([]);
+    h.player.goTo(2);
+    expect(h.errors()).toEqual([1]);
+    await h.load();
+    expect(h.steps()).toEqual([0, 4]);
+  });
+
+  it("can retry a failed view when the reader comes back later", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.player.goTo(2);
+    await h.fail(file(1));
+    await h.load();
+    expect(h.steps()).toEqual([0, 4]);
+    h.runFrames();
+    const reads = h.readLog.filter((f) => f === file(1)).length;
+    h.player.goTo(2);
+    expect(h.readLog.filter((f) => f === file(1)).length).toBe(reads + 1);
+    await h.load();
+    expect(h.errors()).toEqual([1]);
+    expect(h.player.index).toBe(2);
+  });
+
+  it("tries forward then backward for the first step", async () => {
+    const h = harness({ neighbours: 0, startIndex: 2 });
+    h.player.resize(400, 800, 1);
+    await h.fail(file(1));
+    await h.fail(file(2));
+    await h.fail(file(3));
+    await h.load();
+    expect(h.errors()).toEqual([1, 2, 3]);
+    // Backward from the start: the last step of view 0.
+    expect(h.steps()).toEqual([1]);
+    expect(h.loadings()).toEqual([true, false]);
+  });
+
+  it("stays empty and stops when no view is playable", async () => {
+    const h = harness({ neighbours: 0, startIndex: 2 });
+    h.player.resize(400, 800, 1);
+    for (let i = 0; i < 10; i++) {
+      for (let v = 0; v < 4; v++) await h.fail(file(v));
+    }
+    expect(h.errors().sort()).toEqual([0, 1, 2, 3]);
+    expect(h.player.index).toBeNull();
+    expect(h.player.loading).toBe(false);
+    expect(h.types()).not.toContain("boundary");
+    expect(h.steps()).toEqual([]);
+    expect(h.reads).toEqual([]);
+    const reads = h.readLog.length;
+    await flush();
+    h.player.resize(300, 600, 1);
+    await flush();
+    expect(h.readLog.length).toBe(reads + 0);
+  });
+
+  it("does not retry by itself, only on user input", async () => {
+    const h = harness({ neighbours: 1 });
+    h.player.resize(400, 800, 1);
+    for (let i = 0; i < 5; i++) {
+      for (let v = 0; v < 4; v++) await h.fail(file(v));
+    }
+    expect(h.player.index).toBeNull();
+    const reads = h.readLog.length;
+    expect(reads).toBeLessThanOrEqual(8);
+    h.player.next();
+    expect(h.readLog.length).toBeGreaterThan(reads);
+  });
+});
+
+describe("page lifetime", () => {
+  it("keeps the pages of a fading view until the fade ends", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.player.goTo(2);
+    await h.load();
+    expect(h.player.index).toBe(2);
+    h.advance(100);
+    expect(h.open(file(0))).toBe(1);
+    expect(h.open(file(1))).toBe(1);
+    h.runFrames();
+    expect(h.open(file(0))).toBe(0);
+    expect(h.open(file(1))).toBe(1);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("keeps the old view while a pending target is unready at rest", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.player.goTo(4);
+    expect(h.open(file(0))).toBe(1);
+    await h.load();
+    expect(h.open(file(0))).toBe(1);
+    h.runFrames();
+    expect(h.open(file(0))).toBe(0);
+  });
+
+  it("redraws a visible page replaced by a sharper bitmap", async () => {
+    const h = harness();
+    await start(h);
+    const count = h.frames.length;
+    h.player.resize(800, 1600, 1);
+    expect(h.frames.length).toBe(count + 1);
+    await h.load();
+    expect(h.frames.length).toBeGreaterThan(count + 1);
+    expect(h.open(file(0))).toBe(1);
+    expect(h.scheduled.size).toBe(0);
+  });
+});
+
+describe("resize", () => {
+  it("redraws synchronously at rest", async () => {
+    const h = harness();
+    await start(h);
+    const count = h.frames.length;
+    h.player.resize(300, 500, 2);
+    expect(h.frames.length).toBe(count + 1);
+    expect(h.sizes[h.sizes.length - 1]).toEqual([300, 500, 2]);
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("adapts a running transition and redraws", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(100);
+    const count = h.frames.length;
+    h.player.resize(200, 300, 1);
+    expect(h.frames.length).toBe(count + 1);
+    h.runFrames();
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[2]!, { width: 200, height: 300 }),
+    );
+    expect(h.clockStats.maxScheduled).toBe(1);
+  });
+
+  it("redraws the background while the first step loads", async () => {
+    const h = harness();
+    h.player.resize(400, 800, 1);
+    const count = h.frames.length;
+    h.player.resize(300, 500, 1);
+    expect(h.frames.length).toBe(count + 1);
+    expect(h.last().layers).toEqual([]);
+    expect(h.loadings()).toEqual([true]);
+  });
+
+  it("treats a bad size as hidden, and recovers", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.next();
+    expect(h.scheduled.size).toBe(1);
+    const count = h.frames.length;
+    for (const bad of [0, -5, NaN, Infinity]) h.player.resize(bad, 100, 1);
+    h.player.resize(100, 0, 1);
+    h.player.resize(100, 100, NaN);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.frames.length).toBe(count);
+    expect(() => {
+      h.player.next();
+      h.player.previous();
+      h.player.goTo(3);
+    }).not.toThrow();
+    h.advance(1000);
+    expect(h.frames.length).toBe(count);
+    expect(h.player.index).toBe(1);
+    h.player.resize(400, 800, 1);
+    expect(h.frames.length).toBe(count + 1);
+    await flush();
+    h.runFrames();
+    expect(h.player.index).toBe(3);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("recovers the loading state after being hidden", async () => {
+    const h = harness();
+    h.player.resize(400, 800, 1);
+    h.player.resize(0, 0, 1);
+    expect(h.loadings()).toEqual([true, false]);
+    h.player.resize(400, 800, 1);
+    expect(h.loadings()).toEqual([true, false, true]);
+    await h.load();
+    await h.load();
+    expect(h.player.index).toBe(0);
+  });
+});
+
+describe("events and reentrancy", () => {
+  it("lets a callback call next from the step event", async () => {
+    const seen: number[] = [];
+    const h = harness({
+      auto: true,
+      onEvent(event) {
+        if (event.type === "step") {
+          seen.push(event.index);
+          if (event.index < 3) h.player.next();
+        }
+      },
+    });
+    h.player.resize(400, 800, 1);
+    await flush();
+    await flush();
+    h.runFrames();
+    expect(seen).toEqual([0, 1, 2, 3]);
+    expect(h.player.index).toBe(3);
+  });
+
+  it("lets a callback destroy the player; no events follow", async () => {
+    const events: PlayerEvent[] = [];
+    const h = harness({
+      onEvent(event) {
+        events.push(event);
+        if (event.type === "loading") h.player.destroy();
+      },
+    });
+    h.player.resize(400, 800, 1);
+    await h.load();
+    await flush();
+    expect(events).toEqual([{ type: "loading", loading: true, index: 0 }]);
+    expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+  });
+
+  it("keeps its state when a callback throws, and rethrows", async () => {
+    let throwing = false;
+    const h = harness({
+      auto: true,
+      onEvent(event) {
+        if (event.type === "step" && throwing) throw new Error("boom");
+      },
+    });
+    await start(h);
+    await flush();
+    throwing = true;
+    expect(() => h.player.next()).toThrow("boom");
+    expect(h.player.index).toBe(1);
+    expect(h.scheduled.size).toBe(1);
+    throwing = false;
+    h.player.next();
+    expect(h.player.index).toBe(2);
+    h.runFrames();
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("rethrows from the method that triggered the callback", async () => {
+    const h = harness({
+      auto: true,
+      onEvent(event) {
+        if (event.type === "boundary") throw new Error("boom");
+      },
+    });
+    await start(h);
+    expect(() => h.player.previous()).toThrow("boom");
+    expect(h.player.index).toBe(0);
+    expect(h.player.loading).toBe(false);
+  });
+
+  it("emits events in order for one skip and start", async () => {
+    const h = harness({ neighbours: 0 });
+    await start(h);
+    h.events.length = 0;
+    h.player.goTo(2);
+    await h.fail(file(1));
+    await h.load();
+    expect(h.types()).toEqual(["loading", "error", "loading", "step"]);
+  });
+});
+
+describe("transitionMs 0", () => {
+  it("jumps with no frame loop", async () => {
+    const h = harness({ auto: true, transitionMs: 0 });
+    await start(h);
+    await flush();
+    const count = h.frames.length;
+    h.player.next();
+    expect(h.player.index).toBe(1);
+    expect(h.clockStats.requested).toBe(0);
+    expect(h.frames.length).toBe(count + 1);
+    h.player.goTo(5);
+    await flush();
+    await flush();
+    expect(h.clockStats.requested).toBe(0);
+    expect(h.player.index).toBe(5);
+    expect(h.last().layers).toHaveLength(1);
+  });
+});
+
+describe("a walkthrough with no playable steps", () => {
+  it("makes every method a no-op", async () => {
+    const h = harness({
+      missingFiles: new Set([0, 1, 2, 3].map(file)),
+    });
+    expect(h.player.steps).toEqual([]);
+    h.player.resize(400, 800, 1);
+    h.player.next();
+    h.player.previous();
+    h.player.goTo(0);
+    h.player.resize(0, 0, 1);
+    h.player.destroy();
+    await flush();
+    expect(h.events).toEqual([]);
+    expect(h.frames).toEqual([]);
+    expect(h.readLog).toEqual([]);
+    expect(h.player.index).toBeNull();
+    expect(h.player.loading).toBe(false);
+  });
+});
+
+describe("destroy", () => {
+  it("is harmless before the first size", async () => {
+    const h = harness();
+    h.player.destroy();
+    h.player.resize(400, 800, 1);
+    h.player.next();
+    expect(() => h.player.goTo(99)).not.toThrow();
+    await flush();
+    expect(h.readLog).toEqual([]);
+    expect(h.events).toEqual([]);
+  });
+
+  it("closes late loads while waiting", async () => {
+    const h = harness();
+    h.player.resize(400, 800, 1);
+    h.events.length = 0;
+    h.player.destroy();
+    await h.load();
+    await h.load();
+    expect(h.bitmaps.length).toBeGreaterThan(0);
+    expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+    expect(h.events).toEqual([]);
+    expect(h.frames.length).toBe(1);
+  });
+
+  it("cancels the frame and closes pages mid-transition", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.next();
+    expect(h.scheduled.size).toBe(1);
+    h.events.length = 0;
+    h.player.destroy();
+    expect(h.scheduled.size).toBe(0);
+    expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+    h.player.next();
+    h.player.resize(10, 10, 1);
+    await flush();
+    expect(h.events).toEqual([]);
+  });
+
+  it("is harmless at rest and when called twice", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.destroy();
+    h.player.destroy();
+    expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+    expect(h.clockStats.requested).toBe(0);
+  });
+});
+
+/** Small seeded generator (mulberry32). */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe("random sequences", () => {
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))(
+    "seed %i keeps its invariants and ends at rest on the target",
+    async (seed) => {
+      const rand = seeded(seed);
+      const int = (n: number) => Math.floor(rand() * n);
+      const neighbours = int(3);
+      const h = harness({
+        neighbours,
+        cellCounts: [2, 3, 1, 2, 1, 2],
+        transitionMs: [0, 100, 400][int(3)],
+      });
+      const last = h.player.steps.length - 1;
+      let target = 0;
+      const sizes: [number, number][] = [
+        [400, 800],
+        [300, 500],
+        [0, 0],
+        [800, 400],
+        [NaN, 100],
+      ];
+      for (let n = 0; n < 150; n++) {
+        const roll = rand();
+        if (roll < 0.2) {
+          h.player.next();
+          target = Math.min(target + 1, last);
+        } else if (roll < 0.35) {
+          h.player.previous();
+          target = Math.max(target - 1, 0);
+        } else if (roll < 0.42) {
+          target = int(last + 1);
+          h.player.goTo(target);
+        } else if (roll < 0.52) {
+          const [w, hh] = sizes[int(sizes.length)]!;
+          h.player.resize(w, hh, 1 + int(2));
+        } else if (roll < 0.8) {
+          // Finish one pending read, or all.
+          const read = h.reads[int(Math.max(h.reads.length, 1))];
+          await h.load(rand() < 0.5 ? read?.file : undefined);
+        } else {
+          h.advance(int(300));
+        }
+        expect(h.clockStats.maxScheduled).toBeLessThanOrEqual(1);
+        expect(h.scheduled.size).toBeLessThanOrEqual(1);
+      }
+      expect(h.violations).toEqual([]);
+
+      if (rand() < 0.25) {
+        // Destroy in the middle of things.
+        h.player.destroy();
+        const events = h.events.length;
+        for (let i = 0; i < 5; i++) await h.load();
+        expect(h.events.length).toBe(events);
+        expect(h.scheduled.size).toBe(0);
+        expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+        expect(h.violations).toEqual([]);
+        return;
+      }
+
+      // Let everything finish.
+      h.player.resize(400, 800, 1);
+      for (let i = 0; i < 20; i++) {
+        await h.load();
+        h.runFrames();
+        await flush();
+      }
+      expect(h.reads).toEqual([]);
+      expect(h.scheduled.size).toBe(0);
+      expect(h.player.loading).toBe(false);
+      expect(h.player.index).toBe(target);
+      const step = h.player.steps[target]!;
+      expect(h.last().layers).toHaveLength(1);
+      expect(h.last().layers[0]!.view).toBe(step.view);
+      expect(h.last().mask).toEqual(step.mask);
+      expect(h.violations).toEqual([]);
+      expect(h.clockStats.maxScheduled).toBeLessThanOrEqual(1);
+      // Loading events alternate.
+      const loadings = h.loadings();
+      loadings.forEach((value, i) => expect(value).toBe(i % 2 === 0));
+      for (const event of h.events) {
+        if (event.type === "step") {
+          expect(h.player.steps[event.index]).toBe(event.step);
+        }
+      }
+
+      h.player.destroy();
+      expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+      expect(h.scheduled.size).toBe(0);
+    },
+  );
+
+  it.each(Array.from({ length: 20 }, (_, i) => i + 100))(
+    "seed %i survives failing pages without looping",
+    async (seed) => {
+      const rand = seeded(seed);
+      const int = (n: number) => Math.floor(rand() * n);
+      const h = harness({ neighbours: int(2), startIndex: int(6) });
+      h.player.resize(400, 800, 1);
+      for (let n = 0; n < 120; n++) {
+        const roll = rand();
+        if (roll < 0.25) h.player.next();
+        else if (roll < 0.45) h.player.previous();
+        else if (roll < 0.5) h.player.goTo(int(6));
+        else if (roll < 0.55) h.player.resize(300 + int(200), 600, 1);
+        else if (roll < 0.8) await h.load(file(int(4)));
+        else if (roll < 0.9) await h.fail(file(int(4)));
+        else h.advance(int(300));
+        expect(h.clockStats.maxScheduled).toBeLessThanOrEqual(1);
+      }
+      // Without more input, everything settles.
+      for (let i = 0; i < 10; i++) {
+        await h.load();
+        h.runFrames();
+      }
+      expect(h.scheduled.size).toBe(0);
+      expect(h.violations).toEqual([]);
+      const reads = h.readLog.length;
+      await h.fail("none");
+      h.advance(1000);
+      await flush();
+      expect(h.readLog.length).toBe(reads);
+      const loadings = h.loadings();
+      loadings.forEach((value, i) => expect(value).toBe(i % 2 === 0));
+      h.player.destroy();
+      for (let i = 0; i < 3; i++) await h.load();
+      expect(h.bitmaps.every((b) => b.closed)).toBe(true);
+    },
+  );
+});

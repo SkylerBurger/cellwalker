@@ -7,3 +7,4 @@ export * from "./renderer.js";
 export * from "./canvas-renderer.js";
 export * from "./page-plan.js";
 export * from "./page-cache.js";
+export * from "./player.js";
