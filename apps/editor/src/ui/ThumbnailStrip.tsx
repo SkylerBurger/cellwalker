@@ -175,12 +175,13 @@ function StripList() {
       `[data-view-index="${index}"] .strip-view`,
     );
 
-  // Bring the selected view into sight when it changes from elsewhere.
+  // Bring the selected view into sight when it changes from elsewhere, or when
+  // an edit moves it (pairing shifts the items even if the index stays).
   useEffect(() => {
     listRef.current
       ?.querySelector(`[data-view-index="${selected}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [selected]);
+  }, [selected, walkthrough]);
 
   const onSelect = useCallback(
     (index: number) => editorStore.getState().selectView(index),

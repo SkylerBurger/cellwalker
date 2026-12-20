@@ -4,6 +4,7 @@ import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
@@ -27,7 +28,10 @@ export function App() {
           <BookHeader />
           <main className="workspace">
             <ThumbnailStrip />
-            <WorkspaceCanvas />
+            <div className="stage">
+              <ViewControls />
+              <WorkspaceCanvas />
+            </div>
           </main>
         </>
       ) : (

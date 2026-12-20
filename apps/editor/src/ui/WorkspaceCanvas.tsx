@@ -29,6 +29,7 @@ import {
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { useEditor } from "../state/app-store.js";
+import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { usePageImages } from "./use-page-images.js";
 
@@ -256,6 +257,7 @@ function CanvasStage({
       if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
+      if (modalIsOpen()) return; // A dialog is open: space belongs to it.
       const surface = surfaceRef.current;
       if (!surface || !spaceBelongsToCanvas(event.target, surface)) return;
       event.preventDefault();
