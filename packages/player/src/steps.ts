@@ -90,12 +90,61 @@ function fullStep(
   };
 }
 
+/**
+ * `alignPolygons`' relative tolerance for points that count as one. It is
+ * private there, so keep the two equal: `alignPolygons` throws on an outline
+ * with fewer than 3 distinct points.
+ */
+const SAME_POINT_TOLERANCE = 1e-9;
+
+/**
+ * Whether an outline has at least 3 distinct points by the rule
+ * `alignPolygons` uses: neighbours (and the last and first) closer than
+ * `SAME_POINT_TOLERANCE` times the larger side of the box are one point.
+ * Coordinates must be finite.
+ */
+function hasThreeDistinctPoints(points: readonly Point[]): boolean {
+  if (points.length < 3) return false;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  const tol = SAME_POINT_TOLERANCE * Math.max(maxX - minX, maxY - minY);
+  const near = (p: Point, q: Point): boolean =>
+    Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+  const distinct: Point[] = [];
+  for (const point of points) {
+    const last = distinct[distinct.length - 1];
+    if (!last || !near(last, point)) distinct.push(point);
+  }
+  while (
+    distinct.length > 1 &&
+    near(distinct[distinct.length - 1]!, distinct[0]!)
+  ) {
+    distinct.pop();
+  }
+  return distinct.length >= 3;
+}
+
+/**
+ * The step for a cell, or null if the cell cannot be played (spec sections
+ * 6.2 and 9.2): its box has no width and no height (or a negative or
+ * non-finite size), or its clip outline has fewer than 3 distinct points.
+ * Either would make the camera or the mask morph throw.
+ */
 function cellStep(
   view: PlaybackView,
   cellIndex: number,
   cell: Cell,
   settings: ViewSettings,
-): Step {
+): Step | null {
   const background = cell.background ?? settings.background;
   const transitionMs = cell.transitionMs ?? settings.transitionMs;
   const { shape } = cell;
@@ -103,12 +152,22 @@ function cellStep(
     return fullStep(view, cellIndex, background, transitionMs);
   }
   const bounds = shapeBounds(shape, view.layout.width);
+  const { x, y, w, h } = bounds;
+  if (
+    ![x, y, w, h].every(Number.isFinite) ||
+    w < 0 ||
+    h < 0 ||
+    (w === 0 && h === 0)
+  ) {
+    return null;
+  }
   // Rects and unknown shapes clip to their box (spec section 6.4); only
   // polygons use their own outline.
   const mask =
     shape.type === "polygon"
       ? (shape as PolygonShape).points
       : rectToPolygon(bounds);
+  if (!hasThreeDistinctPoints(mask)) return null;
   return {
     kind: "cell",
     view,
@@ -153,19 +212,26 @@ export function buildSteps(
       layout: layoutView(pageSizes, direction),
     };
     const settings = viewSettings(walkthrough, view);
-    const { cells } = view;
     const { showFullPage } = settings;
     const addFull = () =>
       steps.push(
         fullStep(playback, null, settings.background, settings.transitionMs),
       );
 
-    if (cells.length === 0) {
+    // Cells that cannot be played are skipped; the rest keep their index in
+    // `view.cells`. `full` cells are always playable.
+    const playable: Step[] = [];
+    view.cells.forEach((cell, cellIndex) => {
+      const step = cellStep(playback, cellIndex, cell, settings);
+      if (step) playable.push(step);
+    });
+
+    if (playable.length === 0) {
       addFull();
       return;
     }
-    const firstIsFull = cells[0]!.shape.type === "full";
-    const lastIsFull = cells[cells.length - 1]!.shape.type === "full";
+    const firstIsFull = playable[0]!.kind === "full";
+    const lastIsFull = playable[playable.length - 1]!.kind === "full";
 
     if (
       (showFullPage === "before" || showFullPage === "both") &&
@@ -173,9 +239,7 @@ export function buildSteps(
     ) {
       addFull();
     }
-    cells.forEach((cell, cellIndex) => {
-      steps.push(cellStep(playback, cellIndex, cell, settings));
-    });
+    steps.push(...playable);
     if ((showFullPage === "after" || showFullPage === "both") && !lastIsFull) {
       addFull();
     }

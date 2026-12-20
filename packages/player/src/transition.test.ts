@@ -5,6 +5,7 @@ import {
   buildSteps,
   frameAt,
   isDone,
+  MAX_TRANSITION_LAYERS,
   resizeTransition,
   startTransition,
   stepFrame,
@@ -395,6 +396,103 @@ describe("layers", () => {
       expect(layers[0]!.alpha).toBe(1);
       expect(layers.length).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe("layer limit", () => {
+  const A = a0.view;
+  const B = b0.view;
+  const C = c0.view;
+
+  /** A running transition whose frame at 0 shows exactly `layers`. */
+  function showing(layers: { view: Step["view"]; alpha: number }[]) {
+    const last = layers[layers.length - 1]!.view;
+    const target = last === A ? a0 : last === B ? b0 : c0;
+    return { ...run(a0, target), fromLayers: layers };
+  }
+
+  it("allows four layers including the target", () => {
+    expect(MAX_TRANSITION_LAYERS).toBe(4);
+  });
+
+  it("never stacks more than the limit across many interruptions", () => {
+    const cycle = [b0, c0, a0];
+    let t = run(a0, b0);
+    for (let i = 0; i < 30; i++) {
+      t = startTransition(
+        { transition: t, elapsedMs: 100 },
+        cycle[i % 3]!,
+        VIEWPORT,
+        { easing: linear },
+      );
+      expect(t.fromLayers.length).toBeLessThanOrEqual(4);
+      for (const ms of [0, 100, 500, 999]) {
+        expect(frameAt(t, ms).layers.length).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+
+  it("leaves a stack within the limit alone", () => {
+    const t = showing([
+      { view: A, alpha: 1 },
+      { view: B, alpha: 0.5 },
+      { view: C, alpha: 0.5 },
+    ]);
+    const next = startTransition({ transition: t, elapsedMs: 0 }, a0, VIEWPORT);
+    expect(next.fromLayers.map((l) => l.alpha)).toEqual([1, 0.5, 0.5]);
+  });
+
+  it("removes the least visible layer, and makes a new bottom opaque", () => {
+    // Visibility, bottom to top: 0.008, 0.072, 0.02, 0.4, 0.5. After the
+    // bottom goes (the new bottom becomes opaque): 0.08, 0.02, 0.4, 0.5, so
+    // the third layer, now second from the bottom, goes next.
+    const t = showing([
+      { view: A, alpha: 1 },
+      { view: B, alpha: 0.9 },
+      { view: C, alpha: 0.2 },
+      { view: A, alpha: 0.8 },
+      { view: B, alpha: 0.5 },
+    ]);
+    const next = startTransition({ transition: t, elapsedMs: 0 }, c0, VIEWPORT);
+    expect(next.fromLayers).toEqual([
+      { view: B, alpha: 1 },
+      { view: A, alpha: 0.8 },
+      { view: B, alpha: 0.5 },
+    ]);
+    expect(frameAt(next, 500).layers).toHaveLength(4);
+  });
+
+  it("removes a middle layer and keeps the bottom opaque", () => {
+    const t = showing([
+      { view: A, alpha: 1 },
+      { view: B, alpha: 0.01 },
+      { view: C, alpha: 0.5 },
+      { view: A, alpha: 0.5 },
+    ]);
+    const next = startTransition({ transition: t, elapsedMs: 0 }, c0, VIEWPORT);
+    expect(next.fromLayers).toEqual([
+      { view: A, alpha: 1 },
+      { view: C, alpha: 0.5 },
+      { view: A, alpha: 0.5 },
+    ]);
+  });
+
+  it("never removes the top layer when the target continues it", () => {
+    // The top layer is the least visible, but the target continues it.
+    const t = showing([
+      { view: A, alpha: 1 },
+      { view: B, alpha: 0.3 },
+      { view: C, alpha: 0.6 },
+      { view: A, alpha: 0.5 },
+      { view: B, alpha: 0.001 },
+    ]);
+    const next = startTransition({ transition: t, elapsedMs: 0 }, b0, VIEWPORT);
+    expect(next.fromLayers).toEqual([
+      { view: A, alpha: 1 },
+      { view: C, alpha: 0.6 },
+      { view: A, alpha: 0.5 },
+      { view: B, alpha: 0.001 },
+    ]);
   });
 });
 

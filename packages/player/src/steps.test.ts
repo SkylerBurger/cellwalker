@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseWalkthrough } from "@cellwalker/format";
-import type { Walkthrough } from "@cellwalker/format";
-import { buildSteps } from "./index.js";
+import type { Cell, Walkthrough } from "@cellwalker/format";
+import { buildSteps, startTransition } from "./index.js";
 
 const rect = { type: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
 const full = { type: "full" };
@@ -315,5 +315,110 @@ describe("input", () => {
     const before = structuredClone(w);
     buildSteps(w, { missingFiles: new Set(["zzz"]) });
     expect(w).toEqual(before);
+  });
+});
+
+describe("degenerate cells", () => {
+  const good = { shape: rect };
+  const poly = (points: number[][]) => ({
+    shape: { type: "polygon", points },
+  });
+  const repeated = poly([
+    [0.1, 0.1],
+    [0.1, 0.1],
+    [0.1, 0.1],
+  ]);
+  const backAndForth = poly([
+    [0.1, 0.1],
+    [0.3, 0.3],
+    [0.1, 0.1],
+  ]);
+  // Closer than alignPolygons' tolerance (1e-9 of the size), so one point.
+  const nearlyRepeated = poly([
+    [0, 0],
+    [1e-12, 0],
+    [1, 0],
+  ]);
+  const collinear = poly([
+    [0.1, 0.1],
+    [0.2, 0.2],
+    [0.3, 0.3],
+  ]);
+
+  it.each([
+    ["one repeated point", repeated],
+    ["two distinct points", backAndForth],
+    ["points within the tolerance", nearlyRepeated],
+  ])("skips a polygon with %s", (_, bad) => {
+    const w = oneView({ cells: [bad, good, bad] });
+    expect(kinds(w)).toEqual(["cell:1"]);
+  });
+
+  it("keeps a collinear polygon with three distinct points", () => {
+    const w = oneView({ cells: [collinear] });
+    expect(kinds(w)).toEqual(["cell:0"]);
+  });
+
+  it("keeps the original cell index", () => {
+    const w = oneView({ cells: [repeated, good, backAndForth, good] });
+    expect(kinds(w)).toEqual(["cell:1", "cell:3"]);
+  });
+
+  it("gives one full step when every cell is skipped", () => {
+    for (const showFullPage of ["none", "both"]) {
+      const w = oneView({ cells: [repeated, backAndForth], showFullPage });
+      expect(kinds(w)).toEqual(["full:null"]);
+    }
+  });
+
+  it("applies the full-page rules to the cells that remain", () => {
+    const cells = [repeated, { shape: full }, good, backAndForth];
+    expect(kinds(oneView({ cells, showFullPage: "both" }))).toEqual([
+      "full:1",
+      "cell:2",
+      "full:null",
+    ]);
+    const first = [repeated, good, backAndForth];
+    expect(kinds(oneView({ cells: first, showFullPage: "both" }))).toEqual([
+      "full:null",
+      "cell:1",
+      "full:null",
+    ]);
+    const lastFull = [good, backAndForth, { shape: full }, repeated];
+    expect(kinds(oneView({ cells: lastFull, showFullPage: "after" }))).toEqual([
+      "cell:0",
+      "full:2",
+    ]);
+  });
+
+  it("skips rects and unknown shapes that have no usable box or outline", () => {
+    // `parseWalkthrough` rejects these; a hand-built walkthrough can have them.
+    const w = oneView({
+      cells: [good, good, good, good, good],
+    });
+    const cells = w.views[0]!.cells;
+    // `rect.type` is a plain string here, so spell the shapes as rects.
+    const asRect = (shape: object) => shape as Cell["shape"];
+    cells[0]!.shape = asRect({ ...rect, w: 0, h: 0 });
+    cells[1]!.shape = asRect({ ...rect, w: 0 });
+    cells[2]!.shape = asRect({ ...rect, h: 0 });
+    cells[3]!.shape = asRect({ ...rect, w: -1 });
+    cells[4]!.shape = { type: "future", bounds: { x: 0, y: 0, w: 0, h: 0 } };
+    expect(kinds(w)).toEqual(["full:null"]);
+  });
+
+  it("builds steps that can all be played between", () => {
+    const w = oneView({
+      cells: [repeated, good, backAndForth, collinear, nearlyRepeated, good],
+    });
+    const steps = buildSteps(w);
+    expect(steps).toHaveLength(3);
+    for (const a of steps) {
+      for (const b of steps) {
+        expect(() =>
+          startTransition(a, b, { width: 400, height: 800 }),
+        ).not.toThrow();
+      }
+    }
   });
 });

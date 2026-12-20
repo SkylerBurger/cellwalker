@@ -80,6 +80,28 @@ describe("planPages order", () => {
     expect(files(plan)).toEqual(["c.jpg"]);
   });
 
+  it.each([Infinity, Number.MAX_VALUE, 1e9])(
+    "covers every view with neighbours %s, and returns",
+    (neighbours) => {
+      const plan = planPages(steps, 3, viewport, 1, { ...options, neighbours });
+      expect(files(plan)).toEqual([
+        "c.jpg",
+        "d.jpg",
+        "b.jpg",
+        "e.jpg",
+        "a.jpg",
+      ]);
+    },
+  );
+
+  it("treats NaN neighbours as the default", () => {
+    const plan = planPages(steps, 3, viewport, 1, {
+      ...options,
+      neighbours: NaN,
+    });
+    expect(files(plan)).toEqual(["c.jpg", "d.jpg", "b.jpg"]);
+  });
+
   it("rejects a bad index", () => {
     expect(() => planPages(steps, 7, viewport, 1)).toThrow(RangeError);
     expect(() => planPages([], 0, viewport, 1)).toThrow(RangeError);

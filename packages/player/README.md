@@ -76,7 +76,7 @@ The demo also watches `matchMedia("(resolution: <ratio>dppx)")`, because a chang
 | `decode`       | `createImageBitmap` with high-quality resize | Turns a page's `Blob` and a size request into an `ImageBitmap`.              |
 | `clock`        | `performance.now`, `requestAnimationFrame`   | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                   |
 
-Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
+Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. A cell that cannot be played is skipped, as the spec says for invalid cells (sections 6.2 and 9.2): a polygon with fewer than 3 distinct points, or a cell whose box has no width and no height. "Distinct" follows `alignPolygons`: points closer than 1e-9 of the outline's larger side count as one. A collinear polygon with 3 distinct points is kept. The `showFullPage` rules then apply to the cells that remain, `cellIndex` stays the index in the view's original `cells`, and a view whose cells are all skipped gives one full-view step. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
 
 The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms by default). There is no player option for it.
 
@@ -132,6 +132,10 @@ The player decodes the pages of the current view and of `neighbours` views on ea
 
 Each page is decoded at the size playback needs, not at its file size. A page is 1 view unit tall, so the height in device pixels is the highest zoom over that view's steps times `pixelRatio`. That height is never above the page's own height, and the page is never decoded above `maxPixels` (8 megapixels by default). A decoded page takes about 4 bytes per pixel, so the cap is roughly 32 MB for one page. A page still on screen during a transition is kept even if it is no longer in the plan. Pages that are not needed any more are closed.
 
+A running transition has at most 4 page layers, counting its target (`MAX_TRANSITION_LAYERS`). Each layer holds a decoded page, and each one costs a draw per frame, so the limit keeps memory and drawing cost bounded when the reader interrupts every cross-fade. When a new transition would go over the limit, the least visible layers are dropped as it starts: the one with the lowest opacity times what the layers above it leave uncovered. The top layer stays if the target continues it, and a new bottom layer becomes opaque. A very quick tapper may see a small jump when a layer is dropped. A transition within the limit is not changed. So at most 4 views' pages are kept on screen on top of the planned ones, and only the planned pages stay open once playback rests.
+
+`neighbours` may be `Infinity` (every view is planned) or a very large number; `NaN` means the default.
+
 A page is decoded again, larger, when the needed height grows by more than 10 percent (for example after the window gets bigger). It is never decoded again at a smaller size.
 
 If the browser does not support the resize options of `createImageBitmap`, the default decoder decodes the page at its file size, and the cap does not apply. Pass `decode` to change this.
@@ -147,7 +151,7 @@ Callbacks may call any method. Events are queued while the player changes state 
 Each part is a separate module and is exported, so it can be used or tested alone.
 
 - **Steps** (`buildSteps`): turns a walkthrough into a flat list of steps. Each step has the view's layout, the bounds the camera fits, the mask polygon, the background, and the transition duration. All steps of one view share the same view object, so a view change is a change of identity. Settings cascade cell, view, walkthrough defaults, spec defaults.
-- **Transitions** (`startTransition`, `frameAt`, `stepFrame`, `resizeTransition`): a transition is prepared once, with the cameras fitted and the masks aligned with `alignPolygons` from `@cellwalker/geometry`. `frameAt(transition, elapsedMs)` then gives a frame: camera, mask, background and page layers. A view change cross-fades the page images; the background color mixes per channel in sRGB.
+- **Transitions** (`startTransition`, `frameAt`, `stepFrame`, `resizeTransition`): a transition is prepared once, with the cameras fitted and the masks aligned with `alignPolygons` from `@cellwalker/geometry`. `frameAt(transition, elapsedMs)` then gives a frame: camera, mask, background and page layers. A view change cross-fades the page images, with at most 4 layers at once (see Memory); the background color mixes per channel in sRGB.
 - **Renderer** (`Renderer`, `CanvasRenderer`): paints a given frame and makes no playback decisions. It fills the background, draws the page layers, then paints the background over everything outside the mask. It does this with a filled path rather than `clip()`, so the mask edge is anti-aliased. Each page image is stretched to its page's rectangle, so a smaller decoded page still lines up. Another renderer, such as WebGL, can implement the same interface.
 - **Page plan and cache** (`planPages`, `PageCache`): the plan lists the pages to have and the size to decode each at. The cache loads them with limited concurrency, upgrades pages that need a larger size, and closes pages that are no longer wanted or kept.
 - **Player** (`Player`): holds the state (the step at rest or the transition running, the pending target, the size), reacts to page results, and runs the frame loop.
@@ -170,7 +174,11 @@ Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same
 
 It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. Use Prev, Next, the arrow keys, or click the left or right half of the canvas. Auto plays on its own. Under Settings you can override the transition duration for every step.
 
-Run benchmark plays up to 60 transitions from the first step and then shows a text report: content, canvas size and pixel ratio, frame count, average fps, median, 95th percentile and worst frame time, the estimated display refresh rate, dropped frames, and the user agent. Copy puts it on the clipboard. A frame counts as dropped when its interval is longer than 1.5 refresh intervals, and each such frame counts as the intervals it missed.
+Run benchmark plays up to 60 transitions from the first step and then shows a text report: content, canvas size and pixel ratio, frame count, average fps, median, 95th percentile and worst frame time, the display refresh rate, dropped frames, and the user agent. Copy puts it on the clipboard. A frame counts as dropped when its interval is longer than 1.5 refresh intervals, and each such frame counts as the intervals it missed.
+
+The refresh rate is measured before the run, with nothing animating, from about 60 idle `requestAnimationFrame` ticks (the median interval, snapped to a common rate). It is not taken from the benchmark frames, because a run that is steadily slow would then look like a slow display and report no drops. If the measurement fails (for example the tab is hidden and frames stop, or the timeout of 3 seconds passes), the rate is estimated from the benchmark frames and the report says so. The report line says whether the rate was measured or estimated. A display may switch to a different rate while animating, so the average fps is the number to trust.
+
+In the demo, a message about a page that failed to load stays on screen until the next user action or content change, next to any loading text.
 
 ### Measurements
 
@@ -185,7 +193,7 @@ Transitions of 400 ms, 60 transitions per comic.
 
 The sample book plays 26 transitions of 0 to 1,200 ms.
 
-The Pixel 10 Pro Fold is a high-end phone. A mid-range phone has not been measured yet, so these numbers do not show that 60 fps holds on one. So far Canvas 2D is fast enough on the devices tested, so there is no reason to add WebGL now.
+These runs were made before the refresh rate was measured while idle; their 60 Hz rate was estimated from the benchmark frames. The Pixel 10 Pro Fold is a high-end phone. A mid-range phone has not been measured yet, so these numbers do not show that 60 fps holds on one. So far Canvas 2D is fast enough on the devices tested, so there is no reason to add WebGL now.
 
 ## Known limits
 

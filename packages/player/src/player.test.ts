@@ -9,6 +9,7 @@ import {
   type PlayerEvent,
   type PlayerOptions,
   type Renderer,
+  MAX_TRANSITION_LAYERS,
   stepFrame,
 } from "./index.js";
 
@@ -661,6 +662,49 @@ describe("page lifetime", () => {
     expect(h.open(file(0))).toBe(1);
     expect(h.scheduled.size).toBe(0);
   });
+});
+
+describe("rapid navigation", () => {
+  it.each([5, 16, 50, 120])(
+    "bounds layers and bitmaps with a tap every %i ms",
+    async (interval) => {
+      const views = 24;
+      const h = harness({
+        cellCounts: Array.from({ length: views }, () => 1),
+        transitionMs: 1000,
+        auto: true,
+      });
+      await start(h);
+      let most = 0;
+      let mostOpen = 0;
+      for (let i = 1; i < views; i++) {
+        h.player.next();
+        await flush();
+        h.advance(interval);
+        await flush();
+        most = Math.max(most, h.last().layers.length);
+        mostOpen = Math.max(
+          mostOpen,
+          h.bitmaps.filter((b) => !b.closed).length,
+        );
+      }
+      expect(h.player.index).toBe(views - 1);
+      expect(MAX_TRANSITION_LAYERS).toBe(4);
+      expect(most).toBeLessThanOrEqual(4);
+      // The layers, the target's neighbour, and the planned pages overlap.
+      expect(mostOpen).toBeLessThanOrEqual(7);
+
+      for (let i = 0; i < 5; i++) {
+        h.runFrames();
+        await flush();
+      }
+      const planned = [views - 2, views - 1].map(file);
+      const open = h.bitmaps.filter((b) => !b.closed).map((b) => b.file);
+      expect(new Set(open)).toEqual(new Set(planned));
+      expect(open).toHaveLength(planned.length);
+      expect(h.violations).toEqual([]);
+    },
+  );
 });
 
 describe("resize", () => {

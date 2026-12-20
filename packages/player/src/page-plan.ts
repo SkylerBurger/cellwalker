@@ -45,7 +45,9 @@ function nearbyViews(
   const next = collect(1);
   const previous = collect(-1);
   const views = [current];
-  for (let i = 0; i < neighbours; i++) {
+  // `neighbours` may be huge or infinite: stop at the views actually found.
+  const rounds = Math.min(neighbours, Math.max(next.length, previous.length));
+  for (let i = 0; i < rounds; i++) {
     if (next[i]) views.push(next[i]!);
     if (previous[i]) views.push(previous[i]!);
   }
@@ -74,7 +76,10 @@ export function planPages(
   if (!Number.isInteger(index) || index < 0 || index >= steps.length) {
     throw new RangeError("index is not a step index");
   }
-  const neighbours = Math.max(0, options.neighbours ?? DEFAULT_NEIGHBOURS);
+  const requested = options.neighbours ?? DEFAULT_NEIGHBOURS;
+  const neighbours = Number.isNaN(requested)
+    ? DEFAULT_NEIGHBOURS
+    : Math.max(0, requested);
   const maxPixels = options.maxPixels ?? DEFAULT_MAX_PIXELS;
   const motion: MotionOptions = { padding: options.padding };
 

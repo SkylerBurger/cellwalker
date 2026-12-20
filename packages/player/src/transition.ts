@@ -15,6 +15,16 @@ const DEFAULT_PADDING = 0.04;
 /** Below this |ln(z1 / z0)| the zoom is treated as unchanged. */
 const EQUAL_ZOOM_LOG = 1e-9;
 
+/**
+ * The most layers a running transition may have, counting its target. Every
+ * layer keeps a decoded page in memory and costs a draw per frame. A reader
+ * who interrupts each cross-fade would otherwise stack one more layer per tap
+ * without end. When the stack is too tall, the least visible layers are
+ * dropped as the transition starts, so a very quick tapper may see a small
+ * jump.
+ */
+export const MAX_TRANSITION_LAYERS = 4;
+
 /** One page image of the stack under the clip, with its opacity. */
 export interface Layer {
   view: PlaybackView;
@@ -104,6 +114,40 @@ function isInFlight(from: Step | InFlight): from is InFlight {
 }
 
 /**
+ * Drops layers until the stack plus the target fits `MAX_TRANSITION_LAYERS`.
+ * The layer that goes is the least visible one: its alpha times the product of
+ * (1 - alpha) of the layers above it. The top layer stays if the target
+ * continues it. The bottom layer must stay opaque, so a new bottom gets alpha
+ * 1. A stack within the limit is returned as it is.
+ */
+function limitLayers(layers: readonly Layer[], target: Step): readonly Layer[] {
+  const continues = layers[layers.length - 1]?.view === target.view;
+  const extra = continues ? 0 : 1;
+  if (layers.length + extra <= MAX_TRANSITION_LAYERS) return layers;
+  const kept = layers.map(({ view, alpha }): Layer => ({ view, alpha }));
+  while (kept.length + extra > MAX_TRANSITION_LAYERS) {
+    let weakest = -1;
+    let least = Infinity;
+    let cover = 1;
+    // Top to bottom, so `cover` is what the layers above leave uncovered.
+    for (let i = kept.length - 1; i >= 0; i--) {
+      const layer = kept[i]!;
+      const removable = !(continues && i === kept.length - 1);
+      const contribution = layer.alpha * cover;
+      // `<=` prefers the lowest layer on a tie.
+      if (removable && contribution <= least) {
+        least = contribution;
+        weakest = i;
+      }
+      cover *= 1 - layer.alpha;
+    }
+    kept.splice(weakest, 1);
+    if (weakest === 0) kept[0]!.alpha = 1;
+  }
+  return kept;
+}
+
+/**
  * Starts a transition into `to`. `from` is either the step playback is resting
  * on, or a running transition with its elapsed time: the new one then begins
  * exactly at the frame on screen at that moment.
@@ -137,6 +181,8 @@ export function startTransition(
     if (isDone(running, elapsedMs)) fromStep = running.target;
   }
 
+  const fromLayers = limitLayers(start.layers, to);
+
   const { from: fromMask, to: toMask } = alignPolygons(start.mask, to.mask);
   return {
     target: to,
@@ -149,7 +195,7 @@ export function startTransition(
     toCamera: stepCamera(to, viewport, padding),
     fromBackground: parseHexColor(start.background),
     toBackground: parseHexColor(to.background),
-    fromLayers: start.layers,
+    fromLayers,
     fromMask,
     toMask,
   };
