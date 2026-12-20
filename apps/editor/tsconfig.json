@@ -8,5 +8,5 @@
     "noEmit": true,
     "customConditions": ["source"]
   },
-  "include": ["src", "vite-env.d.ts", "vite.config.ts"]
+  "include": ["src", "samples", "vite-env.d.ts", "vite.config.ts"]
 }

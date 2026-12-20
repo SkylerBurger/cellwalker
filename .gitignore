@@ -8,3 +8,5 @@ dist/
 *.cbr
 coverage/
 *.tsbuildinfo
+# generated sample comics (pnpm samples)
+/samples/
