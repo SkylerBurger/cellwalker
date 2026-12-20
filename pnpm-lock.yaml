@@ -255,6 +255,9 @@ importers:
 
   apps/viewer:
     dependencies:
+      '@cellwalker/cbz':
+        specifier: workspace:*
+        version: link:../../packages/cbz
       '@cellwalker/format':
         specifier: workspace:*
         version: link:../../packages/format
@@ -297,7 +300,14 @@ importers:
         specifier: workspace:*
         version: link:../format
 
-  packages/player: {}
+  packages/player:
+    dependencies:
+      '@cellwalker/format':
+        specifier: workspace:*
+        version: link:../format
+      '@cellwalker/geometry':
+        specifier: workspace:*
+        version: link:../geometry
 
 packages:
 

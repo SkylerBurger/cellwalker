@@ -42,9 +42,9 @@ cellwalker/
 - **Editor: React.** The framework only drives the editor's chrome (toolbar, page strip, cell list, settings, overlays); playback and geometry stay in the framework-free packages. React was chosen because issues are meant to be handed to any developer or agent, and it is the most widely known, and because it has mature tools for the editor's needs (e.g. dnd-kit for reordering cells, well-known undo/redo state patterns). Svelte's main advantage, a smaller and faster bundle, matters least for a desktop authoring tool.
 - **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple.
 
-**Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. WebGL is only worth it for effects like feathered mask edges, or if performance testing on mid-range phones fails.
+**Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. Canvas 2D holds 60 fps with real comics on a desktop, a high-end phone and a 2022 phone (see `packages/player/README.md`). WebGL is only worth it for effects like feathered mask edges, or if a slower target device cannot keep up.
 
-**Large files:** the `cbz` package reads lazily. It reads the ZIP's central directory, then pulls single pages on demand (`File`/`Blob` slices are lazy), so a large comic is never fully loaded into memory. Writing a walkthrough copies every other entry raw (no recompression) and hashes pages one at a time. The player keeps only a few decoded, screen-sized `ImageBitmap`s cached at a time.
+**Large files:** the `cbz` package reads lazily. It reads the ZIP's central directory, then pulls single pages on demand (`File`/`Blob` slices are lazy), so a large comic is never fully loaded into memory. Writing a walkthrough copies every other entry raw (no recompression) and hashes pages one at a time. The player keeps only the pages of the current view and the views next to it decoded, as `ImageBitmap`s. Each is decoded at the size the closest zoom needs in device pixels, never above the page's own size or 8 megapixels (about 32 MB).
 
 **Multi-platform path:**
 
@@ -66,7 +66,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 
 ## Playback Model
 
-- **Camera:** each cell has a target camera (center + zoom) that fits the cell's bounding box to the screen with padding. Zoom is screen pixels per view unit and padding is in screen pixels (`fitBounds` in `@cellwalker/geometry`). Transitions ease between cameras.
+- **Camera:** each cell has a target camera (center + zoom) that fits the cell's bounding box to the screen with padding. Zoom is screen pixels per view unit and padding is in screen pixels (`fitBounds` in `@cellwalker/geometry`); the player's padding is 4% of the screen's shorter side by default. Transitions ease between cameras. Zoom is blended by ratio, and the center and mask follow the path along which the visible rectangle's corners move in straight lines, so the mask stays inside the visible area.
 - **Mask morph:** the current and next shapes are aligned once per transition into matched point lists, then interpolated at the same time as the camera. Shapes with the same number of corners pair them directly; otherwise the outlines are matched by arc length, keeping every corner of both. Winding and start points are aligned to keep twisting low. Everything outside the mask is filled with the background color.
 - **Page/view changes:** going to a cell on a new view cross-fades the image underneath. "Show full page" adds a whole-view step before and/or after that view's cells, and a `full` cell shows the whole view between cells.
 - **Input:** tap/click left and right zones, arrow keys, swipe; a toggle to switch between guided and plain page mode.
