@@ -243,6 +243,32 @@ describe("loadBook with a walkthrough", () => {
     await book.cbz.close();
   });
 
+  it("counts dropped items, not the issues each one raises", async () => {
+    const book = await load([
+      png("1.png"),
+      walkthroughJson({
+        pages: [
+          pagesEntry("1.png"),
+          { file: "bad.png", width: "x", height: -1 }, // two bad fields
+        ],
+        views: [
+          {
+            pages: ["1.png"],
+            cells: [
+              { shape: { type: "rect", x: "oops" } }, // four bad fields
+              { shape: { type: "rect" } }, // four bad fields
+            ],
+          },
+          { pages: ["no.png", "nope.png"], cells: [] }, // two unknown pages
+        ],
+      }),
+    ]);
+    expect(book.notices).toEqual([
+      "4 parts of the walkthrough in this file could not be used and were ignored. Saving will drop them.",
+    ]);
+    await book.cbz.close();
+  });
+
   it("starts a new walkthrough when the existing one is not valid", async () => {
     const book = await load([
       png("1.png"),

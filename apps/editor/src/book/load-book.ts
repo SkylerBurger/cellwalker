@@ -220,6 +220,25 @@ export async function loadBook(
   }
 }
 
+/**
+ * How many distinct things the parser dropped. One bad cell can raise several
+ * issues (one per bad field), so issues are grouped by the dropped item.
+ */
+function countIgnoredParts(issues: readonly Issue[]): number {
+  const parts = new Set<string>();
+  for (const { severity, code, path } of issues) {
+    if (severity !== "error" || code === "bom") continue;
+    const depth =
+      code === "cell_skipped"
+        ? 4 // views, i, cells, k
+        : code === "view_skipped" || code === "page_skipped"
+          ? 2 // views, i
+          : path.length;
+    parts.add(`${code}:${path.slice(0, depth).join(".")}`);
+  }
+  return parts.size;
+}
+
 function existingNotices(
   existing: Extract<ExistingWalkthrough, { kind: "ok" }>,
   pages: readonly CbzPage[],
@@ -244,9 +263,7 @@ function existingNotices(
   }
   return walkthroughNotices({
     // A byte-order mark is harmless and goes away on save.
-    invalidParts: issues.filter(
-      (i) => i.severity === "error" && i.code !== "bom",
-    ).length,
+    invalidParts: countIgnoredParts(issues),
     duplicates: issues.filter(
       (i) => i.code === "duplicate_id" || i.code === "duplicate_file",
     ).length,
