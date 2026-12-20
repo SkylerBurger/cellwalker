@@ -4,8 +4,18 @@ import type {
   ReadingDirection,
   Walkthrough,
 } from "@cellwalker/format";
+import { CanvasRenderer } from "./canvas-renderer.js";
+import { HoldingRenderer } from "./holding-renderer.js";
+import {
+  pageLanding,
+  stepLanding,
+  stepPage,
+  suggestPageMode,
+  type GuidedDeparture,
+} from "./mode-position.js";
 import { buildPageWalkthrough } from "./page-walkthrough.js";
 import { Player, type PlayerEvent, type PlayerOptions } from "./player.js";
+import type { Renderer } from "./renderer.js";
 import { buildSteps, type Step } from "./steps.js";
 
 /**
@@ -42,6 +52,11 @@ export type ReaderEvent =
   /**
    * A book is open. `stepCount` is 0 if nothing in it can be shown. `issues`
    * are the walkthrough's parse issues, empty if there were none.
+   * `suggestPageMode` is true in guided mode when more than half of the
+   * walkthrough's views have no step (spec section 9.1).
+   *
+   * Loading state starts over here: a replaced player may have emitted
+   * `loading: true` and never emits the matching `false`.
    */
   | {
       type: "loaded";
@@ -49,7 +64,13 @@ export type ReaderEvent =
       stepCount: number;
       issues: Issue[];
       fallback: ReaderFallback | null;
+      suggestPageMode: boolean;
     }
+  /**
+   * `setMode` took effect; the getters describe the new mode, and the new
+   * player's events follow. Like `loaded`, it resets the loading state.
+   */
+  | { type: "mode"; mode: ReaderMode; stepCount: number }
   /** Playback moves to a step, or shows the first one. */
   | {
       type: "position";
@@ -89,10 +110,54 @@ function isSize(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
+interface SizedPage {
+  file: string;
+  width: number;
+  height: number;
+}
+
+/** The result of reading every page's size, in book order. */
+interface PageSizes {
+  usable: SizedPage[];
+  skipped: { file: string; cause: unknown }[];
+}
+
+/** The book being read and what is known about it. */
+interface OpenBook {
+  source: ReaderBook;
+  direction: ReadingDirection;
+  /** The walkthrough to play in guided mode; undefined if there is none. */
+  walkthrough: Walkthrough | undefined;
+  missingFiles: ReadonlySet<string> | undefined;
+  /** Guided steps; empty if guided mode is not possible. */
+  steps: Step[];
+  /** Started on first need and shared by everyone who asks. */
+  sizes: Promise<PageSizes> | undefined;
+  /** The result of `sizes`, once it is in. */
+  pageSizes: PageSizes | undefined;
+  pageWalkthrough: Walkthrough | undefined;
+  /** How many `page-skipped` events were emitted. */
+  skippedEmitted: number;
+  /** Where the reader last left guided mode. */
+  departure: GuidedDeparture | undefined;
+}
+
+/**
+ * How one `load` or `setMode` talks to the callback. Errors thrown there are
+ * kept, not propagated, so the work finishes and delivers the rest.
+ */
+interface Delivery {
+  emit(event: ReaderEvent): void;
+  /** Runs something that calls the callback, such as `Player.resize`. */
+  run(action: () => void): void;
+}
+
 /**
  * Opens books and plays them on a canvas: guided from the book's walkthrough,
- * or page by page if it has none that can be played. Each `load` makes a new
- * `Player`; the reader keeps what must outlive it (the canvas size).
+ * or page by page if it has none that can be played, and switches between the
+ * two keeping the reader's place. Each `load` and each switch makes a new
+ * `Player`; the reader keeps what must outlive it (the canvas size, the
+ * renderer, the page sizes of the book).
  *
  * The book belongs to the caller: the reader never closes it, and it must stay
  * open while it is being read, until `load` of another book or `destroy`.
@@ -100,33 +165,44 @@ function isSize(value: number): boolean {
  * Loading a book over a shown one clears the canvas at once. `destroy` leaves
  * it to the host.
  *
- * Only the newest `load` counts. Starting one destroys the current player, and
- * an older load still waiting on the book stops quietly. Callbacks may call
- * any method.
+ * Only the newest request counts, among `load`, `setMode` and `destroy`.
+ * Starting a load destroys the current player, and an older one still waiting
+ * on the book stops quietly. Callbacks may call any method.
  */
 export class Reader {
   private readonly onEvent: ((event: ReaderEvent) => void) | undefined;
-  private readonly playerOptions: Omit<ReaderOptions, "onEvent">;
+  private readonly playerOptions: Omit<ReaderOptions, "onEvent" | "renderer">;
+  private readonly rendererOption: Renderer | undefined;
+  /** One renderer for all players, so a switch can keep the picture. */
+  private heldRenderer: HoldingRenderer | undefined;
+  private open: OpenBook | null = null;
   private modeValue: ReaderMode | null = null;
   private stepCountValue = 0;
-  private directionValue: ReadingDirection = "ltr";
   private player: Player | null = null;
+  /** The step the player was started at; where it is until it shows one. */
+  private startIndex = 0;
   /** The last size given, hidden ones included; applied to each new player. */
   private size: { width: number; height: number; pixelRatio: number } | null =
     null;
-  /** Counts loads, to tell the newest from the ones it superseded. */
-  private loadCount = 0;
+  /** Counts requests that supersede a switch in progress. */
+  private switchCount = 0;
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
-    const { onEvent, ...playerOptions } = options;
+    const { onEvent, renderer, ...playerOptions } = options;
     this.onEvent = onEvent;
+    this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
 
   /** The mode of the open book; null when there is none. */
   get mode(): ReaderMode | null {
     return this.modeValue;
+  }
+
+  /** Whether the open book has a walkthrough that can be played. */
+  get canGuide(): boolean {
+    return this.modeValue !== null && (this.open?.steps.length ?? 0) > 0;
   }
 
   /** The step shown or being animated to; null until the first is shown. */
@@ -139,7 +215,7 @@ export class Reader {
   }
 
   get readingDirection(): ReadingDirection {
-    return this.directionValue;
+    return this.modeValue === null ? "ltr" : this.open!.direction;
   }
 
   /**
@@ -152,21 +228,53 @@ export class Reader {
    * open as usual, and the first error is rethrown at the end, as `Player`
    * does.
    */
-  async load(book: ReaderBook): Promise<void> {
+  async load(source: ReaderBook): Promise<void> {
     if (this.destroyed) return;
-    const id = ++this.loadCount;
     if (this.player) this.clearCanvas();
     this.reset();
-    let failure: { error: unknown } | undefined;
-    const attempt = (action: () => void): void => {
-      try {
-        action();
-      } catch (error) {
-        failure ??= { error };
-      }
+    const open: OpenBook = {
+      source,
+      direction: "ltr",
+      walkthrough: undefined,
+      missingFiles: undefined,
+      steps: [],
+      sizes: undefined,
+      pageSizes: undefined,
+      pageWalkthrough: undefined,
+      skippedEmitted: 0,
+      departure: undefined,
     };
-    await this.open(book, id, attempt);
-    if (failure) throw failure.error;
+    this.open = open;
+    await this.delivering((out) => this.openBook(open, out));
+  }
+
+  /**
+   * Switches between guided and page mode, keeping the place: the step maps to
+   * its page and back. Going to page mode for the first time reads the page
+   * sizes; until they are in, the current player stays usable, and where the
+   * switch lands depends on where the reader is by then. If no page has a
+   * usable size, the reader stays in guided mode.
+   *
+   * Nothing happens with no book open, during a load, or for "guided" if the
+   * book has no playable walkthrough. Asking for the current mode cancels a
+   * switch in progress. Errors from `onEvent` are handled as in `load`.
+   */
+  async setMode(mode: ReaderMode): Promise<void> {
+    const { open } = this;
+    if (this.destroyed || !open || this.modeValue === null) return;
+    if (mode === this.modeValue) {
+      this.switchCount++;
+      return;
+    }
+    if (mode === "guided" && open.steps.length === 0) return;
+    const token = ++this.switchCount;
+    const live = (): boolean =>
+      !this.destroyed && this.open === open && this.switchCount === token;
+    await this.delivering((out) =>
+      mode === "page"
+        ? this.switchToPage(open, live, out)
+        : this.switchToGuided(open, out),
+    );
   }
 
   next(): void {
@@ -211,42 +319,62 @@ export class Reader {
     canvas.width = width;
   }
 
-  private isCurrent(id: number): boolean {
-    return !this.destroyed && id === this.loadCount;
+  private get renderer(): HoldingRenderer {
+    return (this.heldRenderer ??= new HoldingRenderer(
+      this.rendererOption ?? new CanvasRenderer(this.playerOptions.canvas),
+    ));
   }
 
-  /** Drops the open book, if any. */
+  private isLive(open: OpenBook): boolean {
+    return !this.destroyed && this.open === open;
+  }
+
+  /** Drops the open book, if any, and any switch in progress. */
   private reset(): void {
     this.player?.destroy();
     this.player = null;
+    this.open = null;
     this.modeValue = null;
     this.stepCountValue = 0;
-    this.directionValue = "ltr";
+    this.switchCount++;
+    this.heldRenderer?.release();
   }
 
-  private async open(
-    book: ReaderBook,
-    id: number,
-    attempt: (action: () => void) => void,
+  /**
+   * Runs `work`. If callbacks throw, the work still finishes, the rest of the
+   * events are delivered and the first error is rethrown at the end.
+   */
+  private async delivering(
+    work: (out: Delivery) => Promise<void>,
   ): Promise<void> {
-    const emit = (event: ReaderEvent): void =>
-      attempt(() => this.onEvent?.(event));
+    let failure: { error: unknown } | undefined;
+    const run = (action: () => void): void => {
+      try {
+        action();
+      } catch (error) {
+        failure ??= { error };
+      }
+    };
+    await work({
+      run,
+      emit: (event) => run(() => this.onEvent?.(event)),
+    });
+    if (failure) throw failure.error;
+  }
 
-    let fallback: ReaderFallback;
+  private async openBook(open: OpenBook, out: Delivery): Promise<void> {
+    const { source } = open;
+    let fallback: ReaderFallback = { reason: "no-walkthrough" };
     let issues: Issue[] = [];
     let result: ParseResult | undefined;
     try {
-      result = await book.readWalkthrough();
+      result = await source.readWalkthrough();
     } catch (cause) {
-      result = undefined;
       fallback = { reason: "unreadable", cause };
     }
-    if (!this.isCurrent(id)) return;
+    if (!this.isLive(open)) return;
 
-    let walkthrough: Walkthrough | undefined;
-    if (result === undefined) {
-      fallback ??= { reason: "no-walkthrough" };
-    } else {
+    if (result !== undefined) {
       issues = result.issues;
       if (!result.ok) {
         fallback = {
@@ -255,74 +383,111 @@ export class Reader {
             : "invalid",
         };
       } else {
-        walkthrough = result.walkthrough;
-        const present = new Set(book.pages.map((p) => p.path));
-        const missingFiles = new Set(
+        const { walkthrough } = result;
+        const present = new Set(source.pages.map((p) => p.path));
+        open.direction = walkthrough.readingDirection ?? "ltr";
+        open.missingFiles = new Set(
           walkthrough.pages.map((p) => p.file).filter((f) => !present.has(f)),
         );
-        if (buildSteps(walkthrough, { missingFiles }).length > 0) {
-          this.start(book, "guided", walkthrough, missingFiles);
-          emit({
+        open.steps = buildSteps(walkthrough, {
+          missingFiles: open.missingFiles,
+        });
+        if (open.steps.length > 0) {
+          open.walkthrough = walkthrough;
+          const player = this.enter(open, "guided", 0, false);
+          out.emit({
             type: "loaded",
             mode: "guided",
             stepCount: this.stepCountValue,
             issues,
             fallback: null,
+            suggestPageMode: suggestPageMode(
+              walkthrough.views.length,
+              open.steps,
+            ),
           });
-          this.finish(attempt);
+          this.finish(player, out);
           return;
         }
         fallback = { reason: "unplayable" };
       }
     }
 
-    const skipped: { file: string; cause: unknown }[] = [];
-    const pages = await this.readPageSizes(book, id, skipped);
-    if (!this.isCurrent(id)) return;
-    for (const { file, cause } of skipped) {
-      emit({ type: "page-skipped", file, cause });
-      if (!this.isCurrent(id)) return;
-    }
-    this.start(
-      book,
-      "page",
-      buildPageWalkthrough(pages, {
-        readingDirection: walkthrough?.readingDirection,
-      }),
-    );
-    emit({
+    const live = (): boolean => this.isLive(open);
+    const sizes = await this.readSizes(open);
+    if (!live() || !this.emitSkipped(open, sizes, out, live)) return;
+    const player = this.enter(open, "page", 0, false);
+    out.emit({
       type: "loaded",
       mode: "page",
       stepCount: this.stepCountValue,
       issues,
       fallback,
+      suggestPageMode: false,
     });
-    this.finish(attempt);
+    this.finish(player, out);
+  }
+
+  private async switchToPage(
+    open: OpenBook,
+    live: () => boolean,
+    out: Delivery,
+  ): Promise<void> {
+    const sizes = await this.readSizes(open);
+    if (!live() || !this.emitSkipped(open, sizes, out, live)) return;
+    // Decided now, not when asked: the reader may have moved meanwhile.
+    const step = this.player?.index ?? this.startIndex;
+    const usable = sizes.usable.map((p) => p.file);
+    const index = pageLanding(
+      stepPage(open.steps[step]!),
+      open.source.pages.map((p) => p.path),
+      usable,
+    );
+    if (index === null) return;
+    open.departure = { step, page: usable[index]! };
+    const player = this.enter(open, "page", index, true);
+    out.emit({ type: "mode", mode: "page", stepCount: this.stepCountValue });
+    this.finish(player, out);
+  }
+
+  private async switchToGuided(open: OpenBook, out: Delivery): Promise<void> {
+    const { usable } = open.pageSizes!;
+    const page = usable[this.player?.index ?? this.startIndex]!.file;
+    const step = stepLanding(
+      page,
+      open.source.pages.map((p) => p.path),
+      open.steps,
+      open.departure,
+    );
+    const player = this.enter(open, "guided", step ?? 0, true);
+    out.emit({ type: "mode", mode: "guided", stepCount: this.stepCountValue });
+    this.finish(player, out);
+  }
+
+  /** Reads the sizes of all pages, once per book. */
+  private readSizes(open: OpenBook): Promise<PageSizes> {
+    return (open.sizes ??= this.readAllSizes(open).then(
+      (sizes) => (open.pageSizes = sizes),
+    ));
   }
 
   /**
-   * Reads the size of every page, a few at a time. The result keeps page
-   * order; pages without a usable size go to `skipped`, also in page order.
-   * Stops starting reads once `id` is no longer the newest load.
+   * Reads the size of every page, a few at a time. Both lists keep page order.
+   * Stops starting reads once the book is replaced or the reader destroyed.
    */
-  private async readPageSizes(
-    book: ReaderBook,
-    id: number,
-    skipped: { file: string; cause: unknown }[],
-  ): Promise<{ file: string; width: number; height: number }[]> {
-    const { pages } = book;
-    const sizes: ({ width: number; height: number } | null)[] = pages.map(
-      () => null,
-    );
+  private async readAllSizes(open: OpenBook): Promise<PageSizes> {
+    const { pages } = open.source;
+    const sizes: (SizedPage | null)[] = pages.map(() => null);
     const causes = new Map<number, unknown>();
     let next = 0;
     const worker = async (): Promise<void> => {
-      while (next < pages.length && this.isCurrent(id)) {
+      while (next < pages.length && this.isLive(open)) {
         const i = next++;
+        const { path } = pages[i]!;
         try {
-          const size = await book.readPageSize(pages[i]!.path);
+          const size = await open.source.readPageSize(path);
           if (size && isSize(size.width) && isSize(size.height)) {
-            sizes[i] = { width: size.width, height: size.height };
+            sizes[i] = { file: path, width: size.width, height: size.height };
           }
         } catch (cause) {
           causes.set(i, cause);
@@ -336,38 +501,73 @@ export class Reader {
       ),
     );
 
-    const result: { file: string; width: number; height: number }[] = [];
+    const result: PageSizes = { usable: [], skipped: [] };
     pages.forEach(({ path }, i) => {
       const size = sizes[i];
-      if (size) result.push({ file: path, ...size });
-      else skipped.push({ file: path, cause: causes.get(i) });
+      if (size) result.usable.push(size);
+      else result.skipped.push({ file: path, cause: causes.get(i) });
     });
     return result;
   }
 
-  /** Makes `walkthrough` the open book; the getters describe it from now on. */
-  private start(
-    book: ReaderBook,
+  /**
+   * Emits the `page-skipped` events not yet emitted for this book. Returns
+   * false if `live` turned false meanwhile; the rest follow on the next call.
+   */
+  private emitSkipped(
+    open: OpenBook,
+    sizes: PageSizes,
+    out: Delivery,
+    live: () => boolean,
+  ): boolean {
+    while (open.skippedEmitted < sizes.skipped.length) {
+      const { file, cause } = sizes.skipped[open.skippedEmitted++]!;
+      out.emit({ type: "page-skipped", file, cause });
+      if (!live()) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Makes a new player for `mode` the current one, and returns it; the getters
+   * describe it from now on. `hold` keeps the old picture until the new player
+   * has one. Null if there is nothing to play.
+   */
+  private enter(
+    open: OpenBook,
     mode: ReaderMode,
-    walkthrough: Walkthrough,
-    missingFiles?: ReadonlySet<string>,
-  ): void {
+    startIndex: number,
+    hold: boolean,
+  ): Player | null {
+    const guided = mode === "guided";
+    const pages = open.pageSizes?.usable ?? [];
+    this.player?.destroy();
+    this.player = null;
     this.modeValue = mode;
-    this.directionValue = walkthrough.readingDirection ?? "ltr";
-    this.stepCountValue = buildSteps(walkthrough, { missingFiles }).length;
+    this.startIndex = startIndex;
+    this.stepCountValue = guided ? open.steps.length : pages.length;
     // Nothing to play: no player, so nothing draws; `load` has cleared the canvas.
-    if (this.stepCountValue === 0) return;
+    if (this.stepCountValue === 0) return null;
+    if (hold) this.renderer.hold();
+    const walkthrough = guided
+      ? open.walkthrough!
+      : (open.pageWalkthrough ??= buildPageWalkthrough(pages, {
+          readingDirection: open.direction,
+        }));
     const player: Player = new Player({
       ...this.playerOptions,
+      renderer: this.renderer,
       walkthrough,
-      source: { readPage: (path) => book.readPage(path) },
-      missingFiles,
+      source: { readPage: (path) => open.source.readPage(path) },
+      missingFiles: guided ? open.missingFiles : undefined,
+      startIndex,
       onEvent: (event) => {
         if (this.player !== player) return;
         this.forward(mode, event);
       },
     });
     this.player = player;
+    return player;
   }
 
   private forward(mode: ReaderMode, event: PlayerEvent): void {
@@ -389,12 +589,12 @@ export class Reader {
   }
 
   /**
-   * Gives the new player the canvas size, which starts its loading. A callback
-   * that loaded or destroyed meanwhile has dropped the player already.
+   * Gives a new player the canvas size, which starts its loading. Skipped if
+   * a callback replaced the player meanwhile.
    */
-  private finish(attempt: (action: () => void) => void): void {
-    const { player, size } = this;
-    if (!player || !size) return;
-    attempt(() => player.resize(size.width, size.height, size.pixelRatio));
+  private finish(player: Player | null, out: Delivery): void {
+    const { size } = this;
+    if (!player || !size || this.player !== player) return;
+    out.run(() => player.resize(size.width, size.height, size.pixelRatio));
   }
 }

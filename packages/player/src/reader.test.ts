@@ -63,6 +63,8 @@ interface BookOptions {
   walkthrough?: () => Promise<ParseResult | undefined>;
   /** Resolves of `readPageSize`; default: 1000 x 2000. */
   size?: (path: string) => Promise<Size>;
+  /** Page reads wait until `releasePages`. */
+  gatePages?: boolean;
 }
 
 function makeBook(options: BookOptions = {}) {
@@ -72,11 +74,14 @@ function makeBook(options: BookOptions = {}) {
   let inFlight = 0;
   let maxInFlight = 0;
   let walkthroughCalls = 0;
+  const gated: (() => void)[] = [];
   const book: ReaderBook = {
     pages: pages.map((path) => ({ path })),
     readPage(path) {
       pageReads.push(path);
-      return Promise.resolve(new Blob([path]));
+      const blob = new Blob([path]);
+      if (!options.gatePages) return Promise.resolve(blob);
+      return new Promise<Blob>((resolve) => gated.push(() => resolve(blob)));
     },
     async readPageSize(path) {
       sizeCalls.push(path);
@@ -99,6 +104,10 @@ function makeBook(options: BookOptions = {}) {
     sizeCalls,
     pageReads,
     maxInFlight: () => maxInFlight,
+    releasePages: async () => {
+      for (const release of gated.splice(0)) release();
+      await settle();
+    },
     walkthroughCalls: () => walkthroughCalls,
   };
 }
@@ -106,10 +115,12 @@ function makeBook(options: BookOptions = {}) {
 function makeReader(options: Partial<ReaderOptions> = {}) {
   const events: ReaderEvent[] = [];
   const sizes: [number, number, number][] = [];
+  /** The number of layers of each frame that reached the renderer. */
+  const frames: number[] = [];
   const renderer: Renderer = {
     resize: (viewport, ratio) =>
       sizes.push([viewport.width, viewport.height, ratio]),
-    render: () => undefined,
+    render: (frame) => frames.push(frame.layers.length),
   };
   // Assigning the width clears a canvas; count the assignments.
   const canvasState = { clears: 0 };
@@ -133,7 +144,16 @@ function makeReader(options: Partial<ReaderOptions> = {}) {
   const positions = () =>
     events.flatMap((e) => (e.type === "position" ? [e.index] : []));
   const loaded = () => events.flatMap((e) => (e.type === "loaded" ? [e] : []));
-  return { reader, canvasState, events, sizes, types, positions, loaded };
+  return {
+    reader,
+    canvasState,
+    events,
+    sizes,
+    frames,
+    types,
+    positions,
+    loaded,
+  };
 }
 
 const guided = (files = ["a.jpg", "b.jpg", "c.jpg"]) =>
@@ -157,6 +177,7 @@ describe("guided mode", () => {
         stepCount: 3,
         issues: [],
         fallback: null,
+        suggestPageMode: false,
       },
     ]);
     expect(h.types()[0]).toBe("loaded");
@@ -691,5 +712,521 @@ describe("resize", () => {
     h.reader.resize(400, 800, 1);
     await settle();
     expect(h.positions()).toEqual([0]);
+  });
+});
+
+// Six pages. Guided steps: 0 and 1 on p1; 2 (left cell) and 3 (right cell) on
+// the spread p2 + p3; 4 (the whole view) on p4. p0 and p5 have no step.
+const BOOK_PAGES = ["p0", "p1", "p2", "p3", "p4", "p5"];
+
+function guidedJson(direction: "ltr" | "rtl" = "ltr") {
+  const cell = (x: number) => ({
+    shape: { type: "rect", x, y: 0.2, w: 0.1, h: 0.1 },
+  });
+  return {
+    format: "cellwalker-walkthrough",
+    version: "0.1",
+    readingDirection: direction,
+    pages: ["p1", "p2", "p3", "p4"].map((file) => ({
+      file,
+      width: 1000,
+      height: 2000,
+    })),
+    views: [
+      { pages: ["p1"], cells: [cell(0.1), cell(0.3)] },
+      { pages: ["p2", "p3"], cells: [cell(0.1), cell(0.7)] },
+      { pages: ["p4"], cells: [] },
+    ],
+  };
+}
+
+function guidedBook(options: BookOptions & { direction?: "ltr" | "rtl" } = {}) {
+  const { direction, ...rest } = options;
+  return makeBook({
+    pages: BOOK_PAGES,
+    walkthrough: () => Promise.resolve(parse(guidedJson(direction))),
+    ...rest,
+  });
+}
+
+type Harness = ReturnType<typeof makeReader>;
+
+async function opened(options: Parameters<typeof guidedBook>[0] = {}) {
+  const b = guidedBook(options);
+  const h = makeReader();
+  h.reader.resize(400, 800, 1);
+  await h.reader.load(b.book);
+  await settle();
+  return { ...h, ...b };
+}
+
+const lastPosition = (h: Harness) =>
+  h.events.filter((e) => e.type === "position").at(-1);
+
+/** Moves to a step and lets it show. */
+async function go(h: Harness, step: number) {
+  h.reader.goTo(step);
+  await settle();
+}
+
+/** Switches and lets the new player show its first step. */
+async function switchTo(h: Harness, mode: "guided" | "page") {
+  await h.reader.setMode(mode);
+  await settle();
+}
+
+describe("setMode", () => {
+  it("resumes the exact cell after a round trip", async () => {
+    const h = await opened();
+    await go(h, 1);
+    await switchTo(h, "page");
+    expect(h.reader.mode).toBe("page");
+    expect(h.reader.stepCount).toBe(6);
+    expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p1"] });
+    await switchTo(h, "guided");
+    expect(lastPosition(h)).toMatchObject({
+      mode: "guided",
+      index: 1,
+      cellIndex: 1,
+    });
+  });
+
+  it("lands on the first step of the page after paging away", async () => {
+    const h = await opened();
+    await go(h, 1);
+    await switchTo(h, "page");
+    h.reader.next();
+    await settle();
+    await switchTo(h, "guided");
+    expect(lastPosition(h)).toMatchObject({ index: 2, files: ["p2", "p3"] });
+  });
+
+  it("resumes the exact step after paging away and back", async () => {
+    const h = await opened();
+    await go(h, 1);
+    await switchTo(h, "page");
+    h.reader.next();
+    await settle();
+    h.reader.prev();
+    await settle();
+    await switchTo(h, "guided");
+    expect(lastPosition(h)).toMatchObject({ index: 1 });
+  });
+
+  it("maps spread steps to pages by their layout, left to right and right to left", async () => {
+    const ltr = await opened();
+    await go(ltr, 3);
+    await switchTo(ltr, "page");
+    expect(lastPosition(ltr)).toMatchObject({ files: ["p3"] });
+    ltr.reader.prev();
+    await settle();
+    await switchTo(ltr, "guided");
+    expect(lastPosition(ltr)).toMatchObject({ index: 2 });
+
+    const rtl = await opened({ direction: "rtl" });
+    await go(rtl, 3);
+    await switchTo(rtl, "page");
+    expect(lastPosition(rtl)).toMatchObject({ files: ["p2"] });
+    rtl.reader.next();
+    await settle();
+    await switchTo(rtl, "guided");
+    expect(lastPosition(rtl)).toMatchObject({ index: 2 });
+    expect(rtl.reader.readingDirection).toBe("rtl");
+  });
+
+  it("finds a step for pages that have none, forward and backward", async () => {
+    const h = await opened();
+    await switchTo(h, "page");
+    h.reader.prev();
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ files: ["p0"] });
+    await switchTo(h, "guided");
+    expect(lastPosition(h)).toMatchObject({ index: 0 });
+
+    await go(h, 4);
+    await switchTo(h, "page");
+    h.reader.next();
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ files: ["p5"] });
+    await switchTo(h, "guided");
+    expect(lastPosition(h)).toMatchObject({ index: 4 });
+  });
+
+  it("uses the step the player was started at until it shows one", async () => {
+    const h = await opened();
+    await go(h, 3);
+    h.reader.resize(0, 0, 1);
+    await switchTo(h, "page");
+    expect(h.reader.index).toBeNull();
+    await switchTo(h, "guided");
+    h.reader.resize(400, 800, 1);
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 3 });
+  });
+
+  it("keeps the guided player usable while sizes are read, and lands where the reader is by then", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    const switching = h.reader.setMode("page");
+    await settle();
+    await go(h, 2);
+    expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 2 });
+    expect(h.reader.mode).toBe("guided");
+    for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+    await switching;
+    await settle();
+    expect(h.reader.mode).toBe("page");
+    expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p2"] });
+  });
+
+  it("ends in guided, with no mode event, when switched back during the read", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    gates.set("p3", deferred<Size>());
+    const toPage = h.reader.setMode("page");
+    await settle();
+    const toGuided = h.reader.setMode("guided");
+    for (const gate of gates.values()) gate.resolve(undefined);
+    await Promise.all([toPage, toGuided]);
+    await settle();
+    expect(h.reader.mode).toBe("guided");
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+    expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
+  });
+
+  it("shares one size read between requests and over toggles", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    const first = h.reader.setMode("page");
+    await h.reader.setMode("guided");
+    const second = h.reader.setMode("page");
+    await settle();
+    expect(h.sizeCalls).toHaveLength(6);
+    for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+    await Promise.all([first, second]);
+    await settle();
+    expect(h.events.filter((e) => e.type === "mode")).toEqual([
+      { type: "mode", mode: "page", stepCount: 6 },
+    ]);
+    await switchTo(h, "guided");
+    await switchTo(h, "page");
+    await switchTo(h, "guided");
+    expect(h.sizeCalls).toHaveLength(6);
+  });
+
+  it("emits the mode event after the getters change and before the new player's events", async () => {
+    const seen: unknown[] = [];
+    const h = makeReader({
+      onEvent: (event) => {
+        h.events.push(event);
+        if (event.type === "mode") {
+          seen.push([h.reader.mode, h.reader.stepCount, h.reader.index]);
+        }
+      },
+    });
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(guidedBook().book);
+    await settle();
+    h.events.length = 0;
+    await switchTo(h, "page");
+    expect(seen).toEqual([["page", 6, null]]);
+    expect(h.types()[0]).toBe("mode");
+    expect(h.types()).toContain("position");
+  });
+
+  it("does nothing with no book, during a load, after destroy, for the current mode, or for guided without a walkthrough", async () => {
+    const h = makeReader();
+    await h.reader.setMode("page");
+    expect(h.reader.mode).toBeNull();
+
+    const gate = deferred<ParseResult | undefined>();
+    const loading = h.reader.load(
+      guidedBook({ walkthrough: () => gate.promise }).book,
+    );
+    await h.reader.setMode("page");
+    gate.resolve(parse(guidedJson()));
+    await loading;
+    expect(h.reader.mode).toBe("guided");
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+
+    await h.reader.setMode("guided");
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+
+    const plain = makeReader();
+    await plain.reader.load(makeBook().book);
+    expect(plain.reader.canGuide).toBe(false);
+    await plain.reader.setMode("guided");
+    expect(plain.reader.mode).toBe("page");
+    expect(plain.events.some((e) => e.type === "mode")).toBe(false);
+
+    h.reader.destroy();
+    await h.reader.setMode("page");
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+  });
+
+  it("reports canGuide", async () => {
+    const h = makeReader();
+    expect(h.reader.canGuide).toBe(false);
+    const gate = deferred<ParseResult | undefined>();
+    const loading = h.reader.load(
+      guidedBook({ walkthrough: () => gate.promise }).book,
+    );
+    expect(h.reader.canGuide).toBe(false);
+    gate.resolve(parse(guidedJson()));
+    await loading;
+    expect(h.reader.canGuide).toBe(true);
+    await h.reader.setMode("page");
+    expect(h.reader.canGuide).toBe(true);
+    h.reader.destroy();
+    expect(h.reader.canGuide).toBe(false);
+  });
+
+  it("stops quietly when a load starts during the switch", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    const switching = h.reader.setMode("page");
+    await settle();
+    const other = makeBook({ pages: ["z.jpg"] });
+    await h.reader.load(other.book);
+    h.events.length = 0;
+    for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+    await switching;
+    await settle();
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+    expect(h.reader.mode).toBe("page");
+    expect(h.reader.stepCount).toBe(1);
+    expect(h.sizeCalls).toHaveLength(6);
+  });
+
+  it("stops quietly when destroyed during the switch", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    const switching = h.reader.setMode("page");
+    await settle();
+    h.events.length = 0;
+    h.reader.destroy();
+    for (const gate of gates.values()) gate.resolve(undefined);
+    await switching;
+    await settle();
+    expect(h.events).toEqual([]);
+    expect(h.reader.mode).toBeNull();
+  });
+
+  it("stops starting size reads after a load or destroy", async () => {
+    const pages = Array.from({ length: 12 }, (_, i) => `p${i}`);
+    const gates = new Map(pages.map((p) => [p, deferred<Size>()]));
+    const b = makeBook({
+      pages,
+      size: (p) => gates.get(p)!.promise,
+      walkthrough: () =>
+        Promise.resolve(
+          parse({
+            ...guidedJson(),
+            pages: [{ file: "p0", width: 1, height: 2 }],
+            views: [{ pages: ["p0"], cells: [] }],
+          }),
+        ),
+    });
+    const h = makeReader();
+    await h.reader.load(b.book);
+    void h.reader.setMode("page");
+    await settle();
+    expect(b.sizeCalls).toHaveLength(6);
+    h.reader.destroy();
+    for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+    await settle();
+    expect(b.sizeCalls).toHaveLength(6);
+  });
+
+  it("lets a cancelled switch finish reading for later", async () => {
+    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
+    const h = await opened({ size: (p) => gates.get(p)!.promise });
+    const first = h.reader.setMode("page");
+    await h.reader.setMode("guided");
+    for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+    await first;
+    await settle();
+    expect(h.reader.mode).toBe("guided");
+    const calls = h.sizeCalls.length;
+    await switchTo(h, "page");
+    expect(h.sizeCalls).toHaveLength(calls);
+    expect(h.reader.mode).toBe("page");
+  });
+
+  describe("pages without a size", () => {
+    const noSize =
+      (...skip: string[]) =>
+      (p: string): Promise<Size> =>
+        Promise.resolve(
+          skip.includes(p) ? undefined : { width: 1000, height: 2000 },
+        );
+
+    it("emits page-skipped once per book, before the first mode event", async () => {
+      const h = await opened({ size: noSize("p2") });
+      h.events.length = 0;
+      await switchTo(h, "page");
+      expect(h.types().slice(0, 2)).toEqual(["page-skipped", "mode"]);
+      expect(h.events[0]).toMatchObject({ file: "p2" });
+      expect(h.reader.stepCount).toBe(5);
+      await switchTo(h, "guided");
+      h.events.length = 0;
+      await switchTo(h, "page");
+      expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
+    });
+
+    it("lands on the next usable page when the page was skipped", async () => {
+      const h = await opened({ size: noSize("p2") });
+      await go(h, 2);
+      await switchTo(h, "page");
+      expect(lastPosition(h)).toMatchObject({ files: ["p3"] });
+    });
+
+    it("lands on the closest earlier page when none follows", async () => {
+      const h = await opened({ size: noSize("p4", "p5") });
+      await go(h, 4);
+      await switchTo(h, "page");
+      expect(lastPosition(h)).toMatchObject({ files: ["p3"] });
+    });
+
+    it("stays in guided mode when no page has a size", async () => {
+      const h = await opened({ size: noSize(...BOOK_PAGES) });
+      h.events.length = 0;
+      await switchTo(h, "page");
+      expect(h.types()).toEqual(Array(6).fill("page-skipped"));
+      expect(h.reader.mode).toBe("guided");
+      h.reader.next();
+      await settle();
+      expect(h.reader.index).toBe(1);
+    });
+
+    it("emits the rest of the page-skipped events on the next switch", async () => {
+      let cancelled = false;
+      const h = makeReader({
+        onEvent: (event) => {
+          h.events.push(event);
+          if (event.type === "page-skipped" && !cancelled) {
+            cancelled = true;
+            void h.reader.setMode("guided");
+          }
+        },
+      });
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(guidedBook({ size: noSize("p0", "p5") }).book);
+      await settle();
+      h.events.length = 0;
+      await h.reader.setMode("page");
+      expect(h.types()).toEqual(["page-skipped"]);
+      expect(h.reader.mode).toBe("guided");
+      await h.reader.setMode("page");
+      expect(
+        h.events
+          .slice(0, 3)
+          .map((e) => (e as { file?: string }).file ?? e.type),
+      ).toEqual(["p0", "p5", "mode"]);
+    });
+  });
+
+  it("delivers every event, then rethrows a callback error from a switch", async () => {
+    const error = new Error("callback");
+    const h = makeReader({
+      onEvent: (event) => {
+        h.events.push(event);
+        if (event.type === "mode") throw error;
+      },
+    });
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(guidedBook().book);
+    await settle();
+    await expect(h.reader.setMode("page")).rejects.toBe(error);
+    await settle();
+    expect(h.reader.mode).toBe("page");
+    expect(lastPosition(h)).toMatchObject({ mode: "page" });
+    h.reader.next();
+    await settle();
+    expect(h.reader.index).toBe(2);
+  });
+
+  describe("suggestPageMode", () => {
+    async function suggested(present: string[]) {
+      const h = makeReader();
+      const json = guidedJson();
+      // Four views of one page each; the pages in `present` are in the book.
+      const names = ["q0", "q1", "q2", "q3"];
+      const book = makeBook({
+        pages: present,
+        walkthrough: () =>
+          Promise.resolve(
+            parse({
+              ...json,
+              pages: names.map((file) => ({ file, width: 1, height: 2 })),
+              views: names.map((file) => ({
+                pages: [file],
+                cells: [json.views[0]!.cells[0]],
+              })),
+            }),
+          ),
+      });
+      await h.reader.load(book.book);
+      return h.loaded()[0]!;
+    }
+
+    it("is false at exactly half of the views without steps", async () => {
+      expect(await suggested(["q0", "q1"])).toMatchObject({
+        mode: "guided",
+        suggestPageMode: false,
+      });
+    });
+
+    it("is true above half", async () => {
+      expect(await suggested(["q0"])).toMatchObject({
+        mode: "guided",
+        suggestPageMode: true,
+      });
+    });
+
+    it("is false with every view playable and in page mode", async () => {
+      expect(await suggested(["q0", "q1", "q2", "q3"])).toMatchObject({
+        suggestPageMode: false,
+      });
+      const h = makeReader();
+      await h.reader.load(makeBook().book);
+      expect(h.loaded()[0]!.suggestPageMode).toBe(false);
+    });
+  });
+
+  describe("without a blank flash", () => {
+    it("drops layer-less frames on a switch until the first real frame", async () => {
+      const h = await opened({ gatePages: true });
+      await h.releasePages();
+      await settle();
+      h.frames.length = 0;
+      await h.reader.setMode("page");
+      await settle();
+      expect(h.frames).toEqual([]);
+      await h.releasePages();
+      expect(h.frames[0]).toBeGreaterThan(0);
+      expect(h.frames).not.toContain(0);
+    });
+
+    it("draws the background on load", async () => {
+      const h = await opened({ gatePages: true });
+      await h.releasePages();
+      h.frames.length = 0;
+      const next = guidedBook({ gatePages: true });
+      await h.reader.load(next.book);
+      await settle();
+      expect(h.frames).toEqual([0]);
+    });
+
+    it("stops holding when the size changes", async () => {
+      const h = await opened({ gatePages: true });
+      await h.releasePages();
+      h.frames.length = 0;
+      await h.reader.setMode("page");
+      await settle();
+      expect(h.frames).toEqual([]);
+      h.reader.resize(500, 900, 1);
+      expect(h.frames).toEqual([0]);
+    });
   });
 });
