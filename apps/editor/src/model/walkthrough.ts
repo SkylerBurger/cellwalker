@@ -1,0 +1,80 @@
+import {
+  FORMAT_ID,
+  FORMAT_VERSION,
+  type Page,
+  type Walkthrough,
+} from "@cellwalker/format";
+import type { EditResult } from "./types.js";
+
+/** A new walkthrough with one empty single-page view per page, in order. */
+export function createWalkthrough(pages: Page[]): Walkthrough {
+  const seen = new Set<string>();
+  for (const page of pages) {
+    if (seen.has(page.file)) {
+      throw new RangeError(`page "${page.file}" is listed twice`);
+    }
+    seen.add(page.file);
+  }
+  return {
+    format: FORMAT_ID,
+    version: FORMAT_VERSION,
+    pages: [...pages],
+    views: pages.map((p) => ({ pages: [p.file], cells: [] })),
+  };
+}
+
+function usedFiles(doc: Walkthrough): Set<string> {
+  return new Set(doc.views.flatMap((v) => v.pages));
+}
+
+/** Archive pages that no view shows, in archive order. */
+export function unusedPages(
+  doc: Walkthrough,
+  archiveOrder: readonly string[],
+): string[] {
+  const used = usedFiles(doc);
+  return archiveOrder.filter((file) => !used.has(file));
+}
+
+/**
+ * Inserts a single-page view for a page that is in no view, right after the
+ * last view holding the nearest preceding archive page that is used (or at the
+ * start if there is none). Lists the page in `pages` if it is not yet.
+ */
+export function addPageAsView(
+  doc: Walkthrough,
+  page: Page,
+  archiveOrder: readonly string[],
+): EditResult {
+  const used = usedFiles(doc);
+  if (used.has(page.file)) {
+    throw new RangeError(`page "${page.file}" is already in a view`);
+  }
+  const at = archiveOrder.indexOf(page.file);
+  if (at === -1) {
+    throw new RangeError(`page "${page.file}" is not in the archive order`);
+  }
+
+  let insertAt = 0;
+  for (let k = at - 1; k >= 0; k--) {
+    const file = archiveOrder[k]!;
+    if (!used.has(file)) continue;
+    const last = doc.views.findLastIndex((v) => v.pages.includes(file));
+    insertAt = last + 1;
+    break;
+  }
+
+  const listed = doc.pages.some((p) => p.file === page.file);
+  return {
+    walkthrough: {
+      ...doc,
+      pages: listed ? doc.pages : [...doc.pages, page],
+      views: [
+        ...doc.views.slice(0, insertAt),
+        { pages: [page.file], cells: [] },
+        ...doc.views.slice(insertAt),
+      ],
+    },
+    removedCells: 0,
+  };
+}
