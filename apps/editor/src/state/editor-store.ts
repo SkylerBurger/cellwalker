@@ -26,12 +26,22 @@ export interface EditorState {
 export interface EditorActions {
   /** Opens a book. The latest call wins: older, unfinished ones are discarded. */
   open(file: File): Promise<void>;
-  applyEdit(result: EditResult): void;
+  /**
+   * Applies an edit's walkthrough. The selection stays on the same index
+   * (clamped) unless `select` names the view to select afterwards, which an
+   * edit that inserts views before the selected one should do.
+   */
+  applyEdit(result: EditResult, options?: ApplyEditOptions): void;
   selectView(index: number): void;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
   showError(message: string): void;
+}
+
+export interface ApplyEditOptions {
+  /** Index in the edited walkthrough's views. */
+  select?: number;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -95,13 +105,16 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       await previous?.cbz.close().catch(() => undefined);
     },
 
-    applyEdit({ walkthrough }) {
+    applyEdit({ walkthrough }, options) {
       const state = get();
       if (!state.book || walkthrough === state.walkthrough) return;
       set({
         walkthrough,
         edited: true,
-        selectedView: clampIndex(state.selectedView, walkthrough.views.length),
+        selectedView: clampIndex(
+          options?.select ?? state.selectedView,
+          walkthrough.views.length,
+        ),
       });
     },
 

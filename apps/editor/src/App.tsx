@@ -4,6 +4,7 @@ import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
 
 function openDropped(files: File[]) {
@@ -24,10 +25,10 @@ export function App() {
         <>
           <BookHeader />
           <main className="workspace">
-            <p>
-              Workspace placeholder. The page strip and canvas come in later
-              stages.
-            </p>
+            <ThumbnailStrip />
+            <div className="canvas-placeholder">
+              <p>Workspace placeholder. The canvas comes in a later stage.</p>
+            </div>
           </main>
         </>
       ) : (

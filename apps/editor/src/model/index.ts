@@ -3,6 +3,7 @@ export {
   createWalkthrough,
   unusedPages,
   addPageAsView,
+  viewInsertionIndex,
 } from "./walkthrough.js";
 export {
   canPairWithNext,
@@ -13,3 +14,13 @@ export {
   autoPair,
   type AutoPairOptions,
 } from "./edits.js";
+export {
+  buildStrip,
+  createStripBuilder,
+  knownPageSize,
+  type StripInput,
+  type StripItem,
+  type StripPage,
+  type StripUnusedItem,
+  type StripViewItem,
+} from "./strip.js";

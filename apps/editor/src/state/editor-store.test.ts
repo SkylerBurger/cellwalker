@@ -298,3 +298,66 @@ describe("dismissals", () => {
     expect(store.getState().error).toBeNull();
   });
 });
+
+describe("applyEdit selection", () => {
+  async function opened() {
+    const { store, pending, file } = controlledStore();
+    const opening = store.getState().open(file("a.cbz"));
+    const a = fakeBook("a.cbz", 4);
+    pending[0]!.resolve(a);
+    await opening;
+    return { store, a };
+  }
+
+  const withViews = (a: LoadedBook, count: number) => ({
+    walkthrough: {
+      ...a.walkthrough,
+      views: a.walkthrough.views.slice(0, count),
+    },
+    removedCells: 0,
+  });
+
+  it("keeps the selected index, clamped, without a `select` option", async () => {
+    const { store, a } = await opened();
+    store.getState().selectView(3);
+    store.getState().applyEdit(withViews(a, 2));
+    expect(store.getState().selectedView).toBe(1);
+  });
+
+  it("selects the view named by `select`", async () => {
+    const { store, a } = await opened();
+    store.getState().selectView(3);
+    store.getState().applyEdit(withViews(a, 4), undefined);
+    expect(store.getState().selectedView).toBe(3);
+    const views = a.walkthrough.views;
+    store.getState().applyEdit(
+      {
+        walkthrough: { ...a.walkthrough, views: [views[0]!, ...views] },
+        removedCells: 0,
+      },
+      { select: 0 },
+    );
+    expect(store.getState().selectedView).toBe(0);
+  });
+
+  it("clamps an out-of-range `select`", async () => {
+    const { store, a } = await opened();
+    store.getState().applyEdit(withViews(a, 2), { select: 9 });
+    expect(store.getState().selectedView).toBe(1);
+    store.getState().applyEdit(withViews(a, 3), { select: -4 });
+    expect(store.getState().selectedView).toBe(0);
+  });
+
+  it("ignores `select` when the edit changes nothing", async () => {
+    const { store, a } = await opened();
+    store.getState().selectView(2);
+    store
+      .getState()
+      .applyEdit(
+        { walkthrough: a.walkthrough, removedCells: 0 },
+        { select: 0 },
+      );
+    expect(store.getState().selectedView).toBe(2);
+    expect(store.getState().edited).toBe(false);
+  });
+});

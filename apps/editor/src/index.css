@@ -15,7 +15,8 @@ h1 {
 }
 
 .app {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -109,8 +110,139 @@ h1 {
 
 .workspace {
   flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.canvas-placeholder {
+  flex: 1;
   padding: 2rem;
   opacity: 0.7;
+}
+
+.strip {
+  flex: none;
+  width: 16rem;
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.strip-list {
+  flex: 1;
+  margin: 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.strip-view {
+  display: block;
+  width: 100%;
+  padding: 0.4rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.strip-view:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.strip-view[aria-current="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.strip-pages {
+  display: flex;
+  justify-content: center;
+  height: var(--thumb-height);
+}
+
+.thumb {
+  flex: 0 1 auto;
+  height: 100%;
+  aspect-ratio: var(--aspect);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.thumb-note {
+  padding: 0.25rem;
+  font-size: 0.75rem;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.strip-caption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.strip-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.strip-cells {
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+.strip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.strip-unused {
+  padding: 0.4rem;
+}
+
+.strip-unused-page {
+  opacity: 0.5;
+}
+
+.strip-add {
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+.strip-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.strip-reason {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
 }
 
 .loading {

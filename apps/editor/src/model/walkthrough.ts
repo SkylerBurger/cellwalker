@@ -37,6 +37,26 @@ export function unusedPages(
 }
 
 /**
+ * Where a view for an unused page goes: right after the last view holding the
+ * nearest preceding archive page that is used, or 0 if there is none. Pass
+ * `used` to avoid recomputing it for many pages.
+ */
+export function viewInsertionIndex(
+  doc: Walkthrough,
+  file: string,
+  archiveOrder: readonly string[],
+  used: ReadonlySet<string> = usedFiles(doc),
+): number {
+  const at = archiveOrder.indexOf(file);
+  for (let k = at - 1; k >= 0; k--) {
+    const earlier = archiveOrder[k]!;
+    if (!used.has(earlier)) continue;
+    return doc.views.findLastIndex((v) => v.pages.includes(earlier)) + 1;
+  }
+  return 0;
+}
+
+/**
  * Inserts a single-page view for a page that is in no view, right after the
  * last view holding the nearest preceding archive page that is used (or at the
  * start if there is none). Lists the page in `pages` if it is not yet.
@@ -55,14 +75,7 @@ export function addPageAsView(
     throw new RangeError(`page "${page.file}" is not in the archive order`);
   }
 
-  let insertAt = 0;
-  for (let k = at - 1; k >= 0; k--) {
-    const file = archiveOrder[k]!;
-    if (!used.has(file)) continue;
-    const last = doc.views.findLastIndex((v) => v.pages.includes(file));
-    insertAt = last + 1;
-    break;
-  }
+  const insertAt = viewInsertionIndex(doc, page.file, archiveOrder, used);
 
   const listed = doc.pages.some((p) => p.file === page.file);
   return {
