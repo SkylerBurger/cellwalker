@@ -37,7 +37,11 @@ canvas {
    frame timing this page exists to measure. */
 #zone-overlay {
   position: absolute;
-  inset: 0;
+  /* Moved to the visible part of the stage by the demo script. */
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   /* Never in the way of a tap or swipe. */
   pointer-events: none;
 }
@@ -49,8 +53,9 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed rgba(255, 255, 255, 0.7);
-  font-size: 0.8rem;
+  /* Undo the page zoom so the labels stay the same size on screen. */
+  border: calc(2px / var(--zoom, 1)) dashed rgba(255, 255, 255, 0.7);
+  font-size: calc(0.8rem / var(--zoom, 1));
   color: #fff;
   text-shadow: 0 0 3px #000;
   overflow: hidden;

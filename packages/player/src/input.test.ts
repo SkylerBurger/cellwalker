@@ -50,9 +50,21 @@ class Fake {
   }
 }
 
+class FakeViewport extends Fake {
+  scale = 1;
+  offsetLeft = 0;
+  offsetTop = 0;
+  width = 1000;
+  height = 1000;
+}
+
+class FakeDocument extends Fake {
+  defaultView: { visualViewport?: FakeViewport } | null = {};
+}
+
 class FakeElement extends Fake {
   readonly style = { touchAction: "" };
-  readonly ownerDocument = new Fake();
+  readonly ownerDocument = new FakeDocument();
   rect = { left: 100, top: 50, width: 300, height: 600 };
 
   constructor() {
@@ -76,8 +88,13 @@ class FakeReader implements InputTarget {
   }
 }
 
-function setup(options: Parameters<typeof attachInput>[2] = {}) {
+function setup(
+  options: Parameters<typeof attachInput>[2] = {},
+  viewport?: FakeViewport,
+) {
   const element = new FakeElement();
+  if (viewport)
+    element.ownerDocument.defaultView = { visualViewport: viewport };
   const reader = new FakeReader();
   const detach = attachInput(
     element as unknown as HTMLElement,
@@ -471,5 +488,148 @@ describe("touch-action and detach", () => {
     gesture(element, [x, y], [x, y]);
     document.fire("keydown", key({}));
     expect(reader.calls).toEqual([]);
+  });
+});
+
+/** Zoomed 2x onto the left half of the element: it shows x 100..250. */
+function zoomedLeft(): FakeViewport {
+  const viewport = new FakeViewport();
+  viewport.scale = 2;
+  viewport.offsetLeft = 100;
+  viewport.offsetTop = 50;
+  viewport.width = 150;
+  viewport.height = 300;
+  return viewport;
+}
+
+describe("zoom", () => {
+  it("allows panning in every direction while zoomed, and sets it at attach", () => {
+    const viewport = zoomedLeft();
+    const { element } = setup({}, viewport);
+    expect(element.style.touchAction).toBe("pan-x pan-y pinch-zoom");
+    viewport.scale = 1;
+    viewport.fire("resize");
+    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    viewport.scale = 3;
+    viewport.fire("resize");
+    expect(element.style.touchAction).toBe("pan-x pan-y pinch-zoom");
+  });
+
+  it("treats a scale within the tolerance as unzoomed", () => {
+    const viewport = new FakeViewport();
+    viewport.scale = 1.005;
+    const { element } = setup({}, viewport);
+    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+  });
+
+  it("never swipes while zoomed", () => {
+    const { element, reader } = setup({}, zoomedLeft());
+    const [x, y] = [180, 200];
+    gesture(element, [x, y], [x - 80, y]);
+    gesture(element, [x, y], [x + 60, y]);
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("swipes again at normal scale without re-attaching", () => {
+    const viewport = zoomedLeft();
+    const { element, reader } = setup({}, viewport);
+    gesture(element, [180, 200], [100, 200]);
+    expect(reader.calls).toEqual([]);
+    viewport.scale = 1;
+    gesture(element, [180, 200], [100, 200]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("counts a gesture that starts or ends zoomed as zoomed", () => {
+    const viewport = new FakeViewport();
+    const { element, reader } = setup({}, viewport);
+    clock += 10_000;
+    element.fire("pointerdown", pointer({ clientX: 300, clientY: 200 }));
+    viewport.scale = 2;
+    element.fire("pointerup", pointer({ clientX: 220, clientY: 200 }));
+    viewport.scale = 2;
+    clock += 10_000;
+    element.fire("pointerdown", pointer({ clientX: 300, clientY: 200 }));
+    viewport.scale = 1;
+    element.fire("pointerup", pointer({ clientX: 220, clientY: 200 }));
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("taps in the visible part of the element while zoomed", () => {
+    const viewport = zoomedLeft();
+    const { element, reader } = setup({}, viewport);
+    // x = 220 is 40% across the element but 80% across what is visible.
+    gesture(element, [220, 200], [220, 200]);
+    expect(reader.calls).toEqual(["next"]);
+    reader.readingDirection = "rtl";
+    gesture(element, [220, 200], [220, 200]);
+    expect(reader.calls).toEqual(["next", "prev"]);
+  });
+
+  it("uses the whole element when not zoomed, whatever the viewport", () => {
+    // A keyboard shrinks the viewport but not the scale.
+    const viewport = new FakeViewport();
+    viewport.height = 100;
+    viewport.width = 120;
+    const { element, reader } = setup({}, viewport);
+    gesture(element, [390, 600], [390, 600]);
+    gesture(element, [220, 200], [220, 200]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("ignores a gesture when nothing of the element is visible", () => {
+    const viewport = zoomedLeft();
+    viewport.offsetLeft = 1000;
+    const { element, reader } = setup({}, viewport);
+    gesture(element, [220, 200], [220, 200]);
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("scales the tap limit by the zoom", () => {
+    const viewport = zoomedLeft();
+    const { element, reader } = setup({}, viewport);
+    gesture(element, [220, 200], [224, 200]);
+    expect(reader.calls).toEqual(["next"]);
+    // 6 CSS px is 12 screen px at 2x: too far to be a tap.
+    gesture(element, [220, 200], [226, 200]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("keeps mouse taps and arrow keys working while zoomed", () => {
+    const { element, document, reader } = setup({}, zoomedLeft());
+    gesture(element, [220, 200], [220, 200], { pointerType: "mouse" });
+    document.fire("keydown", key({ key: "ArrowLeft" }));
+    expect(reader.calls).toEqual(["next", "prev"]);
+  });
+
+  it("behaves as unzoomed without a visualViewport", () => {
+    const { element, reader } = setup();
+    gesture(element, [390, 200], [310, 200]);
+    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(reader.calls).toEqual(["next"]);
+    const noWindow = new FakeElement();
+    noWindow.ownerDocument.defaultView = null;
+    const detach = attachInput(
+      noWindow as unknown as HTMLElement,
+      new FakeReader(),
+    );
+    expect(noWindow.style.touchAction).toBe("pan-y pinch-zoom");
+    detach();
+  });
+
+  it("removes its viewport listener and restores the inline value", () => {
+    const viewport = zoomedLeft();
+    const element = new FakeElement();
+    element.ownerDocument.defaultView = { visualViewport: viewport };
+    element.style.touchAction = "manipulation";
+    const detach = attachInput(
+      element as unknown as HTMLElement,
+      new FakeReader(),
+    );
+    expect(viewport.count()).toBe(1);
+    detach();
+    expect(viewport.count()).toBe(0);
+    viewport.fire("resize");
+    expect(element.style.touchAction).toBe("manipulation");
   });
 });

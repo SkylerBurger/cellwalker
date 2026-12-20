@@ -1,5 +1,6 @@
 import type { ReadingDirection } from "@cellwalker/format";
 import { classifyGesture } from "./gesture.js";
+import { isZoomed, visibleArea, type ViewportLike } from "./visible-area.js";
 import {
   DEFAULT_TAP_ZONES,
   tapActionAt,
@@ -29,6 +30,11 @@ export interface InputOptions {
  * and ends in `pointercancel`.
  */
 const TOUCH_ACTION = "pan-y pinch-zoom";
+/** Zoomed in, the browser must also pan sideways; swipes are off then. */
+const TOUCH_ACTION_ZOOMED = "pan-x pan-y pinch-zoom";
+
+/** What attaching needs from `VisualViewport`. */
+type ViewportSource = ViewportLike & EventTarget;
 
 /** Gestures that start on these belong to the control, not the page. */
 const INTERACTIVE =
@@ -43,7 +49,9 @@ interface Gesture {
   startX: number;
   startY: number;
   startTime: number;
-  /** Where the pointer went down, as fractions of the element. */
+  /** The page zoom when the pointer went down. */
+  startScale: number;
+  /** Where the pointer went down, as fractions of the visible element. */
   fractionX: number;
   fractionY: number;
 }
@@ -71,8 +79,19 @@ export function attachInput(
   const document = element.ownerDocument;
   const keyTarget: EventTarget = options.keyTarget ?? document;
 
+  // Missing in some environments; then the page is treated as unzoomed.
+  const viewport = (document.defaultView?.visualViewport ??
+    null) as ViewportSource | null;
+  const zoomNow = (): number =>
+    viewport !== null && isZoomed(viewport) ? viewport.scale : 1;
+
   const previousTouchAction = element.style.touchAction;
-  element.style.touchAction = TOUCH_ACTION;
+  const updateTouchAction = (): void => {
+    element.style.touchAction =
+      zoomNow() > 1 ? TOUCH_ACTION_ZOOMED : TOUCH_ACTION;
+  };
+  updateTouchAction();
+  viewport?.addEventListener("resize", updateTouchAction);
 
   let gesture: Gesture | null = null;
 
@@ -112,14 +131,15 @@ export function attachInput(
     gesture = null;
     if (event.button !== 0 || event.defaultPrevented) return;
     if (closest(event.target, INTERACTIVE)) return;
-    const rect = element.getBoundingClientRect();
-    if (!(rect.width > 0) || !(rect.height > 0)) return;
+    const rect = visibleArea(element.getBoundingClientRect(), viewport);
+    if (rect === null) return;
     gesture = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       startX: event.clientX,
       startY: event.clientY,
       startTime: event.timeStamp,
+      startScale: zoomNow(),
       fractionX: (event.clientX - rect.left) / rect.width,
       fractionY: (event.clientY - rect.top) / rect.height,
     };
@@ -142,6 +162,8 @@ export function attachInput(
       event.clientY - current.startY,
       event.timeStamp - current.startTime,
       current.pointerType,
+      // A gesture that starts or ends zoomed counts as zoomed.
+      Math.max(current.startScale, zoomNow()),
     );
     if (kind === null) return;
     const direction = reader.readingDirection;
@@ -185,6 +207,7 @@ export function attachInput(
     document.removeEventListener("pointerdown", onDocumentPointerDown);
     document.removeEventListener("pointerup", onPointerUp);
     document.removeEventListener("pointercancel", onPointerCancel);
+    viewport?.removeEventListener("resize", updateTouchAction);
     element.style.touchAction = previousTouchAction;
   };
 }

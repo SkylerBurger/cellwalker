@@ -56,3 +56,16 @@ describe("classifyGesture", () => {
     }
   });
 });
+
+describe("classifyGesture while zoomed", () => {
+  it("never swipes", () => {
+    expect(classifyGesture(-200, 0, 200, "touch", 2)).toBeNull();
+    expect(classifyGesture(-200, 0, 200, "touch", 1)).toBe("swipe-left");
+  });
+
+  it("scales tap travel by the zoom", () => {
+    expect(classifyGesture(5, 0, 100, "touch", 2)).toBe("tap");
+    expect(classifyGesture(6, 0, 100, "touch", 2)).toBeNull();
+    expect(classifyGesture(6, 0, 100, "touch", 1)).toBe("tap");
+  });
+});

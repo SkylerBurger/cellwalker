@@ -122,7 +122,7 @@ Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`
 
 ## Input
 
-`attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan.
+`attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan. While the page is pinch-zoomed it sets `pan-x pan-y pinch-zoom` instead, so the browser can pan the zoomed page in every direction; it follows the `visualViewport` `resize` event. Detaching restores the element's previous inline value.
 
 | Option      | Default                | Meaning                                                                      |
 | ----------- | ---------------------- | ---------------------------------------------------------------------------- |
@@ -157,6 +157,8 @@ To change the layout, call the detach function and `attachInput` again with othe
 - A tap moves at most `TAP_MAX_TRAVEL` (10 CSS px) and lasts at most `TAP_MAX_DURATION` (500 ms). It performs the action of the zone it lands in.
 - A swipe travels at least `SWIPE_MIN_TRAVEL` (40 CSS px) horizontally, and at least `SWIPE_HORIZONTAL_RATIO` (2) times farther horizontally than vertically. Swiping left goes forward in a left-to-right book and back in a right-to-left one. A mouse never swipes: dragging with it is selecting. `classifyGesture` is the pure function behind this.
 - Anything else does nothing.
+- Zoom: the page counts as zoomed when `visualViewport.scale` is above 1 by more than `ZOOM_TOLERANCE` (0.01). Without a `visualViewport` it is never zoomed. While zoomed, nothing is a swipe, because a sideways drag pans the page; a gesture that starts or ends zoomed counts as zoomed. Tap travel is multiplied by the zoom, so the tap limit stays the same finger movement on screen. Mouse taps and arrow keys work zoomed or not.
+- Zoomed, the tap zones cover the visible part of the element, not the whole of it, since the rest may be off screen. Unzoomed they cover the whole element, so an on-screen keyboard that shrinks the viewport changes nothing. `visibleArea(rect, viewport)` gives that area (in the same CSS px as `getBoundingClientRect()` and `clientX`), or `null` if none of the element is visible, in which case the gesture is ignored. A host drawing its zones can use it to put them in the same place; `isZoomed(viewport)` is the test it uses.
 - A second pointer (a pinch) cancels the gesture. Gestures that start on a link, button, form control or editable element belong to that control. Only the primary button counts.
 - `ArrowRight` and `ArrowLeft` go forward and back in a left-to-right book, and the other way round in a right-to-left one. Keys with a modifier, keys that arrive while typing in a form field or editable element, and key events already handled (`defaultPrevented`) are ignored. Holding a key moves once.
 

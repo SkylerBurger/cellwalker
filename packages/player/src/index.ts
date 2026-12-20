@@ -13,3 +13,4 @@ export * from "./reader.js";
 export * from "./tap-zones.js";
 export * from "./gesture.js";
 export * from "./input.js";
+export * from "./visible-area.js";

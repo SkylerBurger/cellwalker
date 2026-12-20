@@ -8,6 +8,8 @@ import {
   type ReaderEvent,
   type ReaderMode,
   type Step,
+  visibleArea,
+  ZOOM_TOLERANCE,
 } from "@cellwalker/player";
 import { formatBenchmark } from "./benchmark-report.js";
 import { loadCbzContent } from "./cbz-content.js";
@@ -339,6 +341,7 @@ function applySize(): void {
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   reader.resize(width, height, size.pixelRatio);
+  positionZoneOverlay();
 }
 
 /**
@@ -526,7 +529,34 @@ function refreshZoneOverlay(): void {
     box.textContent = ACTION_LABELS[zone.action];
     zoneOverlay.append(box);
   }
+  positionZoneOverlay();
 }
+
+/**
+ * Lays the overlay over the part of the stage input hears taps in, so the
+ * drawn zones match the real ones while zoomed and panned. Only the container
+ * moves; the zones inside are fractions of it. Zoom scales everything on
+ * screen, so the text and borders are shrunk by the zoom to stay readable.
+ */
+function positionZoneOverlay(): void {
+  if (zoneOverlay.hidden) return;
+  const viewport = window.visualViewport ?? null;
+  const rect = stage.getBoundingClientRect();
+  const area = visibleArea(rect, viewport);
+  zoneOverlay.style.visibility = area === null ? "hidden" : "visible";
+  if (area === null) return;
+  const zoom =
+    viewport !== null && viewport.scale > 1 + ZOOM_TOLERANCE
+      ? viewport.scale
+      : 1;
+  zoneOverlay.style.left = `${area.left - rect.left}px`;
+  zoneOverlay.style.top = `${area.top - rect.top}px`;
+  zoneOverlay.style.width = `${area.width}px`;
+  zoneOverlay.style.height = `${area.height}px`;
+  zoneOverlay.style.setProperty("--zoom", String(zoom));
+}
+window.visualViewport?.addEventListener("resize", positionZoneOverlay);
+window.visualViewport?.addEventListener("scroll", positionZoneOverlay);
 
 for (const preset of TAP_ZONE_PRESETS) {
   zonePicker.append(new Option(preset.label, preset.id));
