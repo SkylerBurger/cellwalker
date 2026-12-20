@@ -5,6 +5,8 @@ import { formatBenchmark } from "./benchmark-report.js";
 import { loadCbzContent } from "./cbz-content.js";
 import { describeIssues, type Content } from "./content.js";
 import { FrameMonitor } from "./frame-monitor.js";
+import { measureRefreshHz } from "./frame-stats.js";
+import { StatusMessage } from "./status-message.js";
 import { buildSampleBook, SAMPLE_BOOK_NAMES } from "./sample-book.js";
 import { withTransitionMs } from "./walkthrough-tools.js";
 
@@ -13,6 +15,10 @@ const AUTO_PAUSE_MS = 900;
 /** Most transitions one benchmark plays. */
 const BENCHMARK_LIMIT = 60;
 const BENCHMARK_PAUSE_MS = 150;
+/** Animation frames measured to find the display's refresh rate. */
+const IDLE_TICKS = 60;
+/** Gives up measuring the refresh rate after this long. */
+const IDLE_TIMEOUT_MS = 3000;
 /** Gives up waiting for a step (pages that never load). */
 const STEP_TIMEOUT_MS = 20_000;
 
@@ -64,10 +70,30 @@ let size = { width: 0, height: 0, pixelRatio: 1 };
 
 // --- small helpers ------------------------------------------------------------
 
-function setStatus(text: string, tone: "info" | "error" = "info"): void {
+const status = new StatusMessage();
+
+function renderStatus(): void {
+  const { text, tone } = status.view();
   statusLine.textContent = text;
   statusLine.dataset.tone = tone;
   statusLine.hidden = text === "";
+}
+
+/** Replaces the current message; page-failure messages stay. */
+function setStatus(text: string, tone: "info" | "error" = "info"): void {
+  status.set(text, tone);
+  renderStatus();
+}
+
+/** Page-failure messages stay until the next user action or content change. */
+function addPageError(text: string): void {
+  status.addPageError(text);
+  renderStatus();
+}
+
+function clearPageErrors(): void {
+  status.clearPageErrors();
+  renderStatus();
 }
 
 function errorText(cause: unknown): string {
@@ -168,9 +194,8 @@ function handleEvent(event: PlayerEvent): void {
       );
       break;
     case "error":
-      setStatus(
+      addPageError(
         `Skipped view ${event.viewIndex + 1}: ${event.file} failed to load (${errorText(event.cause)})`,
-        "error",
       );
       break;
     case "boundary":
@@ -274,6 +299,7 @@ async function loadContent(
   loader: () => Promise<Content>,
 ): Promise<void> {
   const token = ++contentToken;
+  clearPageErrors();
   stopAuto();
   stopBenchmark();
   destroyPlayer();
@@ -343,6 +369,7 @@ durationInput.addEventListener("change", () => {
       : Math.round(value);
   if (overrideMs === null) durationInput.value = "";
   if (!content) return;
+  clearPageErrors();
   stopAuto();
   buildPlayer(player?.index ?? 0);
 });
@@ -350,6 +377,7 @@ durationInput.addEventListener("change", () => {
 // --- navigation -----------------------------------------------------------------
 
 function userMove(delta: 1 | -1): void {
+  clearPageErrors();
   stopAuto();
   if (delta > 0) player?.next();
   else player?.previous();
@@ -394,6 +422,7 @@ autoButton.addEventListener("click", () => {
     stopAuto();
     return;
   }
+  clearPageErrors();
   auto = true;
   autoButton.setAttribute("aria-pressed", "true");
   void runAuto(++autoToken);
@@ -415,8 +444,35 @@ function setBusy(busy: boolean): void {
   benchmarkButton.textContent = busy ? "Stop benchmark" : "Run benchmark";
 }
 
+/**
+ * Timestamps of about `IDLE_TICKS` animation frames while nothing animates.
+ * Gives up after `IDLE_TIMEOUT_MS` (frames stop in a hidden tab) or when
+ * cancelled, and returns what it has.
+ */
+function idleFrameTimestamps(isCancelled: () => boolean): Promise<number[]> {
+  return new Promise((resolve) => {
+    const timestamps: number[] = [];
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve(timestamps);
+    };
+    const timer = setTimeout(finish, IDLE_TIMEOUT_MS);
+    const tick = (timestamp: number) => {
+      if (finished) return;
+      timestamps.push(timestamp);
+      if (timestamps.length >= IDLE_TICKS || isCancelled()) finish();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 async function runBenchmark(): Promise<void> {
   if (!content) return;
+  clearPageErrors();
   stopAuto();
   const run = { cancelled: false };
   benchmarkRun = run;
@@ -432,6 +488,10 @@ async function runBenchmark(): Promise<void> {
     if (player?.index === null) await move(() => {});
     // Let the pages next to the first one decode before measuring.
     await sleep(600, aborted);
+    // Nothing is animating now: measure the display's rate from idle frames,
+    // so the run is not judged by its own frames.
+    setStatus("Benchmark: measuring the display refresh rate...");
+    const refreshHz = measureRefreshHz(await idleFrameTimestamps(aborted));
     monitor.recorder.reset();
     updateStats();
     const total = player?.steps.length ?? 0;
@@ -453,7 +513,7 @@ async function runBenchmark(): Promise<void> {
       setStatus("Benchmark stopped.");
       return;
     }
-    const stats = monitor.recorder.stats();
+    const stats = monitor.recorder.stats(refreshHz ?? undefined);
     resultText.value = formatBenchmark({
       content: content.name,
       stepsPlayed: played,

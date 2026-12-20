@@ -47,9 +47,16 @@ export async function loadCbzContent(file: File): Promise<Content> {
   }
 }
 
-async function chooseWalkthrough(
+/** The part of a `Cbz` that choosing a walkthrough uses. */
+export type CbzReader = Pick<
+  Cbz,
+  "pages" | "readPage" | "readPageSize" | "hasWalkthrough" | "readWalkthrough"
+>;
+
+/** Picks the walkthrough to play from an open archive; see `loadCbzContent`. */
+export async function chooseWalkthrough(
   name: string,
-  cbz: Cbz,
+  cbz: CbzReader,
   dispose: () => Promise<void>,
 ): Promise<Content> {
   if (cbz.pages.length === 0)
@@ -60,7 +67,15 @@ async function chooseWalkthrough(
   let issues: Issue[] = [];
 
   if (cbz.hasWalkthrough()) {
-    const result = await cbz.readWalkthrough();
+    let result: Awaited<ReturnType<CbzReader["readWalkthrough"]>>;
+    try {
+      result = await cbz.readWalkthrough();
+    } catch (error) {
+      // A damaged entry must not stop the pages from opening.
+      notes.push(
+        `The file's walkthrough could not be read (${explain(error)}).`,
+      );
+    }
     if (result) {
       issues = result.issues;
       if (result.ok) {
@@ -98,7 +113,12 @@ async function chooseWalkthrough(
   const pages: GridPage[] = [];
   let unreadable = 0;
   for (const page of chosen) {
-    const size = await cbz.readPageSize(page);
+    let size;
+    try {
+      size = await cbz.readPageSize(page);
+    } catch {
+      // A corrupt or unsupported page is skipped like one with no header.
+    }
     if (size)
       pages.push({ file: page.path, width: size.width, height: size.height });
     else unreadable++;

@@ -16,6 +16,11 @@ export interface FrameStats {
   worstMs: number;
   /** Refresh rate used for the dropped-frame count, in Hz. */
   refreshHz: number;
+  /**
+   * Where `refreshHz` came from: "measured" when the caller gave it (from idle
+   * frames), "estimated" when it was derived from the frames being judged.
+   */
+  refreshSource: "measured" | "estimated";
   /** Missed refresh intervals: a late frame counts as the intervals it spans, less one. */
   droppedFrames: number;
   /** Missed intervals as a share of all intervals, 0 to 100. */
@@ -32,16 +37,8 @@ function ascending(values: readonly number[]): number[] {
   return [...values].sort((a, b) => a - b);
 }
 
-/**
- * Estimates the display's refresh rate from frame deltas in ms. Takes a fast
- * frame (the 10th percentile, which ignores a few early ones) and snaps it to
- * a common rate when close. Null without any usable delta.
- */
-export function estimateRefreshHz(deltas: readonly number[]): number | null {
-  const usable = deltas.filter((d) => Number.isFinite(d) && d > 0);
-  if (usable.length === 0) return null;
-  const fast = percentile(ascending(usable), 10);
-  const hz = 1000 / fast;
+/** Snaps a rate to the nearest common one when close, else rounds to 0.1. */
+function snapRate(hz: number): number {
   let best = hz;
   let bestError = Infinity;
   for (const rate of COMMON_RATES) {
@@ -55,8 +52,43 @@ export function estimateRefreshHz(deltas: readonly number[]): number | null {
 }
 
 /**
+ * Estimates the display's refresh rate from frame deltas in ms. Takes a fast
+ * frame (the 10th percentile, which ignores a few early ones) and snaps it to
+ * a common rate when close. Null without any usable delta.
+ *
+ * This judges a run by its own frames, so a run that is steadily slow looks
+ * like a slow display. Prefer `measureRefreshHz` on idle frames.
+ */
+export function estimateRefreshHz(deltas: readonly number[]): number | null {
+  const usable = deltas.filter((d) => Number.isFinite(d) && d > 0);
+  if (usable.length === 0) return null;
+  return snapRate(1000 / percentile(ascending(usable), 10));
+}
+
+/** Fewest idle frame intervals `measureRefreshHz` accepts. */
+export const MIN_IDLE_INTERVALS = 10;
+
+/**
+ * Measures the display's refresh rate from the timestamps (ms) of
+ * `requestAnimationFrame` callbacks taken with nothing animating. Uses the
+ * median interval, so a few late frames do not matter, and snaps to a common
+ * rate when close. Null if there are fewer than `MIN_IDLE_INTERVALS` usable
+ * intervals, or the rate is not plausible (under 20 Hz or over 1000 Hz).
+ */
+export function measureRefreshHz(timestamps: readonly number[]): number | null {
+  const deltas: number[] = [];
+  for (let i = 1; i < timestamps.length; i++) {
+    const d = timestamps[i]! - timestamps[i - 1]!;
+    if (Number.isFinite(d) && d > 0) deltas.push(d);
+  }
+  if (deltas.length < MIN_IDLE_INTERVALS) return null;
+  const hz = 1000 / percentile(ascending(deltas), 50);
+  return hz >= 20 && hz <= 1000 ? snapRate(hz) : null;
+}
+
+/**
  * Summarises frame deltas (ms between animation frame timestamps). Null
- * without any usable delta. `refreshHz` overrides the estimate.
+ * without any usable delta. `refreshHz` (measured by the caller) overrides the estimate.
  */
 export function computeFrameStats(
   deltas: readonly number[],
@@ -82,6 +114,7 @@ export function computeFrameStats(
     p95Ms: percentile(sorted, 95),
     worstMs: sorted[sorted.length - 1]!,
     refreshHz: hz,
+    refreshSource: refreshHz === undefined ? "estimated" : "measured",
     droppedFrames: dropped,
     droppedPercent: (dropped / intervals) * 100,
   };

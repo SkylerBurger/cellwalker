@@ -19,6 +19,7 @@ const info: BenchmarkInfo = {
     p95Ms: 18.1,
     worstMs: 33.4,
     refreshHz: 60,
+    refreshSource: "measured",
     droppedFrames: 3,
     droppedPercent: 0.5,
   },
@@ -35,9 +36,20 @@ describe("formatBenchmark", () => {
     expect(text).toContain(
       "median 16.7 ms, 95th percentile 18.1 ms, worst 33.4 ms",
     );
-    expect(text).toContain("Display refresh (estimated): 60 Hz");
+    expect(text).toContain("Display refresh (measured while idle): 60 Hz");
+    expect(text).toContain("the average fps is the number to trust");
     expect(text).toContain("Dropped frames: 3 (0.5%)");
     expect(text).toContain("User agent: TestAgent/1.0");
+  });
+
+  it("says when the refresh rate was only estimated", () => {
+    const text = formatBenchmark({
+      ...info,
+      stats: { ...info.stats!, refreshSource: "estimated" },
+    });
+    expect(text).toContain(
+      "Display refresh (estimated from the benchmark frames, because the idle measurement failed): 60 Hz",
+    );
   });
 
   it("shows an override", () => {

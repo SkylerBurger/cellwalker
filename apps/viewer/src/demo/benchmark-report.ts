@@ -29,6 +29,12 @@ function durationText(info: BenchmarkInfo): string {
     : `${min} to ${max} ms, as authored`;
 }
 
+function refreshLabel(stats: FrameStats): string {
+  return stats.refreshSource === "measured"
+    ? "measured while idle"
+    : "estimated from the benchmark frames, because the idle measurement failed";
+}
+
 /** The benchmark result as plain text, ready to paste somewhere. */
 export function formatBenchmark(info: BenchmarkInfo): string {
   const device = (n: number) => Math.round(n * info.pixelRatio);
@@ -47,8 +53,9 @@ export function formatBenchmark(info: BenchmarkInfo): string {
       `Frames measured: ${stats.frames} in ${info.transitions} transitions`,
       `Average: ${fixed(stats.avgFps)} fps`,
       `Frame time: median ${fixed(stats.medianMs)} ms, 95th percentile ${fixed(stats.p95Ms)} ms, worst ${fixed(stats.worstMs)} ms`,
-      `Display refresh (estimated): ${fixed(stats.refreshHz, Number.isInteger(stats.refreshHz) ? 0 : 1)} Hz`,
+      `Display refresh (${refreshLabel(stats)}): ${fixed(stats.refreshHz, Number.isInteger(stats.refreshHz) ? 0 : 1)} Hz`,
       `Dropped frames: ${stats.droppedFrames} (${fixed(stats.droppedPercent)}%), counting the intervals missed by frames later than 1.5 refresh intervals`,
+      "Note: a display may switch to a different rate while animating, so the average fps is the number to trust.",
     );
   }
   lines.push(`User agent: ${info.userAgent}`);

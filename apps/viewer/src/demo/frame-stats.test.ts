@@ -3,6 +3,7 @@ import {
   computeFrameStats,
   estimateRefreshHz,
   FrameRecorder,
+  measureRefreshHz,
 } from "./frame-stats.js";
 
 const repeat = (value: number, count: number): number[] =>
@@ -30,6 +31,52 @@ describe("estimateRefreshHz", () => {
   it("returns an unusual rate unrounded to the tenth", () => {
     expect(estimateRefreshHz(repeat(1000 / 80, 10))).toBe(80);
     expect(estimateRefreshHz(repeat(1000 / 33, 10))).toBe(33);
+  });
+});
+
+describe("measureRefreshHz", () => {
+  /** `count` timestamps `interval` ms apart, from `start`. */
+  const ticks = (interval: number, count = 61, start = 1000) =>
+    Array.from({ length: count }, (_, i) => start + i * interval);
+
+  it("measures 60 Hz and 120 Hz from idle ticks", () => {
+    expect(measureRefreshHz(ticks(1000 / 60))).toBe(60);
+    expect(measureRefreshHz(ticks(1000 / 120))).toBe(120);
+  });
+
+  it("is not fooled by a few late ticks", () => {
+    const timestamps = ticks(1000 / 60);
+    for (let i = 5; i < timestamps.length; i += 12) {
+      for (let j = i; j < timestamps.length; j++) timestamps[j]! += 50;
+    }
+    expect(measureRefreshHz(timestamps)).toBe(60);
+  });
+
+  it("is null without enough usable intervals", () => {
+    expect(measureRefreshHz([])).toBeNull();
+    expect(measureRefreshHz(ticks(16.7, 5))).toBeNull();
+    expect(measureRefreshHz(ticks(0, 61))).toBeNull();
+  });
+
+  it("is null for an implausible rate", () => {
+    expect(measureRefreshHz(ticks(200))).toBeNull();
+    expect(measureRefreshHz(ticks(0.5))).toBeNull();
+  });
+
+  it("makes a steady 30 fps run on a 60 Hz display show its drops", () => {
+    const deltas = repeat(33.3, 30);
+    const estimated = computeFrameStats(deltas)!;
+    expect(estimated.refreshHz).toBe(30);
+    expect(estimated.refreshSource).toBe("estimated");
+    expect(estimated.droppedFrames).toBe(0);
+    const measured = computeFrameStats(
+      deltas,
+      measureRefreshHz(ticks(1000 / 60))!,
+    )!;
+    expect(measured.refreshHz).toBe(60);
+    expect(measured.refreshSource).toBe("measured");
+    expect(measured.droppedFrames).toBe(30);
+    expect(measured.droppedPercent).toBeCloseTo(50);
   });
 });
 
