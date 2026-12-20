@@ -9,3 +9,4 @@ export * from "./page-plan.js";
 export * from "./page-cache.js";
 export * from "./player.js";
 export * from "./page-walkthrough.js";
+export * from "./reader.js";
