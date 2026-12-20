@@ -1,0 +1,32 @@
+import { useStore } from "zustand";
+import { loadBook } from "../book/load-book.js";
+import {
+  createEditorStore,
+  type EditorActions,
+  type EditorState,
+} from "./editor-store.js";
+
+/** The one store the app uses. */
+export const editorStore = createEditorStore({
+  loadBook: (file, signal) => loadBook(file, file.name, { signal }),
+});
+
+export function useEditor<T>(
+  selector: (state: EditorState & EditorActions) => T,
+): T {
+  return useStore(editorStore, selector);
+}
+
+/** Opens a book, asking first if unsaved edits would be lost. */
+export function requestOpen(file: File): void {
+  const state = editorStore.getState();
+  if (
+    state.edited &&
+    !window.confirm(
+      "You have unsaved edits to this book. Open another book and lose them?",
+    )
+  ) {
+    return;
+  }
+  void state.open(file);
+}
