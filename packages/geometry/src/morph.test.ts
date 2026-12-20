@@ -3,6 +3,7 @@ import {
   alignPolygons,
   interpolate,
   polygonArea,
+  rectToPolygon,
   resamplePolygon,
   signedPolygonArea,
   type Point,
@@ -401,13 +402,7 @@ describe("alignPolygons", () => {
     );
   });
 
-  test("a square to itself with an extra edge midpoint keeps the square", () => {
-    const square: Point[] = [
-      [0, 0],
-      [4, 0],
-      [4, 4],
-      [0, 4],
-    ];
+  test("a square to itself with an extra edge midpoint reduces both to the corners", () => {
     const withMid: Point[] = [
       [0, 0],
       [2, 0],
@@ -415,18 +410,188 @@ describe("alignPolygons", () => {
       [4, 4],
       [0, 4],
     ];
-    const forward = alignPolygons(square, withMid);
-    expectPoints(forward.from, withMid);
-    expect(forward.to).toEqual(withMid);
-    // The merged corner is exact on both sides.
-    expect(forward.from[2]).toEqual([4, 0]);
-    expectPoints(interpolate(forward.from, forward.to, 0.5), withMid);
+    for (const [a, b] of [
+      [square, withMid],
+      [withMid, square],
+    ] as [Point[], Point[]][]) {
+      const { from, to } = alignPolygons(a, b);
+      expect(from).toEqual(square);
+      expect(to).toEqual(square);
+    }
+  });
 
-    const backward = alignPolygons(withMid, square);
-    expect(backward.from).toEqual(withMid);
-    expectPoints(backward.to, withMid);
-    expect(backward.to[2]).toEqual([4, 0]);
-    expectPoints(interpolate(backward.from, backward.to, 0.5), withMid);
+  test("a coincident corner is merged into one exact pair on the different-count path", () => {
+    const tri: Point[] = [
+      [0, 0],
+      [10, 0],
+      [5, 8],
+    ];
+    const quad: Point[] = [
+      [0, 0],
+      [10, 0],
+      [12, 8],
+      [-2, 9],
+    ];
+    const { from, to } = alignPolygons(tri, quad);
+    expect(from.length).toBeLessThan(tri.length + quad.length);
+    // At least one shared corner is merged into a single exact pair.
+    const merged = from.filter(
+      ([x, y], k) =>
+        ((x === 10 && y === 0) || (x === 0 && y === 0)) &&
+        to[k]![0] === x &&
+        to[k]![1] === y,
+    );
+    expect(merged.length).toBeGreaterThanOrEqual(1);
+  });
+
+  describe("redundant points", () => {
+    const plain = rectToPolygon({ x: 0, y: 0, w: 0.2, h: 0.6 });
+    const wideRect: Point[] = [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 0.2],
+      [0, 0.2],
+    ];
+    const midEdge: Point[] = [
+      [0, 0],
+      [0.3, 0],
+      [0.6, 0],
+      [0.6, 0.2],
+      [0, 0.2],
+    ];
+    const nearClose: Point[] = [
+      [0, 0],
+      [0.6, 0],
+      [0.6, 0.2],
+      [0, 0.2],
+      [1e-12, 1e-12],
+    ];
+    const atZero: Point[] = [
+      [0.3, 0],
+      [0.6, 0],
+      [0.6, 0.2],
+      [0, 0.2],
+      [0, 0],
+    ];
+    const many: Point[] = [
+      [0, 0],
+      [0.1, 0],
+      [0.2, 0],
+      [0.45, 0],
+      [0.6, 0],
+      [0.6, 0.2],
+      [0.3, 0.2],
+      [0, 0.2],
+    ];
+    const shift = (pts: Point[], dx: number, dy: number): Point[] =>
+      pts.map(([x, y]): Point => [x + dx, y + dy]);
+
+    function expectAxisRect(pts: Point[]): void {
+      expect(pts).toHaveLength(4);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      expect(new Set(xs.map((v) => v.toFixed(9))).size).toBe(2);
+      expect(new Set(ys.map((v) => v.toFixed(9))).size).toBe(2);
+      for (let i = 0; i < 4; i++) {
+        const p = pts[i]!;
+        const q = pts[(i + 1) % 4]!;
+        const axis = Math.min(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]));
+        expect(axis).toBeLessThan(1e-9);
+      }
+    }
+
+    test.each([
+      ["a mid-edge point", midEdge],
+      ["a near-duplicate closing point", nearClose],
+      ["a redundant point at index 0", atZero],
+      ["several points on one edge", many],
+    ])("%s morphs like the plain rect", (_name, redundant) => {
+      for (const [a, b] of [
+        [redundant, plain],
+        [plain, redundant],
+      ] as [Point[], Point[]][]) {
+        const { from, to } = alignPolygons(a, b);
+        expect(from).toHaveLength(4);
+        expect(to).toHaveLength(4);
+        for (const t of [0.25, 0.5, 0.75]) {
+          expectAxisRect(interpolate(from, to, t));
+        }
+      }
+    });
+
+    test("redundant shape and plain shape give the same pairs", () => {
+      const ref = alignPolygons(wideRect, plain);
+      for (const r of [midEdge, nearClose, many]) {
+        expect(alignPolygons(r, plain)).toEqual(ref);
+      }
+      const back = alignPolygons(plain, wideRect);
+      for (const r of [midEdge, nearClose, many]) {
+        expect(alignPolygons(plain, r)).toEqual(back);
+      }
+    });
+
+    test("is unaffected by where the polygon sits", () => {
+      for (const r of [midEdge, nearClose, atZero, many]) {
+        const { from, to } = alignPolygons(shift(r, 100, 50), plain);
+        expect(from).toHaveLength(4);
+        expect(to).toHaveLength(4);
+        for (const t of [0.25, 0.5, 0.75]) {
+          const mid = interpolate(from, to, t);
+          expectAxisRect(mid);
+        }
+      }
+    });
+
+    test("a point clearly off the line is a real corner", () => {
+      const bumped: Point[] = [
+        [0, 0],
+        [0.3, 0.01],
+        [0.6, 0],
+        [0.6, 0.2],
+        [0, 0.2],
+      ];
+      const { from } = alignPolygons(bumped, plain);
+      expect(from.length).toBeGreaterThanOrEqual(5);
+      expect(from).toContainEqual([0.3, 0.01]);
+    });
+
+    test("a concave L-shape keeps all 6 corners", () => {
+      const l: Point[] = [
+        [0, 0],
+        [4, 0],
+        [4, 2],
+        [2, 2],
+        [2, 4],
+        [0, 4],
+      ];
+      const { from, to } = alignPolygons(l, l);
+      expect(from).toEqual(l);
+      expect(to).toEqual(l);
+    });
+
+    test("a fold-back spike tip is kept", () => {
+      const spike: Point[] = [
+        [0, 0],
+        [4, 0],
+        [4, 4],
+        [0, 4],
+        [0, 2],
+        [0, 6],
+        [0, 2],
+      ];
+      const { from } = alignPolygons(spike, square);
+      expect(from).toContainEqual([0, 6]);
+    });
+
+    test("a zero-area collinear outline does not throw", () => {
+      const line: Point[] = [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+      ];
+      expect(() => alignPolygons(line, square)).not.toThrow();
+      expect(() => alignPolygons(square, line)).not.toThrow();
+    });
   });
 
   test("a polygon aligned with itself is the identity", () => {

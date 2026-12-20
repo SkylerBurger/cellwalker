@@ -65,7 +65,7 @@ const { from, to } = alignPolygons(a, b); // once per transition
 const mask = interpolate(from, to, 0.5); // every frame, t from 0 to 1
 ```
 
-- `alignPolygons(a, b)`: returns `{ from, to }`, two matched point lists of equal length that trace `a` and `b` exactly. `b` is reversed if it winds the other way.
+- `alignPolygons(a, b)`: returns `{ from, to }`, two matched point lists of equal length that trace `a` and `b` exactly. `b` is reversed if it winds the other way. Redundant points (near-duplicates, or on a straight edge) are ignored, so only real corners count.
   - Same number of corners: corners are paired directly, using the rotation that moves them least, so a rect stays a rect all the way through.
   - Different numbers: the outlines are matched by arc length from the best start point, and every corner of both shapes is kept.
 - `interpolate(from, to, t)`: blends two matched lists point by point. `t` is clamped to 0..1, so easing that overshoots stops at the target shape.

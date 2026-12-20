@@ -12,6 +12,12 @@ function assertFinitePoints(points: readonly Point[], name: string): void {
 const SCORE_SAMPLES = 64;
 /** Normalized arc-length distance under which two vertices count as coincident. */
 const MERGE_TOLERANCE = 1e-9;
+/**
+ * Relative tolerance for cleaning an outline: points closer than this, or off
+ * a straight edge by less than this, times the larger side of the polygon's
+ * bounding box, are redundant.
+ */
+const CLEAN_TOLERANCE = 1e-9;
 
 /**
  * Cumulative distances along the closed outline: `cum[i]` is the distance to
@@ -153,28 +159,82 @@ export function interpolate(
   return out;
 }
 
+/**
+ * Whether `p` lies on the segment from `a` to `b` to within `tol`: its
+ * perpendicular distance to the line is at most `tol` and its projection falls
+ * between the two ends. A zero-length segment never contains anything.
+ */
+function liesBetween(p: Point, a: Point, b: Point, tol: number): boolean {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return false;
+  const along = (p[0] - a[0]) * dx + (p[1] - a[1]) * dy;
+  if (along < 0 || along > len2) return false;
+  const across = (p[0] - a[0]) * dy - (p[1] - a[1]) * dx;
+  return Math.abs(across) / Math.sqrt(len2) <= tol;
+}
+
+/**
+ * Reduce an outline to its real corners: drop near-duplicate neighbours, then
+ * points that lie on the straight line between their neighbours. Both use one
+ * tolerance relative to the polygon's size, so position does not matter. Kept
+ * points keep their exact coordinates.
+ */
 function cleanPolygon(points: readonly Point[], name: string): Point[] {
   if (points.length < 3) {
     throw new RangeError(`alignPolygons requires at least 3 points in ${name}`);
   }
   assertFinitePoints(points, "alignPolygons");
-  const out: Point[] = [];
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
   for (const [x, y] of points) {
-    const last = out[out.length - 1];
-    if (last && last[0] === x && last[1] === y) continue;
-    out.push([x, y]);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
   }
-  while (out.length > 1) {
-    const last = out[out.length - 1]!;
-    if (last[0] !== out[0]![0] || last[1] !== out[0]![1]) break;
-    out.pop();
+  const tol = CLEAN_TOLERANCE * Math.max(maxX - minX, maxY - minY);
+
+  const near = (p: Point, q: Point): boolean =>
+    Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+  const deduped: Point[] = [];
+  for (const [x, y] of points) {
+    const last = deduped[deduped.length - 1];
+    if (last && near(last, [x, y])) continue;
+    deduped.push([x, y]);
   }
-  if (out.length < 3) {
+  while (
+    deduped.length > 1 &&
+    near(deduped[deduped.length - 1]!, deduped[0]!)
+  ) {
+    deduped.pop();
+  }
+  if (deduped.length < 3) {
     throw new RangeError(
       `alignPolygons requires at least 3 distinct points in ${name}`,
     );
   }
-  return out;
+
+  // Drop one redundant point at a time, always judged against the neighbours
+  // that are currently kept, until none is left (this handles runs and
+  // wraparound, including a redundant points[0]).
+  const kept = deduped.slice();
+  for (let i = 0; i < kept.length && kept.length > 2;) {
+    const prev = kept[(i + kept.length - 1) % kept.length]!;
+    const next = kept[(i + 1) % kept.length]!;
+    if (liesBetween(kept[i]!, prev, next, tol)) {
+      kept.splice(i, 1);
+      i = 0;
+    } else {
+      i++;
+    }
+  }
+  // A zero-area outline has no real corners: keep it as given.
+  return kept.length >= 3 ? kept : deduped;
 }
 
 /** Subtract the mean point from a flat x,y sample list, in place. */
@@ -333,12 +393,16 @@ function alignDifferentCount(
  * other. Call it once per transition (it searches for the best alignment) and
  * reuse the result for every animation frame.
  *
- * `from` traces exactly the outline of `a`, starting at `a[0]` and keeping
- * its direction; `to` traces exactly the outline of `b`. Every original corner
- * of either polygon is kept as an exact vertex, so panels are never clipped
- * mid-morph. Consecutive duplicate points (including a last point equal to
- * the first) are dropped first. If the polygons wind in opposite directions,
- * `b` is reversed so the two do not turn inside out against each other.
+ * `from` traces the outline of `a`, starting at its first real corner (`a[0]`
+ * unless that point is redundant) and keeping its direction; `to` traces the
+ * outline of `b`. Every real corner of either polygon is kept as an exact
+ * vertex, so panels are never clipped mid-morph. Redundant points are dropped
+ * first: near-duplicate neighbours (including a last point next to the first)
+ * and points on a straight edge, both judged within 1e-9 of the polygon's
+ * larger bounding-box side. "Corners" below means these real corners. An
+ * outline with no area (all points collinear) keeps its de-duplicated points.
+ * If the polygons wind in opposite directions, `b` is reversed so the two do
+ * not turn inside out against each other.
  *
  * - Same number of corners: corners are paired directly, using the rotation of
  *   `b` that minimizes the sum of squared distances between pairs (the lowest
@@ -359,7 +423,7 @@ function alignDifferentCount(
  *
  * @throws RangeError if either polygon has fewer than 3 points, any
  *   coordinate is not finite, or fewer than 3 distinct points remain after
- *   removing consecutive duplicates.
+ *   removing near-duplicate neighbours.
  */
 export function alignPolygons(
   a: readonly Point[],
