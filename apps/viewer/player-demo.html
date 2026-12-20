@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <title>Player demo</title>
+    <!-- Dev-only demo for CW-10's playback engine; not part of the production build. -->
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="canvas" aria-label="Walkthrough player"></canvas>
+    </div>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+
+    <button id="show-panel" type="button" aria-controls="panel" hidden>
+      Controls
+    </button>
+
+    <section id="panel" aria-label="Player controls">
+      <div class="bar">
+        <button id="prev" type="button" class="primary">Prev</button>
+        <output id="position" aria-label="Step position">- / -</output>
+        <button id="next" type="button" class="primary">Next</button>
+        <button id="auto" type="button" aria-pressed="false">Auto</button>
+        <button
+          id="settings-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="settings"
+        >
+          Settings
+        </button>
+        <button id="hide-panel" type="button" aria-controls="panel">
+          Hide
+        </button>
+      </div>
+
+      <form id="settings" onsubmit="return false;" hidden>
+        <label>
+          Content
+          <select id="content"></select>
+        </label>
+        <label>
+          CBZ file (stays in this browser)
+          <input id="file" type="file" accept=".cbz,.zip,application/zip" />
+        </label>
+        <label>
+          Transition duration (ms)
+          <input
+            id="duration"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max="10000"
+            step="50"
+            placeholder="as authored"
+          />
+        </label>
+        <div class="row">
+          <button id="benchmark" type="button">Run benchmark</button>
+          <output id="live-stats" aria-live="off"></output>
+        </div>
+        <p id="notes" class="notes"></p>
+        <div id="result" hidden>
+          <label>
+            Benchmark result
+            <textarea
+              id="result-text"
+              readonly
+              rows="12"
+              spellcheck="false"
+            ></textarea>
+          </label>
+          <div class="row">
+            <button id="copy" type="button">Copy</button>
+            <span id="copy-note" role="status"></span>
+          </div>
+        </div>
+      </form>
+    </section>
+    <script type="module" src="/src/demo/player-demo.ts"></script>
+  </body>
+</html>
