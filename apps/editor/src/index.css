@@ -322,6 +322,34 @@ h1 {
   stroke-width: 2;
 }
 
+.cell-outline.is-selected .cell-halo {
+  stroke: rgb(0 0 0 / 0.85);
+  stroke-width: 7;
+}
+
+.cell-outline.is-selected .cell-line {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.tool-draft {
+  fill: color-mix(in srgb, var(--accent) 20%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.canvas-toolbar-tools {
+  right: auto;
+  left: 0.75rem;
+}
+
+.canvas-toolbar .button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
 .canvas-toolbar {
   position: absolute;
   top: 0.75rem;

@@ -19,13 +19,16 @@ export interface ScenePage {
   exists: boolean;
 }
 
+/** An outline with the index of its cell in the view (shapes that cannot be drawn leave gaps). */
+export type SceneOutline = Outline & { cell: number };
+
 export interface Scene {
   viewIndex: number;
   /** Total view width W. */
   width: number;
   /** In reading order, as in the view. */
   pages: ScenePage[];
-  outlines: Outline[];
+  outlines: SceneOutline[];
   /** Same for scenes whose pages, sizes and direction match. */
   layoutKey: string;
 }
@@ -75,11 +78,11 @@ export function buildScene(input: SceneInput): Scene | null {
           pages: [],
         };
 
-  const outlines: Outline[] = [];
-  for (const cell of view.cells) {
+  const outlines: SceneOutline[] = [];
+  view.cells.forEach((cell, index) => {
     const outline = shapeOutline(cell.shape, layout.width);
-    if (outline) outlines.push(outline);
-  }
+    if (outline) outlines.push({ ...outline, cell: index });
+  });
 
   return {
     viewIndex,

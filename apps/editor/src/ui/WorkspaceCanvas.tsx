@@ -28,15 +28,25 @@ import {
   type FitKey,
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
+import { toolForKey } from "../canvas/tools.js";
 import { useEditor } from "../state/app-store.js";
+import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
+import { ToolOverlay } from "./ToolOverlay.js";
+import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
 
 /** Screen pixels moved by one arrow key press. */
 const KEY_PAN_PX = 64;
 /** Zoom factor of the toolbar buttons and the + and - keys. */
 const STEP_ZOOM = 1.25;
+
+const TOOLS: { tool: Tool; label: string; key: string }[] = [
+  { tool: "select", label: "Select", key: "V" },
+  { tool: "box", label: "Box", key: "B" },
+  { tool: "polygon", label: "Polygon", key: "P" },
+];
 
 const INITIAL_CAMERA: Camera = { center: [0.5, 0.5], zoom: 1 };
 const NO_VIEWPORT: Viewport = { width: 0, height: 0 };
@@ -89,6 +99,9 @@ function CanvasStage({
   walkthrough: Walkthrough;
   viewIndex: number;
 }) {
+  const tool = useEditor((s) => s.tool);
+  const setTool = useEditor((s) => s.setTool);
+  const selectedCell = useEditor((s) => s.selectedCell);
   const archivePaths = useMemo(
     () => new Set(book.pages.map((p) => p.path)),
     [book],
@@ -279,6 +292,13 @@ function CanvasStage({
     };
   }, []);
 
+  const tools = useCanvasTools({
+    viewWidth: sceneWidth,
+    cameraRef,
+    getViewport: () => latest.current.viewport,
+    screenPoint,
+  });
+
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const endDrag = () => {
@@ -288,7 +308,10 @@ function CanvasStage({
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     surfaceRef.current?.focus({ preventScroll: true });
     const middle = event.button === 1;
-    if (!middle && !(event.button === 0 && spaceDown)) return;
+    if (!middle && !(event.button === 0 && spaceDown)) {
+      tools.onPointerDown(event); // Not a pan: the active tool's gesture.
+      return;
+    }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -296,13 +319,19 @@ function CanvasStage({
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
-    if (!d || d.id !== event.pointerId) return;
+    if (!d) return tools.onPointerMove(event);
+    if (d.id !== event.pointerId) return;
     panBy(event.clientX - d.x, event.clientY - d.y);
     d.x = event.clientX;
     d.y = event.clientY;
   }
-  function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     if (drag.current?.id === event.pointerId) endDrag();
+    else tools.onPointerUp(event);
+  }
+  function onPointerCancel(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id === event.pointerId) endDrag();
+    else tools.onPointerCancel(event);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -312,6 +341,8 @@ function CanvasStage({
       event.preventDefault();
       action();
     };
+    const keyTool = toolForKey(event.key);
+    if (keyTool) return handled(() => setTool(keyTool));
     switch (event.key) {
       case "+":
       case "=":
@@ -335,7 +366,13 @@ function CanvasStage({
   const transform = `translate(${viewport.width / 2 - camera.center[0] * camera.zoom} ${
     viewport.height / 2 - camera.center[1] * camera.zoom
   }) scale(${camera.zoom})`;
-  const cursor = panning ? "grabbing" : spaceDown ? "grab" : undefined;
+  const cursor = panning
+    ? "grabbing"
+    : spaceDown
+      ? "grab"
+      : tool === "box"
+        ? "crosshair"
+        : undefined;
 
   return (
     <div className="canvas">
@@ -345,12 +382,12 @@ function CanvasStage({
         style={{ cursor }}
         tabIndex={0}
         role="group"
-        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan."
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onLostPointerCapture={onPointerEnd}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onLostPointerCapture={onPointerCancel}
         onMouseDown={(e) => {
           // No middle-click autoscroll.
           if (e.button === 1) e.preventDefault();
@@ -365,9 +402,34 @@ function CanvasStage({
           aria-hidden="true"
         >
           <g transform={transform}>
-            {scene && <CanvasContent scene={scene} states={states} />}
+            {scene && (
+              <CanvasContent
+                scene={scene}
+                states={states}
+                selectedCell={selectedCell}
+              />
+            )}
+            <ToolOverlay draft={tools.draft} />
           </g>
         </svg>
+      </div>
+      <div
+        className="canvas-toolbar canvas-toolbar-tools"
+        role="toolbar"
+        aria-label="Tools"
+      >
+        {TOOLS.map((t) => (
+          <button
+            key={t.tool}
+            type="button"
+            className="button"
+            aria-pressed={tool === t.tool}
+            title={`${t.label} (${t.key})`}
+            onClick={() => setTool(t.tool)}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
       <div className="canvas-toolbar" role="toolbar" aria-label="Zoom">
         <button

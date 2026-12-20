@@ -110,9 +110,11 @@ function OutlineShape({
 export const CanvasContent = memo(function CanvasContent({
   scene,
   states,
+  selectedCell,
 }: {
   scene: Scene;
   states: ReadonlyMap<string, PageImageState>;
+  selectedCell: number | null;
 }) {
   return (
     <>
@@ -123,8 +125,15 @@ export const CanvasContent = memo(function CanvasContent({
           state={states.get(page.file)}
         />
       ))}
-      {scene.outlines.map((outline, i) => (
-        <g key={i} className="cell-outline">
+      {scene.outlines.map((outline) => (
+        <g
+          key={outline.cell}
+          className={
+            outline.cell === selectedCell
+              ? "cell-outline is-selected"
+              : "cell-outline"
+          }
+        >
           <OutlineShape outline={outline} className="cell-halo" />
           <OutlineShape outline={outline} className="cell-line" />
         </g>

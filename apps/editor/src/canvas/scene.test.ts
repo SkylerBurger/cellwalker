@@ -36,6 +36,27 @@ describe("buildScene", () => {
     expect(scene.outlines).toHaveLength(1);
   });
 
+  it("gives each outline its cell index, skipping undrawable shapes", () => {
+    const w = doc();
+    w.views = [
+      {
+        pages: ["a.jpg"],
+        cells: [
+          { shape: { type: "polygon", points: [[0, 0]] } },
+          { shape: { type: "full" } },
+          { shape: { type: "rect", x: 0, y: 0, w: 0.1, h: 0.1 } },
+        ],
+      },
+    ] as Walkthrough["views"];
+    const scene = buildScene({
+      walkthrough: w,
+      viewIndex: 0,
+      archivePaths: paths,
+      sizes: new Map(),
+    })!;
+    expect(scene.outlines.map((o) => o.cell)).toEqual([1, 2]);
+  });
+
   it("puts the first page on the right for rtl", () => {
     const scene = buildScene({
       walkthrough: doc({ readingDirection: "rtl" }),
