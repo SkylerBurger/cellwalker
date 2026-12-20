@@ -9,7 +9,7 @@ import {
   type RectShape,
   type View,
 } from "@cellwalker/format";
-import type { PageSource } from "@cellwalker/player";
+import type { ReaderBook } from "@cellwalker/player";
 import type { Content } from "./content.js";
 
 // A book drawn at load time, with every kind of step the player has to handle.
@@ -556,18 +556,23 @@ export async function buildSampleBook(
       `The sample walkthrough did not parse: ${parsed.issues.map((i) => i.message).join("; ")}`,
     );
   }
-  const source: PageSource = {
+  const { walkthrough } = parsed;
+  const book: ReaderBook = {
+    pages: walkthrough.pages.map((page) => ({ path: page.file })),
     readPage: async (file) => {
       const blob = blobs.get(file);
       if (!blob) throw new Error(`No sample page ${file}`);
       return blob;
     },
+    readPageSize: async (file) => {
+      const page = walkthrough.pages.find((p) => p.file === file);
+      return page && { width: page.width, height: page.height };
+    },
+    readWalkthrough: async () => parsed,
   };
   return {
     name: SAMPLE_BOOK_NAMES[direction],
-    walkthrough: parsed.walkthrough,
-    source,
-    issues: parsed.issues,
+    book,
     notes: [],
     dispose: async () => {},
   };

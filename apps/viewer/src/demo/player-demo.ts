@@ -1,13 +1,33 @@
-// Dev-only demo for CW-10's playback engine; not part of the production build.
+// Dev-only demo for the reader and its input; not part of the production build.
 import "./player-demo.css";
-import { Player, type PlayerEvent } from "@cellwalker/player";
+import {
+  attachInput,
+  Reader,
+  type InputTarget,
+  type ReaderBook,
+  type ReaderEvent,
+  type ReaderMode,
+  type Step,
+} from "@cellwalker/player";
 import { formatBenchmark } from "./benchmark-report.js";
 import { loadCbzContent } from "./cbz-content.js";
 import { describeIssues, type Content } from "./content.js";
 import { FrameMonitor } from "./frame-monitor.js";
 import { measureRefreshHz } from "./frame-stats.js";
-import { StatusMessage } from "./status-message.js";
+import {
+  describeLoaded,
+  describePageSkipped,
+  errorText,
+  formatElapsed,
+} from "./reader-status.js";
 import { buildSampleBook, SAMPLE_BOOK_NAMES } from "./sample-book.js";
+import { StatusMessage } from "./status-message.js";
+import {
+  DEFAULT_PRESET_ID,
+  findPreset,
+  TAP_ZONE_PRESETS,
+  zonesOnScreen,
+} from "./tap-zone-presets.js";
 import { withTransitionMs } from "./walkthrough-tools.js";
 
 /** Pause after a transition before auto-play moves on. */
@@ -37,6 +57,13 @@ const hidePanel = $<HTMLButtonElement>("hide-panel");
 const prevButton = $<HTMLButtonElement>("prev");
 const nextButton = $<HTMLButtonElement>("next");
 const autoButton = $<HTMLButtonElement>("auto");
+const modeGroup = $("mode");
+const guidedButton = $<HTMLButtonElement>("mode-guided");
+const pageButton = $<HTMLButtonElement>("mode-page");
+const timingOut = $<HTMLOutputElement>("timing");
+const zoneOverlay = $("zone-overlay");
+const zonePicker = $<HTMLSelectElement>("tap-zones");
+const showZonesBox = $<HTMLInputElement>("show-zones");
 const positionOut = $<HTMLOutputElement>("position");
 const settingsToggle = $<HTMLButtonElement>("settings-toggle");
 const settings = $("settings");
@@ -56,21 +83,39 @@ const monitor = new FrameMonitor();
 // --- state ------------------------------------------------------------------
 
 let content: Content | null = null;
-let player: Player | null = null;
-/** Bumped for every player built; events of older ones are ignored. */
+/** Bumped for every `loaded` and `mode` event; a wait for an older one is void. */
 let generation = 0;
 /** Bumped for every content choice; results of older loads are dropped. */
 let contentToken = 0;
+/** Bumped for every mode switch asked for and every load. */
+let switchToken = 0;
 let overrideMs: number | null = null;
 let openedFile: File | null = null;
 let auto = false;
 let autoToken = 0;
 let benchmarkRun: { cancelled: boolean } | null = null;
 let size = { width: 0, height: 0, pixelRatio: 1 };
+/** The step the reader last moved to, for the benchmark's durations. */
+let currentStep: Step | null = null;
+/** The mode being switched to, while a switch is in progress. */
+let switching: ReaderMode | null = null;
+let loadStartedAt: number | null = null;
+let switchStartedAt: number | null = null;
+let loadMs: number | null = null;
+let switchTiming: { mode: ReaderMode; ms: number } | null = null;
+let menuTaps = 0;
+let presetId = DEFAULT_PRESET_ID;
+let detachInput: (() => void) | null = null;
 
 // --- small helpers ------------------------------------------------------------
 
 const status = new StatusMessage();
+
+const reader = new Reader({
+  canvas,
+  clock: monitor.clock,
+  onEvent: (event) => handleEvent(event),
+});
 
 function renderStatus(): void {
   const { text, tone } = status.view();
@@ -91,13 +136,15 @@ function addPageError(text: string): void {
   renderStatus();
 }
 
-function clearPageErrors(): void {
-  status.clearPageErrors();
+/** Notices stay until the next user action or content change. */
+function addNotice(text: string): void {
+  status.addNotice(text);
   renderStatus();
 }
 
-function errorText(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+function clearSticky(): void {
+  status.clearSticky();
+  renderStatus();
 }
 
 /** Resolves after `ms`, or at once when `isCancelled` turns true. */
@@ -114,12 +161,44 @@ function sleep(ms: number, isCancelled: () => boolean): Promise<void> {
 }
 
 function updatePosition(): void {
-  const total = player?.steps.length ?? 0;
-  const index = player?.index;
+  const total = reader.stepCount;
+  const index = reader.index;
   positionOut.textContent =
-    total === 0
-      ? "- / -"
-      : `${index === null || index === undefined ? "-" : index + 1} / ${total}`;
+    total === 0 ? "- / -" : `${index === null ? "-" : index + 1} / ${total}`;
+  positionOut.dataset.mode = reader.mode ?? "";
+  positionOut.dataset.index = index === null ? "" : String(index + 1);
+  positionOut.dataset.total = String(total);
+}
+
+function updateModeControls(): void {
+  const mode = reader.mode;
+  const busy = benchmarkRun !== null || switching !== null;
+  modeGroup.dataset.mode = mode ?? "";
+  modeGroup.dataset.switching = switching ?? "";
+  modeGroup.setAttribute("aria-busy", String(switching !== null));
+  guidedButton.setAttribute("aria-pressed", String(mode === "guided"));
+  pageButton.setAttribute("aria-pressed", String(mode === "page"));
+  guidedButton.disabled = mode === null || !reader.canGuide || busy;
+  pageButton.disabled = mode === null || busy;
+  guidedButton.textContent =
+    switching === "guided" ? "Guided (working...)" : "Guided";
+  pageButton.textContent = switching === "page" ? "Page (working...)" : "Page";
+}
+
+function updateTiming(): void {
+  const lines: string[] = [];
+  if (loadMs !== null) lines.push(`Opened in ${formatElapsed(loadMs)}`);
+  if (switchTiming) {
+    lines.push(
+      `Switched to ${switchTiming.mode} in ${formatElapsed(switchTiming.ms)}`,
+    );
+  }
+  timingOut.textContent = lines.join("\n");
+  timingOut.dataset.loadMs = loadMs === null ? "" : String(Math.round(loadMs));
+  timingOut.dataset.switchMs = switchTiming
+    ? String(Math.round(switchTiming.ms))
+    : "";
+  timingOut.dataset.switchMode = switchTiming?.mode ?? "";
 }
 
 function updateStats(): void {
@@ -175,11 +254,53 @@ monitor.onIdle = () => {
   if (waiter?.settling) waiter.done("moved");
 };
 
-// --- events from the player ---------------------------------------------------
+// --- events from the reader ----------------------------------------------------
 
-function handleEvent(event: PlayerEvent): void {
+function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
-    case "step":
+    case "loaded": {
+      generation++;
+      switchToken++;
+      switching = null;
+      currentStep = null;
+      cancelWaiter("lost");
+      // A replaced player may have left a loading message behind.
+      setStatus("");
+      const lines = describeLoaded(event);
+      for (const line of lines) addNotice(line);
+      if (loadStartedAt !== null) {
+        loadMs = performance.now() - loadStartedAt;
+        loadStartedAt = null;
+      }
+      switchTiming = null;
+      switchStartedAt = null;
+      const issues = describeIssues(event.issues);
+      showNotes(content, issues ? [...lines, issues] : lines);
+      updateTiming();
+      updatePosition();
+      updateModeControls();
+      refreshZoneOverlay();
+      break;
+    }
+    case "mode":
+      generation++;
+      switching = null;
+      currentStep = null;
+      cancelWaiter("lost");
+      setStatus("");
+      if (switchStartedAt !== null) {
+        switchTiming = {
+          mode: event.mode,
+          ms: performance.now() - switchStartedAt,
+        };
+        switchStartedAt = null;
+      }
+      updateTiming();
+      updatePosition();
+      updateModeControls();
+      break;
+    case "position":
+      currentStep = event.step;
       updatePosition();
       setStatus("");
       if (waiter && waiter.generation === generation) {
@@ -198,6 +319,9 @@ function handleEvent(event: PlayerEvent): void {
         `Skipped view ${event.viewIndex + 1}: ${event.file} failed to load (${errorText(event.cause)})`,
       );
       break;
+    case "page-skipped":
+      addPageError(describePageSkipped(event.file, event.cause));
+      break;
     case "boundary":
       setStatus(
         event.edge === "start" ? "Start of the book" : "End of the book",
@@ -207,23 +331,6 @@ function handleEvent(event: PlayerEvent): void {
   }
 }
 
-// --- the player ---------------------------------------------------------------
-
-function clearCanvas(): void {
-  // An empty backing store shows nothing; the next resize brings it back.
-  canvas.width = 0;
-  canvas.height = 0;
-}
-
-function destroyPlayer(): void {
-  cancelWaiter("lost");
-  generation++;
-  player?.destroy();
-  player = null;
-  clearCanvas();
-  updatePosition();
-}
-
 function applySize(): void {
   const rect = stage.getBoundingClientRect();
   const width = Math.max(0, Math.floor(rect.width * 100) / 100);
@@ -231,44 +338,41 @@ function applySize(): void {
   size = { width, height, pixelRatio: window.devicePixelRatio || 1 };
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
-  player?.resize(width, height, size.pixelRatio);
+  reader.resize(width, height, size.pixelRatio);
 }
 
-/** Builds a fresh player for the current content, starting at a step. */
-function buildPlayer(startIndex: number): void {
-  destroyPlayer();
-  if (!content) return;
-  const mine = generation;
-  const walkthrough =
-    overrideMs === null
-      ? content.walkthrough
-      : withTransitionMs(content.walkthrough, overrideMs);
+/**
+ * The content's book, with the duration override applied to its walkthrough.
+ * The override changes how long steps take, not which steps there are.
+ */
+function bookFor(source: Content): ReaderBook {
+  const { book } = source;
+  const ms = overrideMs;
+  if (ms === null) return book;
+  return {
+    pages: book.pages,
+    readPage: (path) => book.readPage(path),
+    readPageSize: (path) => book.readPageSize(path),
+    readWalkthrough: async () => {
+      const result = await book.readWalkthrough();
+      return result?.ok
+        ? { ...result, walkthrough: withTransitionMs(result.walkthrough, ms) }
+        : result;
+    },
+  };
+}
+
+/** Opens the content in the reader, from the start. */
+async function openContent(source: Content): Promise<void> {
+  loadStartedAt = performance.now();
+  loadMs = null;
+  switchTiming = null;
+  updateTiming();
   try {
-    player = new Player({
-      canvas,
-      walkthrough,
-      source: content.source,
-      missingFiles: content.missingFiles,
-      startIndex,
-      clock: monitor.clock,
-      onEvent: (event) => {
-        if (mine === generation) handleEvent(event);
-      },
-    });
+    await reader.load(bookFor(source));
   } catch (error) {
-    // A start index that no longer fits, for example.
-    if (startIndex !== 0) return buildPlayer(0);
-    setStatus(`Could not start the player: ${errorText(error)}`, "error");
-    return;
+    setStatus(`Could not open ${source.name}: ${errorText(error)}`, "error");
   }
-  updatePosition();
-  if (player.steps.length === 0) {
-    setStatus(
-      "Nothing to play: the walkthrough has no playable view.",
-      "error",
-    );
-  }
-  applySize();
 }
 
 // --- content ------------------------------------------------------------------
@@ -283,15 +387,8 @@ function stopBenchmark(): void {
   if (benchmarkRun) benchmarkRun.cancelled = true;
 }
 
-function showNotes(next: Content | null): void {
-  if (!next) {
-    notesLine.textContent = "";
-    return;
-  }
-  const lines = [...next.notes];
-  const issues = describeIssues(next.issues);
-  if (issues) lines.push(issues);
-  notesLine.textContent = lines.join("\n");
+function showNotes(shown: Content | null, extra: string[] = []): void {
+  notesLine.textContent = shown ? [...shown.notes, ...extra].join("\n") : "";
 }
 
 async function loadContent(
@@ -299,18 +396,11 @@ async function loadContent(
   loader: () => Promise<Content>,
 ): Promise<void> {
   const token = ++contentToken;
-  clearPageErrors();
+  clearSticky();
   stopAuto();
   stopBenchmark();
-  destroyPlayer();
-  const old = content;
-  content = null;
-  showNotes(null);
   resultBox.hidden = true;
-  monitor.recorder.reset();
-  updateStats();
   setStatus(`Loading ${label}...`);
-  await old?.dispose();
   let next: Content;
   try {
     next = await loader();
@@ -323,10 +413,13 @@ async function loadContent(
     await next.dispose();
     return;
   }
+  const old = content;
   content = next;
-  showNotes(next);
-  setStatus("");
-  buildPlayer(0);
+  monitor.recorder.reset();
+  updateStats();
+  await openContent(next);
+  // The reader has dropped the old book by now; only then is it closed.
+  await old?.dispose();
 }
 
 function loadChoice(value: string): void {
@@ -369,49 +462,130 @@ durationInput.addEventListener("change", () => {
       : Math.round(value);
   if (overrideMs === null) durationInput.value = "";
   if (!content) return;
-  clearPageErrors();
+  clearSticky();
   stopAuto();
-  buildPlayer(player?.index ?? 0);
+  // The book starts over: the override changes the walkthrough it reads.
+  void openContent(content);
 });
 
 // --- navigation -----------------------------------------------------------------
 
 function userMove(delta: 1 | -1): void {
-  clearPageErrors();
+  clearSticky();
   stopAuto();
-  if (delta > 0) player?.next();
-  else player?.previous();
+  if (delta > 0) reader.next();
+  else reader.prev();
 }
 
 prevButton.addEventListener("click", () => userMove(-1));
 nextButton.addEventListener("click", () => userMove(1));
 
-canvas.addEventListener("click", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  userMove(event.clientX < rect.left + rect.width / 2 ? -1 : 1);
-});
+// --- input -----------------------------------------------------------------------
 
-document.addEventListener("keydown", (event) => {
-  const target = event.target as HTMLElement | null;
-  if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === "ArrowRight") userMove(1);
-  else if (event.key === "ArrowLeft") userMove(-1);
-  else return;
-  event.preventDefault();
+/** What the input drives: user moves, which also stop auto-play. */
+const inputTarget: InputTarget = {
+  next: () => userMove(1),
+  prev: () => userMove(-1),
+  get readingDirection() {
+    return reader.readingDirection;
+  },
+};
+
+function onMenu(): void {
+  menuTaps++;
+  setStatus(`Menu tap ${menuTaps}: the menu zone was hit.`);
+}
+
+function attachZones(): void {
+  detachInput?.();
+  detachInput = attachInput(stage, inputTarget, {
+    tapZones: findPreset(presetId).zones,
+    onMenu,
+  });
+}
+
+const ACTION_LABELS = { previous: "Previous", next: "Next", menu: "Menu" };
+
+function refreshZoneOverlay(): void {
+  const { readingDirection } = reader;
+  stage.dataset.direction = readingDirection;
+  zoneOverlay.hidden = !showZonesBox.checked;
+  zoneOverlay.replaceChildren();
+  if (zoneOverlay.hidden) return;
+  for (const zone of zonesOnScreen(
+    findPreset(presetId).zones,
+    readingDirection,
+  )) {
+    const box = document.createElement("div");
+    box.className = "zone";
+    box.dataset.action = zone.action;
+    box.style.left = `${zone.x * 100}%`;
+    box.style.top = `${zone.y * 100}%`;
+    box.style.width = `${zone.w * 100}%`;
+    box.style.height = `${zone.h * 100}%`;
+    box.textContent = ACTION_LABELS[zone.action];
+    zoneOverlay.append(box);
+  }
+}
+
+for (const preset of TAP_ZONE_PRESETS) {
+  zonePicker.append(new Option(preset.label, preset.id));
+}
+zonePicker.value = presetId;
+zonePicker.addEventListener("change", () => {
+  presetId = findPreset(zonePicker.value).id;
+  attachZones();
+  refreshZoneOverlay();
 });
+showZonesBox.addEventListener("change", refreshZoneOverlay);
+
+// --- mode ------------------------------------------------------------------------------
+
+async function switchMode(mode: ReaderMode): Promise<void> {
+  if (benchmarkRun || reader.mode === null || reader.mode === mode) return;
+  clearSticky();
+  stopAuto();
+  const token = ++switchToken;
+  const loadToken = contentToken;
+  switching = mode;
+  switchStartedAt = performance.now();
+  updateModeControls();
+  setStatus(
+    mode === "page"
+      ? "Switching to page mode (reading page sizes)..."
+      : "Switching to guided mode...",
+  );
+  try {
+    await reader.setMode(mode);
+  } catch (error) {
+    setStatus(`Mode switch failed: ${errorText(error)}`, "error");
+  }
+  if (token !== switchToken) return;
+  switching = null;
+  switchStartedAt = null;
+  updateModeControls();
+  if (reader.mode !== mode && loadToken === contentToken) {
+    // The reader stayed where it was: no page has a usable size.
+    setStatus(`Could not switch to ${mode} mode.`, "error");
+  }
+}
+
+guidedButton.addEventListener("click", () => void switchMode("guided"));
+pageButton.addEventListener("click", () => void switchMode("page"));
 
 async function runAuto(token: number): Promise<void> {
   const cancelled = () => token !== autoToken;
   while (!cancelled()) {
     await sleep(AUTO_PAUSE_MS, cancelled);
-    if (cancelled() || !player) return;
-    const outcome = await move(() => player?.next());
+    if (cancelled() || reader.mode === null) return;
+    const outcome = await move(() => reader.next());
     if (cancelled() || outcome === "lost") return;
     if (outcome === "boundary" || outcome === "timeout") {
       await sleep(AUTO_PAUSE_MS, cancelled);
-      if (cancelled() || !player) return;
-      const back = await move(() => player?.goTo(0));
+      if (cancelled() || reader.mode === null) return;
+      const back = await move(() => {
+        if (reader.stepCount > 0) reader.goTo(0);
+      });
       if (cancelled() || back === "lost") return;
     }
   }
@@ -422,7 +596,7 @@ autoButton.addEventListener("click", () => {
     stopAuto();
     return;
   }
-  clearPageErrors();
+  clearSticky();
   auto = true;
   autoButton.setAttribute("aria-pressed", "true");
   void runAuto(++autoToken);
@@ -441,6 +615,7 @@ function setBusy(busy: boolean): void {
   ]) {
     element.disabled = busy;
   }
+  updateModeControls();
   benchmarkButton.textContent = busy ? "Stop benchmark" : "Run benchmark";
 }
 
@@ -472,7 +647,7 @@ function idleFrameTimestamps(isCancelled: () => boolean): Promise<number[]> {
 
 async function runBenchmark(): Promise<void> {
   if (!content) return;
-  clearPageErrors();
+  clearSticky();
   stopAuto();
   const run = { cancelled: false };
   benchmarkRun = run;
@@ -483,9 +658,13 @@ async function runBenchmark(): Promise<void> {
   setStatus("Benchmark: starting...");
   try {
     // Start from the first step, shown without a transition.
-    buildPlayer(0);
+    await openContent(content);
+    if (aborted()) {
+      setStatus("Benchmark stopped.");
+      return;
+    }
     const mine = generation;
-    if (player?.index === null) await move(() => {});
+    if (reader.index === null) await move(() => {});
     // Let the pages next to the first one decode before measuring.
     await sleep(600, aborted);
     // Nothing is animating now: measure the display's rate from idle frames,
@@ -494,22 +673,19 @@ async function runBenchmark(): Promise<void> {
     const refreshHz = measureRefreshHz(await idleFrameTimestamps(aborted));
     monitor.recorder.reset();
     updateStats();
-    const total = player?.steps.length ?? 0;
+    const total = reader.stepCount;
     const planned = Math.min(total - 1, BENCHMARK_LIMIT);
     const durations: number[] = [];
     let played = 0;
-    while (played < planned && !aborted() && player && mine === generation) {
+    while (played < planned && !aborted() && mine === generation) {
       setStatus(`Benchmark: transition ${played + 1} of ${planned}...`);
-      const outcome = await move(() => player?.next());
+      const outcome = await move(() => reader.next());
       if (outcome !== "moved") break;
-      const index = player?.index;
-      if (index !== null && index !== undefined) {
-        durations.push(player!.steps[index]!.transitionMs);
-      }
+      if (currentStep) durations.push(currentStep.transitionMs);
       played++;
       await sleep(BENCHMARK_PAUSE_MS, aborted);
     }
-    if (aborted() || !player || mine !== generation) {
+    if (aborted() || mine !== generation) {
       setStatus("Benchmark stopped.");
       return;
     }
@@ -615,5 +791,7 @@ function watchPixelRatio(): void {
 }
 watchPixelRatio();
 
+attachZones();
 updatePosition();
+updateModeControls();
 loadChoice("ltr");
