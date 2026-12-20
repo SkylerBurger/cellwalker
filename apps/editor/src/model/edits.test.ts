@@ -114,7 +114,8 @@ describe("pairWithNext", () => {
       ]),
     );
     const { walkthrough } = pairWithNext(doc, 0);
-    expect(rounded(walkthrough.views[0]!.cells[0])).toEqual({
+    // cells[0] is the rect added over the empty page A.
+    expect(rounded(walkthrough.views[0]!.cells[1])).toEqual({
       id: "p",
       "x-note": 1,
       shape: {
@@ -143,7 +144,7 @@ describe("pairWithNext", () => {
       },
     };
     const { walkthrough } = pairWithNext(singles([], [cell]), 0);
-    expect(rounded(walkthrough.views[0]!.cells[0]!.shape)).toEqual({
+    expect(rounded(walkthrough.views[0]!.cells[1]!.shape)).toEqual({
       type: "rect",
       x: 0.5,
       y: 0,
@@ -286,7 +287,8 @@ describe("splitView", () => {
       rect(0.5, 0, 0.2, 0.2, { id: "touchR" }), // starts exactly at 0.5
       rect(0.4, 0, 0.2, 0.2, { id: "cross" }),
       rect(0.3, 0, 0.2 + 1e-9, 0.2, { id: "almost" }), // within epsilon
-      rect(0.3, 0, 0.2 + 1e-3, 0.2, { id: "over" }),
+      rect(0.3, 0, 0.2 + 1e-3, 0.2, { id: "over" }), // within 0.002: still left
+      rect(0.3, 0, 0.2 + 3e-3, 0.2, { id: "wayOver" }),
       poly(
         [
           [0.4, 0],
@@ -299,7 +301,7 @@ describe("splitView", () => {
     const { walkthrough, removedCells } = splitView(spread(cells), 0);
     expect(removedCells).toBe(3);
     const ids = (i: number) => walkthrough.views[i]!.cells.map((c) => c.id);
-    expect(ids(0)).toEqual(["touchL", "almost"]);
+    expect(ids(0)).toEqual(["touchL", "almost", "over"]);
     expect(ids(1)).toEqual(["touchR"]);
   });
 
@@ -443,6 +445,7 @@ describe("setReadingDirection", () => {
     expect(setReadingDirection(doc, "ltr")).toEqual({
       walkthrough: doc,
       removedCells: 0,
+      droppedSettings: 0,
     });
     expect(setReadingDirection(doc, "ltr").walkthrough).toBe(doc);
     const rtl = spreadDoc([], { readingDirection: "rtl" });

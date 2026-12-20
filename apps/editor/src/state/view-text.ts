@@ -55,25 +55,55 @@ export function removalSentence(removed: number): string {
     : `${removed} cells will be removed because they ${WHY_REMOVED}.`;
 }
 
+/** The sentence that says view settings will be lost. */
+export function droppedSettingsSentence(dropped: number): string {
+  return `The full-page or custom settings of ${plural(dropped, "view", "views")} will be lost.`;
+}
+
 export const CANT_UNDO = "This can't be undone.";
 
+/** What an edit would lose, as sentences (cells first, then settings). */
+function lossSentences(removed: number, dropped: number): string {
+  return [
+    removed > 0 ? removalSentence(removed) : "",
+    dropped > 0 ? droppedSettingsSentence(dropped) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** Body of the confirmation dialog. */
-export function confirmBody(removed: number): string {
-  return `${removalSentence(removed)} ${CANT_UNDO}`;
+export function confirmBody(removed: number, dropped = 0): string {
+  return `${lossSentences(removed, dropped)} ${CANT_UNDO}`;
+}
+
+/** What the confirming button says is lost, e.g. "remove 2 cells and lose settings". */
+function lossPhrase(removed: number, dropped: number): string {
+  const cells = removed > 0 ? `remove ${cellCount(removed)}` : "";
+  const settings = dropped > 0 ? "lose settings" : "";
+  return cells && settings ? `${cells} and ${settings}` : cells || settings;
 }
 
 /** Label of the confirming button, e.g. "Pair and remove 2 cells". */
 export function confirmButtonLabel(
   kind: ViewEditKind,
   removed: number,
+  dropped = 0,
 ): string {
-  return `${CONFIRM_VERBS[kind]} and remove ${cellCount(removed)}`;
+  return withLoss(CONFIRM_VERBS[kind], removed, dropped);
 }
 
-export function autoPairApplyLabel(removed: number): string {
-  return removed > 0
-    ? `Auto-pair and remove ${cellCount(removed)}`
-    : "Auto-pair";
+/** "Pair and remove 1 cell", "Pair, remove 1 cell and lose settings", ... */
+function withLoss(verb: string, removed: number, dropped: number): string {
+  const loss = lossPhrase(removed, dropped);
+  if (!loss) return verb;
+  return removed > 0 && dropped > 0
+    ? `${verb}, ${loss}`
+    : `${verb} and ${loss}`;
+}
+
+export function autoPairApplyLabel(removed: number, dropped = 0): string {
+  return withLoss("Auto-pair", removed, dropped);
 }
 
 export const STALE_MESSAGE =
@@ -85,8 +115,8 @@ export const AUTOPAIR_HELP =
 export const AUTOPAIR_NO_CHANGE =
   "Nothing would change: the pages are already paired this way.";
 
-export function autoPairRemovalNote(removed: number): string {
-  return `${removalSentence(removed)} ${CANT_UNDO}`;
+export function autoPairRemovalNote(removed: number, dropped = 0): string {
+  return `${lossSentences(removed, dropped)} ${CANT_UNDO}`;
 }
 
 export const MAX_PREVIEW_VIEWS = 12;

@@ -4,7 +4,9 @@ import {
   autoPairApplyLabel,
   confirmBody,
   confirmButtonLabel,
+  autoPairRemovalNote,
   describeLayout,
+  droppedSettingsSentence,
   removalSentence,
 } from "./view-text.js";
 
@@ -35,6 +37,45 @@ describe("messages", () => {
     expect(autoPairApplyLabel(0)).toBe("Auto-pair");
     expect(autoPairApplyLabel(1)).toBe("Auto-pair and remove 1 cell");
     expect(autoPairApplyLabel(2)).toBe("Auto-pair and remove 2 cells");
+  });
+});
+
+describe("dropped settings texts", () => {
+  it("uses the singular and plural correctly", () => {
+    expect(droppedSettingsSentence(1)).toBe(
+      "The full-page or custom settings of 1 view will be lost.",
+    );
+    expect(droppedSettingsSentence(3)).toBe(
+      "The full-page or custom settings of 3 views will be lost.",
+    );
+  });
+
+  it("covers cells only, settings only and both", () => {
+    expect(confirmBody(0, 2)).toBe(
+      "The full-page or custom settings of 2 views will be lost. This can't be undone.",
+    );
+    expect(confirmBody(1, 1)).toBe(
+      `${removalSentence(1)} ${droppedSettingsSentence(1)} This can't be undone.`,
+    );
+    expect(confirmBody(2)).toBe(`${removalSentence(2)} This can't be undone.`);
+    expect(autoPairRemovalNote(0, 1)).toBe(
+      "The full-page or custom settings of 1 view will be lost. This can't be undone.",
+    );
+    expect(autoPairRemovalNote(2, 3)).toBe(
+      `${removalSentence(2)} ${droppedSettingsSentence(3)} This can't be undone.`,
+    );
+  });
+
+  it("labels the buttons", () => {
+    expect(confirmButtonLabel("pair", 0, 1)).toBe("Pair and lose settings");
+    expect(confirmButtonLabel("pair", 2, 1)).toBe(
+      "Pair, remove 2 cells and lose settings",
+    );
+    expect(autoPairApplyLabel(0, 2)).toBe("Auto-pair and lose settings");
+    expect(autoPairApplyLabel(1, 2)).toBe(
+      "Auto-pair, remove 1 cell and lose settings",
+    );
+    expect(autoPairApplyLabel(0, 0)).toBe("Auto-pair");
   });
 });
 

@@ -78,10 +78,10 @@ export function ViewControls() {
   const reason = availability && !availability.ok ? availability.reason : null;
   const reasonId = "view-controls-reason";
 
-  /** Applies at once, or asks first if the edit would remove cells. */
+  /** Applies at once, or asks first if the edit would remove cells or lose settings. */
   function request(plan: ViewEditPlan | null, opener: HTMLElement) {
     if (!plan) return;
-    if (plan.result.removedCells > 0) {
+    if (plan.result.removedCells > 0 || plan.result.droppedSettings > 0) {
       setDialog({ kind: "confirm", plan, book: book!, opener });
     } else {
       finish(plan, opener);

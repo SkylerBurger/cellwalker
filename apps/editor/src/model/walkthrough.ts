@@ -59,7 +59,9 @@ export function viewInsertionIndex(
 /**
  * Inserts a single-page view for a page that is in no view, right after the
  * last view holding the nearest preceding archive page that is used (or at the
- * start if there is none). Lists the page in `pages` if it is not yet.
+ * start if there is none). Lists the page in `pages` if it is not yet; if it is
+ * listed with another size, the listed size is updated (and its `sha256`, which
+ * no longer matches, removed).
  */
 export function addPageAsView(
   doc: Walkthrough,
@@ -77,11 +79,30 @@ export function addPageAsView(
 
   const insertAt = viewInsertionIndex(doc, page.file, archiveOrder, used);
 
-  const listed = doc.pages.some((p) => p.file === page.file);
+  const listedAt = doc.pages.findIndex((p) => p.file === page.file);
+  let pages: Page[];
+  if (listedAt === -1) {
+    pages = [...doc.pages, page];
+  } else {
+    const entry = doc.pages[listedAt]!;
+    if (entry.width === page.width && entry.height === page.height) {
+      pages = doc.pages;
+    } else {
+      // The listed size is stale: take the real one. A hash of the old file is
+      // no longer trustworthy, so it goes.
+      const updated: Page = {
+        ...entry,
+        width: page.width,
+        height: page.height,
+      };
+      delete updated.sha256;
+      pages = doc.pages.map((p, k) => (k === listedAt ? updated : p));
+    }
+  }
   return {
     walkthrough: {
       ...doc,
-      pages: listed ? doc.pages : [...doc.pages, page],
+      pages,
       views: [
         ...doc.views.slice(0, insertAt),
         { pages: [page.file], cells: [] },
@@ -89,5 +110,6 @@ export function addPageAsView(
       ],
     },
     removedCells: 0,
+    droppedSettings: 0,
   };
 }

@@ -29,7 +29,8 @@ export interface EditorActions {
   /**
    * Applies an edit's walkthrough. The selection stays on the same index
    * (clamped) unless `select` names the view to select afterwards, which an
-   * edit that inserts views before the selected one should do.
+   * edit that inserts views before the selected one should do. Does nothing
+   * while a book is loading.
    */
   applyEdit(result: EditResult, options?: ApplyEditOptions): void;
   selectView(index: number): void;
@@ -107,7 +108,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
     applyEdit({ walkthrough }, options) {
       const state = get();
-      if (!state.book || walkthrough === state.walkthrough) return;
+      // While a book loads, the screen is not editable; a late edit is dropped.
+      if (
+        state.status === "loading" ||
+        !state.book ||
+        walkthrough === state.walkthrough
+      ) {
+        return;
+      }
       set({
         walkthrough,
         edited: true,

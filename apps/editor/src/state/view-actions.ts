@@ -32,6 +32,8 @@ export type ApplyOutcome =
   | "applied"
   /** The edit changed nothing; the book was not marked edited. */
   | "unchanged"
+  /** A book is loading; edits are not accepted, nothing happened. */
+  | "loading"
   /** The walkthrough or selection changed since the plan; nothing happened. */
   | "stale";
 
@@ -231,6 +233,7 @@ export function applyPlan(
   planned: ViewEditPlan,
 ): ApplyOutcome {
   const state = store.getState();
+  if (state.status === "loading") return "loading";
   if (
     !state.book ||
     state.walkthrough !== planned.base ||

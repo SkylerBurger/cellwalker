@@ -56,6 +56,8 @@ export function AutoPairDialog({
 
   const plan = planned?.ok ? planned.plan : null;
   const removed = plan?.result.removedCells ?? 0;
+  const dropped = plan?.result.droppedSettings ?? 0;
+  const loses = removed > 0 || dropped > 0;
   const changes = plan !== null && plan.result.walkthrough !== walkthrough;
   const canApply = plan !== null && changes;
 
@@ -136,9 +138,9 @@ export function AutoPairDialog({
           )}
         </div>
         {plan && !changes && <p role="status">{AUTOPAIR_NO_CHANGE}</p>}
-        {plan && removed > 0 && (
+        {plan && loses && (
           <p className="modal-warning" role="status">
-            {autoPairRemovalNote(removed)}
+            {autoPairRemovalNote(removed, dropped)}
           </p>
         )}
 
@@ -148,10 +150,10 @@ export function AutoPairDialog({
           </button>
           <button
             type="submit"
-            className={`button ${removed > 0 ? "button-danger" : "button-primary"}`}
+            className={`button ${loses ? "button-danger" : "button-primary"}`}
             disabled={!canApply}
           >
-            {autoPairApplyLabel(removed)}
+            {autoPairApplyLabel(removed, dropped)}
           </button>
         </div>
       </form>

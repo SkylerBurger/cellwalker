@@ -26,7 +26,7 @@ export function App() {
       {hasBook ? (
         <>
           <BookHeader />
-          <main className="workspace">
+          <main className="workspace" inert={status === "loading"}>
             <ThumbnailStrip />
             <div className="stage">
               <ViewControls />

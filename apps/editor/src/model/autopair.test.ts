@@ -293,12 +293,15 @@ describe("autoPair cells", () => {
       ["5", "6"],
     ]);
     expect(removedCells).toBe(2);
-    expect(walkthrough.views[0]!.cells.map((c) => c.id)).toEqual(["keep2"]);
+    // Pages 1 and 4 are empty but pair with pages that have cells, so each
+    // gets a rect over the whole page (no id).
     expect(rounded(walkthrough.views[0]!.cells)).toEqual([
+      rect(0, 0, 0.5, 1),
       rect(0.6, 0, 0.1, 0.1, { id: "keep2" }),
     ]);
     expect(rounded(walkthrough.views[1]!.cells)).toEqual([
       rect(0.1, 0, 0.1, 0.1, { id: "keep3" }),
+      rect(0.5, 0, 0.5, 1),
     ]);
   });
 
@@ -313,6 +316,7 @@ describe("autoPair cells", () => {
     const paired = autoPair(doc, { leadingSingles: 1 }).walkthrough;
     expect(rounded(paired.views[1]!.cells)).toEqual([
       { id: "f2", shape: { type: "rect", x: 0, y: 0, w: 0.5, h: 1 } },
+      { shape: { type: "rect", x: 0.5, y: 0, w: 0.5, h: 1 } }, // empty page 3
     ]);
     const spreadDoc = deepFreeze(
       makeDoc(portrait.slice(0, 3), [

@@ -7,15 +7,15 @@ import type { EditorStore } from "./editor-store.js";
 
 /**
  * Adds an unused page as its own view and selects that view. Returns the new
- * view's index, or null if nothing was added (no book, page already used, not
- * in the archive, or its size is unknown).
+ * view's index, or null if nothing was added (no book, a book is loading, page
+ * already used, not in the archive, or its size is unknown).
  */
 export function addUnusedPageAsView(
   store: EditorStore,
   file: string,
 ): number | null {
-  const { book, walkthrough, applyEdit } = store.getState();
-  if (!book || !walkthrough) return null;
+  const { book, walkthrough, status, applyEdit } = store.getState();
+  if (!book || !walkthrough || status === "loading") return null;
   const size = knownPageSize(walkthrough, book.sizes, file);
   if (!size) return null;
   const archiveOrder = book.pages.map((p) => p.path);

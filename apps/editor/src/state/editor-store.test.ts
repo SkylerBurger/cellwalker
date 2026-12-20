@@ -90,6 +90,7 @@ describe("open", () => {
     store.getState().applyEdit({
       walkthrough: { ...a.walkthrough, readingDirection: "rtl" },
       removedCells: 0,
+      droppedSettings: 0,
     });
 
     const second = store.getState().open(file("b.cbz"));
@@ -117,6 +118,7 @@ describe("open", () => {
     store.getState().applyEdit({
       walkthrough: { ...a.walkthrough, readingDirection: "rtl" },
       removedCells: 0,
+      droppedSettings: 0,
     });
 
     const second = store.getState().open(file("b.cbz"));
@@ -234,16 +236,20 @@ async function readyStore(viewCount = 3) {
 describe("applyEdit and selectView", () => {
   it("ignores an edit that returns the same walkthrough", async () => {
     const { store, book } = await readyStore();
-    store
-      .getState()
-      .applyEdit({ walkthrough: book.walkthrough, removedCells: 0 });
+    store.getState().applyEdit({
+      walkthrough: book.walkthrough,
+      removedCells: 0,
+      droppedSettings: 0,
+    });
     expect(store.getState().edited).toBe(false);
   });
 
   it("sets edited and stores the new walkthrough", async () => {
     const { store, book } = await readyStore();
     const next = { ...book.walkthrough, readingDirection: "rtl" as const };
-    store.getState().applyEdit({ walkthrough: next, removedCells: 0 });
+    store
+      .getState()
+      .applyEdit({ walkthrough: next, removedCells: 0, droppedSettings: 0 });
     expect(store.getState().walkthrough).toBe(next);
     expect(store.getState().edited).toBe(true);
   });
@@ -255,7 +261,9 @@ describe("applyEdit and selectView", () => {
       ...book.walkthrough,
       views: book.walkthrough.views.slice(0, 2),
     };
-    store.getState().applyEdit({ walkthrough: fewer, removedCells: 0 });
+    store
+      .getState()
+      .applyEdit({ walkthrough: fewer, removedCells: 0, droppedSettings: 0 });
     expect(store.getState().selectedView).toBe(1);
   });
 
@@ -274,6 +282,7 @@ describe("applyEdit and selectView", () => {
     store.getState().applyEdit({
       walkthrough: createWalkthrough([]),
       removedCells: 0,
+      droppedSettings: 0,
     });
     expect(store.getState().edited).toBe(false);
     expect(store.getState().walkthrough).toBeNull();
@@ -315,6 +324,7 @@ describe("applyEdit selection", () => {
       views: a.walkthrough.views.slice(0, count),
     },
     removedCells: 0,
+    droppedSettings: 0,
   });
 
   it("keeps the selected index, clamped, without a `select` option", async () => {
@@ -334,6 +344,7 @@ describe("applyEdit selection", () => {
       {
         walkthrough: { ...a.walkthrough, views: [views[0]!, ...views] },
         removedCells: 0,
+        droppedSettings: 0,
       },
       { select: 0 },
     );
@@ -354,7 +365,7 @@ describe("applyEdit selection", () => {
     store
       .getState()
       .applyEdit(
-        { walkthrough: a.walkthrough, removedCells: 0 },
+        { walkthrough: a.walkthrough, removedCells: 0, droppedSettings: 0 },
         { select: 0 },
       );
     expect(store.getState().selectedView).toBe(2);

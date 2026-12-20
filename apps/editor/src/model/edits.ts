@@ -46,6 +46,7 @@ export function pairWithNext(doc: Walkthrough, i: number): EditResult {
     throw new RangeError(`views ${i} and ${i + 1} cannot be paired`);
   }
   const removed = new Set<string>();
+  const dropped = new Set<number>();
   const view = composeView(
     doc,
     effectiveDirection(doc),
@@ -54,6 +55,7 @@ export function pairWithNext(doc: Walkthrough, i: number): EditResult {
       { view: i + 1, page: 0 },
     ],
     removed,
+    dropped,
   );
   return {
     walkthrough: {
@@ -61,6 +63,7 @@ export function pairWithNext(doc: Walkthrough, i: number): EditResult {
       views: [...doc.views.slice(0, i), view, ...doc.views.slice(i + 2)],
     },
     removedCells: removed.size,
+    droppedSettings: dropped.size,
   };
 }
 
@@ -68,9 +71,22 @@ export function pairWithNext(doc: Walkthrough, i: number): EditResult {
 export function splitView(doc: Walkthrough, i: number): EditResult {
   if (!canSplit(doc, i)) throw new RangeError(`view ${i} is not a spread`);
   const removed = new Set<string>();
+  const dropped = new Set<number>(); // stays empty: both halves share a source
   const direction = effectiveDirection(doc);
-  const first = composeView(doc, direction, [{ view: i, page: 0 }], removed);
-  const second = composeView(doc, direction, [{ view: i, page: 1 }], removed);
+  const first = composeView(
+    doc,
+    direction,
+    [{ view: i, page: 0 }],
+    removed,
+    dropped,
+  );
+  const second = composeView(
+    doc,
+    direction,
+    [{ view: i, page: 1 }],
+    removed,
+    dropped,
+  );
   return {
     walkthrough: {
       ...doc,
@@ -82,6 +98,7 @@ export function splitView(doc: Walkthrough, i: number): EditResult {
       ],
     },
     removedCells: removed.size,
+    droppedSettings: 0,
   };
 }
 
@@ -95,7 +112,8 @@ export function setReadingDirection(
   direction: ReadingDirection,
 ): EditResult {
   const from = effectiveDirection(doc);
-  if (direction === from) return { walkthrough: doc, removedCells: 0 };
+  if (direction === from)
+    return { walkthrough: doc, removedCells: 0, droppedSettings: 0 };
 
   let removedCells = 0;
   const views = doc.views.map((view): View => {
@@ -129,6 +147,7 @@ export function setReadingDirection(
   return {
     walkthrough: { ...doc, readingDirection: direction, views },
     removedCells,
+    droppedSettings: 0,
   };
 }
 
@@ -176,12 +195,15 @@ export function autoPair(
   }
 
   const removed = new Set<string>();
+  const dropped = new Set<number>();
   const views = groups.map((group): View => {
     const source = doc.views[group[0]!.view]!;
     const whole =
       group.length === source.pages.length &&
       group.every((s, k) => s.view === group[0]!.view && s.page === k);
-    return whole ? source : composeView(doc, direction, group, removed);
+    return whole
+      ? source
+      : composeView(doc, direction, group, removed, dropped);
   });
 
   const same =
@@ -190,5 +212,6 @@ export function autoPair(
   return {
     walkthrough: same ? doc : { ...doc, views },
     removedCells: removed.size,
+    droppedSettings: dropped.size,
   };
 }
