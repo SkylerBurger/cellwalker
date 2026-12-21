@@ -102,6 +102,12 @@ A switch keeps the reader's place. "Where the reader is" is the step playback is
 
 `next()` and `prev()` move one step and `goTo(stepIndex)` moves to a step, in the current mode. `goTo` takes a step index, the position in the list of stops, not a cell index: cell indexes restart in each view, and a full-page step may have no cell. It throws `RangeError` for an index that is not a step. `resize(width, height, pixelRatio)` works as `Player.resize` and is remembered for the books opened later.
 
+### Camera and editing
+
+For a host that draws over the canvas (the editor's Preview draws edit handles), `Reader.restingTransform()` returns the camera on screen as a `ViewTransform`, or `null` while the camera moves, before the first step is shown, in page mode, or while hidden. It follows the reader's zoom. See `Player.restingTransform` below.
+
+`replaceWalkthrough(walkthrough, stepIndex)` swaps in an edited walkthrough for the open book without reloading its pages. In guided mode it shows step `stepIndex` of the new walkthrough at once, with no transition, and emits `camera-settled`. In page mode it only stores the walkthrough, for the next switch to guided mode. It does nothing with no open book and throws `RangeError`, changing nothing, if `stepIndex` is not a step of the new walkthrough.
+
 ### Reader events
 
 `onEvent` receives a `ReaderEvent`. Callbacks may call any method.
@@ -116,8 +122,10 @@ A switch keeps the reader's place. "Where the reader is" is the step playback is
 | `{ type: "loading", loading, index }`                                             | Started or stopped waiting for the pages of a step.                                                                                                                                                                                                                   |
 | `{ type: "error", viewIndex, file, cause }`                                       | A view was skipped because a page failed to load.                                                                                                                                                                                                                     |
 | `{ type: "boundary", edge }`                                                      | The reader tried to go past the first or last step.                                                                                                                                                                                                                   |
+| `{ type: "camera-moving" }`                                                       | The camera starts to move. `restingTransform()` is `null` until `camera-settled`.                                                                                                                                                                                     |
+| `{ type: "camera-settled" }`                                                      | The camera is at rest again. Ask `restingTransform()` for the new mapping.                                                                                                                                                                                            |
 
-`loading`, `error` and `boundary` are the `Player` events described below. `Player`'s `step` event arrives as `position`, with the mode and the view and cell the step belongs to.
+`loading`, `error`, `boundary`, `camera-moving` and `camera-settled` are the `Player` events described below. `Player`'s `step` event arrives as `position`, with the mode and the view and cell the step belongs to.
 
 Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`. Each `load` and each switch makes a new player, and a replaced one may have emitted `loading: true` and never emits the matching `false`.
 
@@ -260,7 +268,19 @@ The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms 
 - `resize(width, height, pixelRatio)`: sets the drawing size in CSS pixels. See "Size" below.
 - `next()`, `previous()`: move one step from the step being waited for or shown. At the first or last step they emit `boundary`.
 - `goTo(index)`: moves to a step. Throws `RangeError` if `index` is not a step index.
+- `restingTransform()`: the camera on screen at rest, as a `ViewTransform`, or `null` while a transition runs, before the first step is shown, or while hidden. It follows the reader's zoom. It is a snapshot: ask again after `camera-settled`.
+- `replaceWalkthrough(walkthrough, stepIndex)`: replaces the walkthrough and shows step `stepIndex` of it at once, with no transition and no page reload (pages are kept by file). Emits `camera-settled`. With nothing shown yet, only the steps are replaced. Throws `RangeError` if `stepIndex` is not a step index of the new steps; nothing changes then.
 - `destroy()`: cancels the pending frame, closes every decoded page and stops all events. Calls after it do nothing.
+
+### `ViewTransform`
+
+What `restingTransform()` returns, in CSS px from the canvas's top-left:
+
+- `viewToScreen(point)`: maps a point in the shown step's view space to screen.
+- `screenToView(point)`: maps a screen point to the shown step's view space. Neither checks the point against the view's extent.
+- `zoom`: screen pixels per view unit.
+
+It stays valid until the next `camera-moving` or `camera-settled` event.
 
 ### Getters
 
@@ -273,10 +293,12 @@ The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms 
 
 `onEvent` receives a `PlayerEvent`:
 
-- `{ type: "step", index, step }`: playback starts moving to a step, or shows the first one. It fires when the transition starts, not when it ends. There is no event for the end of a transition.
+- `{ type: "step", index, step }`: playback starts moving to a step, or shows the first one. It fires when the transition starts, not when it ends. For the end of a transition, see `camera-settled`.
 - `{ type: "loading", loading, index }`: started or stopped waiting for the pages of step `index`.
 - `{ type: "error", viewIndex, file, cause }`: a view was skipped because a page failed to load. `viewIndex` is the index in `walkthrough.views`.
 - `{ type: "boundary", edge: "start" | "end" }`: the reader tried to go past the first or last step, or nothing playable is left in the direction of travel.
+- `{ type: "camera-moving" }`: the camera starts to move (a transition, or a zoom or pan). Fires once until the next `camera-settled`.
+- `{ type: "camera-settled" }`: the camera is at rest, after a load, a transition, a jump, a zoom or pan, a real resize or `replaceWalkthrough`. Fires once until the next `camera-moving`.
 
 ## Behaviour a host needs to know
 
