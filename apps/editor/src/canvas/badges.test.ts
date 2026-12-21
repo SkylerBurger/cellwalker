@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeAnchor } from "./badges.js";
+import { badgeAnchor, layoutBadges, type BadgeSlot } from "./badges.js";
 import { shapeOutline } from "./outline.js";
 
 const anchorOf = (shape: Parameters<typeof shapeOutline>[0], w = 2) => {
@@ -38,5 +38,66 @@ describe("badgeAnchor", () => {
 
   it("is the view's top-left for a full shape", () => {
     expect(anchorOf({ type: "full" }, 1.5)).toEqual([0, 0]);
+  });
+});
+
+describe("layoutBadges", () => {
+  const slot = (cell: number, x: number, y: number): BadgeSlot => ({
+    cell,
+    anchor: [x, y],
+    width: 20,
+    height: 20,
+  });
+  const at = (m: Map<number, [number, number]>, c: number) => m.get(c);
+
+  it("leaves non-colliding badges unchanged", () => {
+    const m = layoutBadges([slot(0, 0, 0), slot(1, 100, 0), slot(2, 0, 50)], 1);
+    expect([at(m, 0), at(m, 1), at(m, 2)]).toEqual([
+      [0, 0],
+      [100, 0],
+      [0, 50],
+    ]);
+  });
+
+  it("slides a second badge at the same anchor to the right", () => {
+    const m = layoutBadges([slot(0, 5, 5), slot(1, 5, 5)], 1);
+    expect(at(m, 0)).toEqual([5, 5]);
+    expect(at(m, 1)).toEqual([25, 5]);
+  });
+
+  it("chains three badges", () => {
+    const m = layoutBadges([slot(0, 0, 0), slot(1, 0, 0), slot(2, 0, 0)], 1);
+    expect([at(m, 1), at(m, 2)]).toEqual([
+      [20, 0],
+      [40, 0],
+    ]);
+  });
+
+  it("keeps moving past a third badge it is pushed into", () => {
+    // Badge 2 starts at 10, overlapping 0 (0..20), is pushed to 20, which
+    // overlaps badge 1 (15..35), so it goes on to 35.
+    const m = layoutBadges([slot(0, 0, 0), slot(1, 15, 0), slot(2, 10, 0)], 1);
+    expect(at(m, 1)).toEqual([20, 0]);
+    expect(at(m, 2)).toEqual([40, 0]);
+    const n = layoutBadges([slot(0, 0, 0), slot(1, 20, 0), slot(2, 10, 0)], 1);
+    expect(at(n, 2)).toEqual([40, 0]);
+  });
+
+  it("depends on zoom", () => {
+    const slots = [slot(0, 0, 0), slot(1, 10, 0)];
+    expect(at(layoutBadges(slots, 1), 1)).toEqual([20, 0]);
+    expect(at(layoutBadges(slots, 4), 1)).toEqual([10, 0]);
+  });
+
+  it("does not move badges that only touch", () => {
+    const m = layoutBadges([slot(0, 0, 0), slot(1, 20, 0), slot(2, 0, 20)], 1);
+    expect(at(m, 1)).toEqual([20, 0]);
+    expect(at(m, 2)).toEqual([0, 20]);
+  });
+
+  it("is decided by index order, not position", () => {
+    const m = layoutBadges([slot(0, 10, 0), slot(1, 0, 0)], 1);
+    expect(at(m, 0)).toEqual([10, 0]);
+    expect(at(m, 1)).toEqual([30, 0]);
   });
 });
