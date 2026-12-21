@@ -18,13 +18,11 @@ import type { RectHandle } from "../canvas/shape-edit.js";
 import { MIN_BOX_PX, viewUnits } from "../canvas/tools.js";
 import { updateCellShape } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
+import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
 import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
-
-/** Screen pixels the pointer must move before a press becomes a drag. */
-const DRAG_THRESHOLD_PX = 3;
 
 export interface SelectPreview {
   cell: number;

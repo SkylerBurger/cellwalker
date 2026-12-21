@@ -2075,3 +2075,55 @@ describe("double-tap", () => {
     expect(h.reader.doubleTapAt(1, 1)).toBe(false);
   });
 });
+
+describe("camera and replaceWalkthrough", () => {
+  const camera = (h: Harness) =>
+    h.events.map((e) => e.type).filter((t) => t.startsWith("camera-"));
+
+  it("forwards camera events and exposes the resting transform", async () => {
+    const h = await opened();
+    expect(camera(h)).toEqual(["camera-settled"]);
+    expect(h.reader.restingTransform()).not.toBeNull();
+    h.reader.goTo(1);
+    expect(camera(h)).toEqual(["camera-settled", "camera-moving"]);
+    expect(h.reader.restingTransform()).toBeNull();
+  });
+
+  it("swaps the walkthrough without reloading pages or moving", async () => {
+    const h = await opened();
+    await go(h, 1);
+    const reads = h.pageReads.length;
+    const events = h.events.length;
+    const edited = parse(guidedJson());
+    if (!edited.ok) throw new Error("parse");
+    const wt = structuredClone(edited.walkthrough);
+    const cell = wt.views[0]!.cells[1]!;
+    if (cell.shape.type === "rect") cell.shape.x = 0.5;
+    h.reader.replaceWalkthrough(wt, 1);
+    await settle();
+    expect(h.reader.index).toBe(1);
+    expect(h.pageReads.length).toBe(reads);
+    expect(h.events.slice(events).map((e) => e.type)).toEqual([
+      "camera-settled",
+    ]);
+    expect(h.reader.restingTransform()).not.toBeNull();
+  });
+
+  it("rejects an index outside the new steps", async () => {
+    const h = await opened();
+    const edited = parse(guidedJson());
+    if (!edited.ok) throw new Error("parse");
+    expect(() => h.reader.replaceWalkthrough(edited.walkthrough, 99)).toThrow(
+      RangeError,
+    );
+    expect(h.reader.index).toBe(0);
+  });
+
+  it("does nothing with no book", () => {
+    const h = makeReader();
+    const edited = parse(guidedJson());
+    if (!edited.ok) throw new Error("parse");
+    h.reader.replaceWalkthrough(edited.walkthrough, 0);
+    expect(h.events).toEqual([]);
+  });
+});

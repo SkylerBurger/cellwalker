@@ -11,6 +11,7 @@ import {
   type Renderer,
   MAX_TRANSITION_LAYERS,
   stepFrame,
+  type ViewTransform,
 } from "./index.js";
 
 const rect = (i: number) => ({
@@ -28,6 +29,7 @@ const rect = (i: number) => ({
 function makeWalkthrough(
   cellCounts = [2, 2, 1, 1],
   transitionMs?: number,
+  shift = 0,
 ): Walkthrough {
   const result = parseWalkthrough({
     format: "cellwalker-walkthrough",
@@ -41,7 +43,9 @@ function makeWalkthrough(
     views: cellCounts.map((n, i) => ({
       pages: [`p${i}.jpg`],
       background: i === 0 ? "#102030" : "#000000",
-      cells: Array.from({ length: n }, (_, k) => ({ shape: rect(k + 1) })),
+      cells: Array.from({ length: n }, (_, k) => ({
+        shape: rect(k + 1 + shift),
+      })),
     })),
   });
   if (!result.ok) throw new Error("test walkthrough failed to parse");
@@ -301,7 +305,7 @@ describe("before the first size", () => {
     expect(h.types()).toEqual(["loading"]);
     await h.load();
     expect(h.last().layers).toHaveLength(1);
-    expect(h.types()).toEqual(["loading", "loading", "step"]);
+    expect(h.types()).toEqual(["loading", "loading", "step", "camera-settled"]);
     expect(h.loadings()).toEqual([true, false]);
     expect(h.scheduled.size).toBe(0);
     expect(h.clockStats.requested).toBe(0);
@@ -550,7 +554,7 @@ describe("failed pages", () => {
     await h.load();
     h.events.length = 0;
     h.player.goTo(2);
-    expect(h.types()).toEqual(["error", "step"]);
+    expect(h.types()).toEqual(["error", "step", "camera-moving"]);
     expect(h.player.index).toBe(4);
   });
 
@@ -869,7 +873,13 @@ describe("events and reentrancy", () => {
     h.player.goTo(2);
     await h.fail(file(1));
     await h.load();
-    expect(h.types()).toEqual(["loading", "error", "loading", "step"]);
+    expect(h.types()).toEqual([
+      "loading",
+      "error",
+      "loading",
+      "step",
+      "camera-moving",
+    ]);
   });
 });
 
@@ -1339,5 +1349,134 @@ describe("zoom", () => {
     // Neighbours are unchanged.
     const p1 = h.decodes.filter((d) => d.file === "p1.jpg");
     expect(p1.length).toBe(1);
+  });
+});
+
+describe("restingTransform and camera events", () => {
+  const cameraTypes = (h: Harness) =>
+    h.types().filter((t) => t.startsWith("camera-"));
+  const near = (a: readonly number[], b: readonly number[]) => {
+    expect(a[0]).toBeCloseTo(b[0]!, 6);
+    expect(a[1]).toBeCloseTo(b[1]!, 6);
+  };
+
+  it("is null before load and during motion, non-null at rest", async () => {
+    const h = harness({ auto: true });
+    expect(h.player.restingTransform()).toBeNull();
+    await start(h);
+    await flush();
+    expect(h.player.restingTransform()).not.toBeNull();
+    h.player.next();
+    expect(h.player.restingTransform()).toBeNull();
+    h.runFrames();
+    expect(h.player.restingTransform()).not.toBeNull();
+  });
+
+  it("round-trips and matches the fitted step camera", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const t = h.player.restingTransform() as ViewTransform;
+    const fit = stepFrame(h.player.steps[0]!, {
+      width: 400,
+      height: 800,
+    }).camera;
+    expect(t.zoom).toBeCloseTo(fit.zoom, 9);
+    near(t.viewToScreen(fit.center), [200, 400]);
+    near(t.screenToView([200, 400]), fit.center);
+    near(t.screenToView(t.viewToScreen([0.3, 0.7])), [0.3, 0.7]);
+    near(t.screenToView([50, 90]), h.player.screenToView([50, 90])!);
+  });
+
+  it("follows the zoomed camera", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const fitZoom = h.player.restingTransform()!.zoom;
+    h.events.length = 0;
+    h.player.zoomAt(50, 90, 2);
+    const t = h.player.restingTransform()!;
+    expect(t.zoom).toBeCloseTo(fitZoom * 2, 6);
+    near(t.screenToView([10, 20]), h.player.screenToView([10, 20])!);
+    expect(cameraTypes(h)).toEqual(["camera-settled"]);
+  });
+
+  it("emits settled after load, then moving and settled around a transition", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    expect(cameraTypes(h)).toEqual(["camera-settled"]);
+    h.events.length = 0;
+    h.player.next();
+    expect(cameraTypes(h)).toEqual(["camera-moving"]);
+    h.advance(100);
+    expect(cameraTypes(h)).toEqual(["camera-moving"]);
+    h.runFrames();
+    expect(cameraTypes(h)).toEqual(["camera-moving", "camera-settled"]);
+  });
+
+  it("emits settled after a resize, and not for a repeated size", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.events.length = 0;
+    h.player.resize(400, 800, 1);
+    expect(cameraTypes(h)).toEqual([]);
+    h.player.resize(300, 600, 1);
+    expect(cameraTypes(h)).toEqual(["camera-settled"]);
+  });
+
+  it("replaceWalkthrough keeps the step, uses the new bounds, no transition", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.next();
+    h.runFrames();
+    expect(h.player.index).toBe(1);
+    const reads = h.readLog.length;
+    const oldBounds = h.player.steps[1]!.bounds;
+    h.events.length = 0;
+    const requested = h.clockStats.requested;
+    const next = makeWalkthrough(undefined, undefined, 2);
+    h.player.replaceWalkthrough(next, 1);
+    await flush();
+    expect(h.player.index).toBe(1);
+    expect(cameraTypes(h)).toEqual(["camera-settled"]);
+    expect(h.clockStats.requested).toBe(requested);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.readLog.length).toBe(reads);
+    const step = h.player.steps[1]!;
+    expect(step.bounds).not.toEqual(oldBounds);
+    const fit = stepFrame(step, { width: 400, height: 800 }).camera;
+    expect(h.last().camera.zoom).toBeCloseTo(fit.zoom, 9);
+    near(h.last().camera.center, fit.center);
+    near(h.player.restingTransform()!.viewToScreen(fit.center), [200, 400]);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("replaceWalkthrough mid-transition snaps to the step and drops zoom", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.next();
+    h.advance(100);
+    h.player.replaceWalkthrough(makeWalkthrough(), 2);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.player.index).toBe(2);
+    expect(h.player.restingTransform()).not.toBeNull();
+    expect(h.player.zoom).toBe(1);
+  });
+
+  it("replaceWalkthrough rejects a bad index and changes nothing", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const before = h.player.steps;
+    for (const bad of [-1, 6, 0.5, NaN]) {
+      expect(() => h.player.replaceWalkthrough(makeWalkthrough(), bad)).toThrow(
+        RangeError,
+      );
+    }
+    expect(h.player.steps).toBe(before);
   });
 });

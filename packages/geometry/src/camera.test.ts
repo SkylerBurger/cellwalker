@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { fitBounds, layoutView, screenToView, shapeBounds } from "./index.js";
+import {
+  fitBounds,
+  layoutView,
+  screenToView,
+  shapeBounds,
+  viewToScreen,
+} from "./index.js";
 
 describe("fitBounds", () => {
   it("is width-limited for a wide box in a tall viewport", () => {
@@ -179,5 +185,17 @@ describe("screenToView", () => {
     const [x, y] = screenToView(camera, vp, [sx, sy]);
     expect(x).toBeCloseTo(view[0]);
     expect(y).toBeCloseTo(view[1]);
+  });
+});
+
+describe("viewToScreen", () => {
+  it("inverts screenToView", () => {
+    const camera = { center: [0.4, 0.6] as [number, number], zoom: 250 };
+    const viewport = { width: 400, height: 800 };
+    const view = screenToView(camera, viewport, [30, 70]);
+    const [x, y] = viewToScreen(camera, viewport, view);
+    expect(x).toBeCloseTo(30, 9);
+    expect(y).toBeCloseTo(70, 9);
+    expect(viewToScreen(camera, viewport, camera.center)).toEqual([200, 400]);
   });
 });

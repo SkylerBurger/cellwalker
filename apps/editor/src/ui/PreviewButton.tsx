@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { shouldRestoreSelection } from "../preview/preview-book.js";
 import { PreviewOverlay, type PreviewRequest } from "./PreviewOverlay.js";
 
 /** Opens a preview of the working walkthrough, at the selected cell. */
@@ -40,15 +41,21 @@ export function PreviewButton() {
       {shown && (
         <PreviewOverlay
           request={shown}
-          onClose={(selection) => {
+          onEdit={(result) => {
+            const before = editorStore.getState().walkthrough;
+            editorStore.getState().applyEdit(result);
+            const after = editorStore.getState().walkthrough;
+            return after && after !== before ? after : null;
+          }}
+          onClose={(selection, lastShown) => {
             setRequest(null);
             editorStore.getState().closePreview();
             const state = editorStore.getState();
-            // Skip if another book or walkthrough replaced the snapshot's.
+            // Skip if something else replaced the book or the walkthrough
+            // Preview last showed (its own edits count).
             if (
               !selection ||
-              state.book !== shown.book ||
-              state.walkthrough !== shown.walkthrough
+              !shouldRestoreSelection(selection, shown.book, state, lastShown)
             )
               return;
             state.selectView(selection.view);
