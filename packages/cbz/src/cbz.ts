@@ -342,6 +342,9 @@ export async function openCbz(
         offset: entry.offset,
         compressionMethod: entry.compressionMethod,
         compressedSize: entry.compressedSize,
+        rawBitFlag: entry.rawBitFlag,
+        signature: entry.signature,
+        uncompressedSize: entry.uncompressedSize,
       },
       0,
     );
@@ -463,6 +466,9 @@ export async function openCbz(
       offset: entry.offset,
       compressionMethod: entry.compressionMethod,
       compressedSize: entry.compressedSize,
+      rawBitFlag: entry.rawBitFlag,
+      signature: entry.signature,
+      uncompressedSize: entry.uncompressedSize,
     });
     if (located === undefined) return "fallback";
     const { dataStart, head } = located;

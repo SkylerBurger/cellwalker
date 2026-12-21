@@ -17,6 +17,9 @@ function localHeader(opts: {
   method?: number;
   flags?: number;
   signature?: number;
+  crc?: number;
+  compressed?: number;
+  uncompressed?: number;
   nameLen?: number;
   extraLen?: number;
 }): Uint8Array<ArrayBuffer> {
@@ -28,6 +31,9 @@ function localHeader(opts: {
   v.setUint32(0, signature, true);
   v.setUint16(6, flags, true);
   v.setUint16(8, method, true);
+  v.setUint32(14, opts.crc ?? 0, true);
+  v.setUint32(18, opts.compressed ?? 0, true);
+  v.setUint32(22, opts.uncompressed ?? 0, true);
   v.setUint16(26, nameLen, true);
   v.setUint16(28, extraLen, true);
   return out;
@@ -41,10 +47,19 @@ function craft(
   return new Blob([new Uint8Array(lead), header, data]);
 }
 
-const info = (offset: number, size: number, method = 0): StoredEntryInfo => ({
+const info = (
+  offset: number,
+  size: number,
+  method = 0,
+  extra: Partial<StoredEntryInfo> = {},
+): StoredEntryInfo => ({
   offset,
   compressionMethod: method,
   compressedSize: size,
+  rawBitFlag: 0,
+  signature: 0,
+  uncompressedSize: size,
+  ...extra,
 });
 
 describe("locateStoredData", () => {
@@ -162,5 +177,86 @@ describe("locateStoredData", () => {
       }),
     } as unknown as Blob;
     expect(await locateStoredData(blob, info(0, 10))).toBeUndefined();
+  });
+
+  describe("local/central consistency", () => {
+    const data = bytes(50);
+    const crc = 0xdeadbeef;
+    const run = (
+      local: Parameters<typeof localHeader>[0],
+      extra: Partial<StoredEntryInfo> = {},
+    ) =>
+      locateStoredData(
+        craft(localHeader(local), data),
+        info(0, 50, 0, { signature: crc, ...extra }),
+      );
+
+    test("flag mismatch under the mask", async () => {
+      expect(await run({ flags: 0x800 })).toBeUndefined();
+      expect(await run({ flags: 0x8 })).toBeUndefined();
+      expect(await run({}, { rawBitFlag: 0x800 })).toBeUndefined();
+    });
+
+    test("flag difference outside the mask is fine", async () => {
+      expect(await run({ flags: 0x2 })).toBeDefined();
+      expect(await run({}, { rawBitFlag: 0x2 })).toBeDefined();
+    });
+
+    test("local CRC differs", async () => {
+      expect(
+        await run({ crc: 0x1234, compressed: 50, uncompressed: 50 }),
+      ).toBeUndefined();
+    });
+
+    test("local compressed or uncompressed size differs", async () => {
+      expect(
+        await run({ crc, compressed: 49, uncompressed: 50 }),
+      ).toBeUndefined();
+      expect(
+        await run({ crc, compressed: 50, uncompressed: 51 }),
+      ).toBeUndefined();
+    });
+
+    test("undefined central CRC counts as a mismatch", async () => {
+      expect(
+        await run(
+          { crc, compressed: 50, uncompressed: 50 },
+          { signature: undefined },
+        ),
+      ).toBeUndefined();
+    });
+
+    test("matching non-zero local CRC and sizes are located", async () => {
+      expect(
+        await run({ crc, compressed: 50, uncompressed: 50 }),
+      ).toBeDefined();
+    });
+
+    test("zero local CRC and sizes without a data descriptor", async () => {
+      expect(await run({})).toBeDefined();
+    });
+
+    test("data descriptor bit with zero local sizes", async () => {
+      expect(await run({ flags: 0x8 }, { rawBitFlag: 0x8 })).toBeDefined();
+    });
+
+    test("data descriptor bit skips the CRC/size comparison", async () => {
+      expect(
+        await run(
+          { flags: 0x8, crc: 1, compressed: 2, uncompressed: 3 },
+          {
+            rawBitFlag: 0x8,
+          },
+        ),
+      ).toBeDefined();
+    });
+
+    test("ZIP64 local sizes always fall back", async () => {
+      expect(
+        await run({ compressed: 0xffffffff, uncompressed: 0xffffffff }),
+      ).toBeUndefined();
+      expect(await run({ compressed: 0xffffffff })).toBeUndefined();
+      expect(await run({ uncompressed: 0xffffffff })).toBeUndefined();
+    });
   });
 });

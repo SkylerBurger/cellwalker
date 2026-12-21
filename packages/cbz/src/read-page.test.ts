@@ -269,6 +269,22 @@ describe("readPage stored fast path", () => {
     await cbz.close();
   });
 
+  test("a local header disagreeing with the directory is corrupt-page", async () => {
+    const bytes = await bytesOf(
+      await makeCbz([{ path: "a.png", data: randomBytes(2000) }], {
+        compress: false,
+      }),
+    );
+    // Flip the UTF-8 flag (0x800) in the local header only; it is part of the
+    // flags zip.js requires to match the central directory.
+    bytes[7] = (bytes[7] ?? 0) ^ 0x08;
+    const cbz = await openCbz(new Blob([bytes]));
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "corrupt-page",
+    });
+    await cbz.close();
+  });
+
   test("falls back to streaming when the data cannot be located", async () => {
     const data = randomBytes(5000);
     const spy = new SpyBlob([
