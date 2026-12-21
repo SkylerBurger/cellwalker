@@ -2,6 +2,7 @@ import { memo } from "react";
 import type { PageImageState } from "../canvas/page-images.js";
 import type { Shape } from "@cellwalker/format";
 import type { Outline } from "../canvas/outline.js";
+import { paintOrder } from "../canvas/paint-order.js";
 import type { Scene, ScenePage } from "../canvas/scene.js";
 
 const shorten = (name: string, max = 36) =>
@@ -132,7 +133,7 @@ export const CanvasContent = memo(function CanvasContent({
           state={states.get(page.file)}
         />
       ))}
-      {scene.outlines.map((outline) => {
+      {paintOrder(scene.outlines, selectedCell).map((outline) => {
         if (outline.cell === hiddenCell) return null;
         const type = shapes[outline.cell]?.type;
         const solid = type === "rect" || type === "polygon";
