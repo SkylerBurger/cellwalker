@@ -3,6 +3,7 @@ import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
+import { CellList } from "./ui/CellList.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
@@ -32,6 +33,7 @@ export function App() {
               <ViewControls />
               <WorkspaceCanvas />
             </div>
+            <CellList />
           </main>
         </>
       ) : (
