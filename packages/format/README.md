@@ -96,9 +96,10 @@ A message looks like `views.2.pages.0: page "004.jpg" is not listed in pages`.
 
 `parseWalkthrough` is more lenient: it drops views with unlisted pages
 (`view_skipped`) and keeps duplicates with `duplicate_file` / `duplicate_id`
-warnings. A file that parsed with either duplicate warning is therefore refused
-on save until the duplicates are fixed, so an editor must repair or show them
-before saving.
+warnings. The strict writers (`serializeWalkthrough` and the `cbz` package's
+`writeWalkthrough`) still refuse a walkthrough that has either kind of
+duplicate, so an editor must repair them before saving. The reference editor
+repairs duplicates when it opens a book, so its saves don't fail on them.
 
 Output rules:
 
