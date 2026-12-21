@@ -30,3 +30,17 @@ export function requestOpen(file: File): void {
   }
   void state.open(file);
 }
+
+/** Imports walkthrough JSON, asking first if unsaved edits would be replaced. */
+export function requestImport(text: string): void {
+  const state = editorStore.getState();
+  if (
+    state.edited &&
+    !window.confirm(
+      "You have unsaved edits to this book. Import a walkthrough and replace them?",
+    )
+  ) {
+    return;
+  }
+  state.importJson(text);
+}

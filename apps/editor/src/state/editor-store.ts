@@ -1,8 +1,8 @@
 import { CbzError } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+import { serializeWalkthrough, type Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { downloadBlob } from "../book/download.js";
-import type { LoadedBook } from "../book/load-book.js";
+import { walkthroughFromJson, type LoadedBook } from "../book/load-book.js";
 import { describeLoadError } from "../book/messages.js";
 import {
   ensureCellIds,
@@ -60,6 +60,18 @@ export interface EditorActions {
    * `showError`. Does nothing without a book or while already saving.
    */
   save(): Promise<void>;
+  /**
+   * Downloads the walkthrough as `walkthrough.json`. Does not change `edited`,
+   * since the CBZ is still unsaved. Failures go to the error state.
+   */
+  exportJson(): void;
+  /**
+   * Replaces the walkthrough with the one in `text`, read like an opened
+   * book's (lenient parse, repairs, notices). Marks the book edited and resets
+   * the selection. If the text cannot be used, the current walkthrough stays
+   * and an error is shown. Does not ask first; the caller should if `edited`.
+   */
+  importJson(text: string): void;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
@@ -100,6 +112,10 @@ function describeSaveError(error: unknown): string {
     return "The walkthrough is not valid, so it could not be saved.";
   }
   return "The file could not be saved. Try again.";
+}
+
+function describeImportError(reason: string): string {
+  return `That file can't be imported (${reason}).`;
 }
 
 export function createEditorStore(deps: EditorDeps): EditorStore {
@@ -222,6 +238,45 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       } finally {
         set({ saving: false });
       }
+    },
+
+    exportJson() {
+      const { walkthrough } = get();
+      if (!walkthrough) return;
+      try {
+        const text = serializeWalkthrough(walkthrough);
+        (deps.download ?? downloadBlob)(
+          new Blob([text], { type: "application/json" }),
+          "walkthrough.json",
+        );
+      } catch (error) {
+        set({
+          error:
+            error instanceof TypeError
+              ? "The walkthrough is not valid, so it could not be exported."
+              : "The walkthrough could not be exported. Try again.",
+        });
+      }
+    },
+
+    importJson(text) {
+      const { book, status } = get();
+      if (!book || status === "loading") return;
+      const read = walkthroughFromJson(text, book.pages, book.sizes);
+      if (!read.ok) {
+        set({ error: describeImportError(read.reason) });
+        return;
+      }
+      set({
+        error: null,
+        walkthrough: ensureCellIds(
+          repairDuplicates(read.walkthrough).walkthrough,
+        ),
+        selectedView: 0,
+        selectedCell: null,
+        edited: true,
+        notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
+      });
     },
 
     dismissNotice(id) {

@@ -1,4 +1,5 @@
 import { useEditor } from "../state/app-store.js";
+import { ImportJsonButton } from "./ImportJsonButton.js";
 import { OpenButton } from "./OpenButton.js";
 
 const count = (n: number, one: string, many: string) =>
@@ -9,6 +10,7 @@ export function BookHeader() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const saving = useEditor((s) => s.saving);
   const save = useEditor((s) => s.save);
+  const exportJson = useEditor((s) => s.exportJson);
   if (!book || !walkthrough) return null;
 
   return (
@@ -30,6 +32,10 @@ export function BookHeader() {
         {saving ? "Saving…" : "Save"}
       </button>
       <OpenButton />
+      <ImportJsonButton />
+      <button type="button" className="button" onClick={exportJson}>
+        Export JSON
+      </button>
     </header>
   );
 }

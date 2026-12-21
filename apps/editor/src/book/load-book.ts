@@ -5,7 +5,13 @@ import {
   type CbzPage,
   type PageSize,
 } from "@cellwalker/cbz";
-import type { Issue, Page, Walkthrough } from "@cellwalker/format";
+import {
+  parseWalkthrough,
+  type Issue,
+  type ParseResult,
+  type Page,
+  type Walkthrough,
+} from "@cellwalker/format";
 import { createWalkthrough } from "../model/index.js";
 import {
   BookLoadError,
@@ -115,10 +121,50 @@ async function readSizes(
 
 type ExistingWalkthrough =
   | { kind: "none" }
-  | { kind: "ok"; walkthrough: Walkthrough; issues: Issue[] }
+  | { kind: "ok"; walkthrough: Walkthrough; notices: string[] }
   | { kind: "unusable"; reason: string };
 
-async function readExisting(cbz: Cbz): Promise<ExistingWalkthrough> {
+/** The result of reading walkthrough JSON for a set of book pages. */
+export type WalkthroughFromJson =
+  | { ok: true; walkthrough: Walkthrough; notices: string[] }
+  | { ok: false; reason: string };
+
+function interpretParse(
+  result: ParseResult,
+  pages: readonly CbzPage[],
+  sizes: ReadonlyMap<string, PageSize>,
+): WalkthroughFromJson {
+  if (result.ok) {
+    return {
+      ok: true,
+      walkthrough: result.walkthrough,
+      notices: existingNotices(result.walkthrough, result.issues, pages, sizes),
+    };
+  }
+  const newer = result.issues.some((i) => i.code === "unsupported_version");
+  return {
+    ok: false,
+    reason: newer ? UNUSABLE_REASONS.newerVersion : UNUSABLE_REASONS.invalid,
+  };
+}
+
+/**
+ * Reads walkthrough JSON text the way opening a book does: a lenient parse,
+ * then notices for what was ignored, repeated, missing or resized relative to
+ * the book's pages. Used for the file in the CBZ and for an imported file.
+ */
+export function walkthroughFromJson(
+  text: string,
+  pages: readonly CbzPage[],
+  sizes: ReadonlyMap<string, PageSize>,
+): WalkthroughFromJson {
+  return interpretParse(parseWalkthrough(text), pages, sizes);
+}
+
+async function readExisting(
+  cbz: Cbz,
+  sizes: ReadonlyMap<string, PageSize>,
+): Promise<ExistingWalkthrough> {
   let result;
   try {
     result = await cbz.readWalkthrough();
@@ -134,18 +180,10 @@ async function readExisting(cbz: Cbz): Promise<ExistingWalkthrough> {
     throw error;
   }
   if (!result) return { kind: "none" };
-  if (result.ok) {
-    return {
-      kind: "ok",
-      walkthrough: result.walkthrough,
-      issues: result.issues,
-    };
-  }
-  const newer = result.issues.some((i) => i.code === "unsupported_version");
-  return {
-    kind: "unusable",
-    reason: newer ? UNUSABLE_REASONS.newerVersion : UNUSABLE_REASONS.invalid,
-  };
+  const read = interpretParse(result, cbz.pages, sizes);
+  return read.ok
+    ? { kind: "ok", walkthrough: read.walkthrough, notices: read.notices }
+    : { kind: "unusable", reason: read.reason };
 }
 
 function newWalkthrough(pages: readonly CbzPage[], report: SizeReport) {
@@ -186,7 +224,7 @@ export async function loadBook(
       options.concurrency ?? DEFAULT_SIZE_CONCURRENCY,
       signal,
     );
-    const existing = await readExisting(cbz);
+    const existing = await readExisting(cbz, report.sizes);
     signal?.throwIfAborted();
 
     let walkthrough: Walkthrough;
@@ -195,7 +233,7 @@ export async function loadBook(
     if (existing.kind === "ok") {
       walkthrough = existing.walkthrough;
       walkthroughSource = "archive";
-      notices = existingNotices(existing, pages, report.sizes);
+      notices = existing.notices;
     } else {
       const created = newWalkthrough(pages, report);
       walkthrough = created.walkthrough;
@@ -243,11 +281,11 @@ function countIgnoredParts(issues: readonly Issue[]): number {
 }
 
 function existingNotices(
-  existing: Extract<ExistingWalkthrough, { kind: "ok" }>,
+  walkthrough: Walkthrough,
+  issues: readonly Issue[],
   pages: readonly CbzPage[],
   sizes: ReadonlyMap<string, PageSize>,
 ): string[] {
-  const { walkthrough, issues } = existing;
   const inArchive = new Set(pages.map((p) => p.path));
   let missingPages = 0;
   let resizedPages = 0;
