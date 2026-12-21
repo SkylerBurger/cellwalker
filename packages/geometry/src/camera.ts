@@ -59,3 +59,21 @@ export function fitBounds(
   const zoom = w === 0 ? ah / h : h === 0 ? aw / w : Math.min(aw / w, ah / h);
   return { center: [x + w / 2, y + h / 2], zoom };
 }
+
+/**
+ * Maps a screen point to view space; the inverse of the camera projection
+ * `screen = viewport / 2 + (view - center) * zoom`.
+ *
+ * `point` is in CSS pixels relative to the viewport's top-left corner.
+ */
+export function screenToView(
+  camera: Camera,
+  viewport: Viewport,
+  point: Point,
+): Point {
+  const { center, zoom } = camera;
+  return [
+    center[0] + (point[0] - viewport.width / 2) / zoom,
+    center[1] + (point[1] - viewport.height / 2) / zoom,
+  ];
+}

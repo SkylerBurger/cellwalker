@@ -4,6 +4,7 @@ import type {
   ReadingDirection,
   Walkthrough,
 } from "@cellwalker/format";
+import { pointInPolygon, type Point } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { HoldingRenderer } from "./holding-renderer.js";
 import {
@@ -13,6 +14,7 @@ import {
   suggestPageMode,
   type GuidedDeparture,
 } from "./mode-position.js";
+import { cellAt } from "./hit-test.js";
 import { buildPageWalkthrough } from "./page-walkthrough.js";
 import { Player, type PlayerEvent, type PlayerOptions } from "./player.js";
 import type { Renderer } from "./renderer.js";
@@ -210,6 +212,43 @@ interface Delivery {
   run(action: () => void): void;
 }
 
+/** What a double-tap does: see `Reader.doubleTapAt`. */
+type DoubleTapAction =
+  { type: "unzoom" } | { type: "page" } | { type: "guided"; step: number };
+
+/**
+ * The first guided step whose cell contains a point of the page shown in page
+ * mode, or null. `shown` is the page-mode step, `point` is in its view space;
+ * the point is carried to the walkthrough views that show the page, whose
+ * layouts differ (spreads). A point off the page is a miss.
+ */
+function cellOnPage(
+  steps: readonly Step[],
+  shown: Step,
+  point: Point,
+): number | null {
+  const here = shown.view.layout.pages[0];
+  const file = shown.view.files[0];
+  if (!here || file === undefined) return null;
+  const u = (point[0] - here.offsetX) / here.scaledWidth;
+  const v = point[1];
+  if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return null;
+  let best: number | null = null;
+  const seen = new Set<number>();
+  for (const { view } of steps) {
+    if (seen.has(view.viewIndex)) continue;
+    seen.add(view.viewIndex);
+    const page = view.layout.pages[view.files.indexOf(file)];
+    if (!page) continue;
+    const hit = cellAt(steps, view.viewIndex, [
+      page.offsetX + u * page.scaledWidth,
+      v,
+    ]);
+    if (hit !== null && (best === null || hit < best)) best = hit;
+  }
+  return best;
+}
+
 /**
  * Opens books and plays them on a canvas: guided from the book's walkthrough,
  * or page by page if it has none that can be played, and switches between the
@@ -374,6 +413,49 @@ export class Reader {
     this.player?.settleZoom();
   }
 
+  /**
+   * Whether `doubleTapAt` would act at (`x`, `y`), in CSS px from the player
+   * element's top-left (as `zoomAt` takes them), right now. Changes nothing.
+   */
+  doubleTapTarget(x: number, y: number): boolean {
+    return this.doubleTapAction(x, y) !== null;
+  }
+
+  /**
+   * A double-tap at (`x`, `y`), in CSS px from the player element's top-left.
+   * Zoomed in, in either mode: goes back to the fit, anywhere. At fit in page
+   * mode: on a cell, starts guided mode at that cell. At fit in guided mode:
+   * inside the current step's mask, switches to page mode on its page.
+   * Ignored while a transition runs. Returns whether it acted. A mode switch
+   * it starts runs on in the background; an error from the host's `onEvent`
+   * during it goes to `globalThis.reportError` (else `console.error`), as there
+   * is no caller to throw to.
+   */
+  doubleTapAt(x: number, y: number): boolean {
+    const action = this.doubleTapAction(x, y);
+    if (!action) return false;
+    const { open } = this;
+    if (action.type === "unzoom") {
+      this.player!.resetZoom();
+    } else if (action.type === "page") {
+      this.report(this.setMode("page"));
+    } else {
+      this.report(this.switchToGuidedAt(open!, action.step));
+    }
+    return true;
+  }
+
+  /** Sends a failure of a switch nobody awaits to the host's error reporting. */
+  private report(work: Promise<void>): void {
+    work.catch((error: unknown) => {
+      if (typeof globalThis.reportError === "function") {
+        globalThis.reportError(error);
+      } else {
+        console.error(error);
+      }
+    });
+  }
+
   next(): void {
     this.player?.next();
   }
@@ -414,6 +496,36 @@ export class Reader {
     const { canvas } = this.playerOptions;
     const { width } = canvas;
     canvas.width = width;
+  }
+
+  /** What a double-tap at the point does now; the one rule behind both methods. */
+  private doubleTapAction(x: number, y: number): DoubleTapAction | null {
+    const { player, open } = this;
+    if (this.destroyed || !player || !open) return null;
+    const point = player.screenToView([x, y]);
+    if (!point) return null;
+    if (player.zoom !== 1) return { type: "unzoom" };
+    const shown =
+      player.index === null ? undefined : player.steps[player.index];
+    if (!shown) return null;
+    if (this.modeValue === "guided") {
+      const { x: bx, y: by, w, h } = shown.bounds;
+      const inside =
+        point[0] >= bx &&
+        point[0] <= bx + w &&
+        point[1] >= by &&
+        point[1] <= by + h &&
+        pointInPolygon(point, shown.mask);
+      if (!inside) return null;
+      // Page mode cannot start when every page was measured and none is
+      // usable (see `switchToPage`); the tap must then stay a plain tap. If
+      // the sizes are not read yet (`measureAtLoad: false`, before the first
+      // switch) that is unknown without async work, so this stays optimistic.
+      if (open.pageSizes && open.pageSizes.usable.length === 0) return null;
+      return { type: "page" };
+    }
+    const step = cellOnPage(open.steps, shown, point);
+    return step === null ? null : { type: "guided", step };
   }
 
   /** Where the reader is heading: the step it waits for, else the one shown. */
@@ -585,7 +697,21 @@ export class Reader {
       open.steps,
       open.departure,
     );
-    const player = this.enter(open, "guided", step ?? 0, true, out);
+    this.enterGuided(open, step ?? 0, out);
+  }
+
+  /**
+   * Switches from page mode to guided mode at `step`, as `switchToGuided`
+   * does at its landing step. Supersedes a switch in progress. The departure
+   * is kept: it records where guided mode was left, and nothing leaves it.
+   */
+  private switchToGuidedAt(open: OpenBook, step: number): Promise<void> {
+    ++this.switchCount;
+    return this.delivering(async (out) => this.enterGuided(open, step, out));
+  }
+
+  private enterGuided(open: OpenBook, step: number, out: Delivery): void {
+    const player = this.enter(open, "guided", step, true, out);
     out.emit({ type: "mode", mode: "guided", stepCount: this.stepCountValue });
     this.finish(player, out);
   }

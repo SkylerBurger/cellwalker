@@ -130,8 +130,20 @@ Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`
 | `tapZones`  | `DEFAULT_TAP_ZONES`    | The tap zones. Fixed while attached: detach and attach again to change them. |
 | `onMenu`    | none                   | Called when a tap lands in a `menu` zone.                                    |
 | `keyTarget` | the element's document | Where arrow keys are heard.                                                  |
+| `doubleTap` | on, 250 ms             | `{ enabled?, delay? }`: see Double-tap below.                                |
 
-The second argument needs only `next()`, `prev()` and `readingDirection` (`InputTarget`), so a wrapper around a reader works too, for example to stop auto-play on a user move.
+The second argument needs only `next()`, `prev()` and `readingDirection` (`InputTarget`), so a wrapper around a reader works too, for example to stop auto-play on a user move. Double-tap works when it also has `doubleTapTarget` and `doubleTapAt`, which a `Reader` has; without them taps stay instant.
+
+### Double-tap
+
+A double-tap switches between guided and page mode, or goes back to the fit when zoomed in. The second tap must come within `delay` ms (default `DOUBLE_TAP_DELAY`, 250) of the first and within `DOUBLE_TAP_MAX_DISTANCE` (30 CSS px) of it. `Reader.doubleTapAt(x, y)` does the action and returns whether it acted; `Reader.doubleTapTarget(x, y)` says, changing nothing, whether it would. Both take CSS px from the player element's top-left, as `zoomAt` does.
+
+- Zoomed in, in either mode: a double-tap anywhere goes back to the mode's fit (the page fit, or the current cell's fit). The mode does not change.
+- At fit in page mode: a double-tap on a cell starts guided mode at that cell. The point is mapped through the camera and tested against each cell's mask; where cells overlap, the first in reading order wins. Off every cell, nothing happens. A book that cannot be guided does nothing.
+- At fit in guided mode: a double-tap inside the current cell's mask switches to page mode on that cell's page, at the normal page fit. Outside it, nothing happens.
+- While a transition runs, a double-tap is ignored.
+
+The cost is a delay: a tap where `doubleTapTarget` is true (anywhere over a cell, including the next and previous zones) is held for `delay` ms in case a second tap follows, then acts as a plain tap. Taps where it is false, such as off every cell, stay instant. Pass `doubleTap: { enabled: false }` or `{ delay: 0 }` to make every tap instant and turn double-tap off, or a shorter `delay` to trade reliability for speed. Like `tapZones`, the option is fixed while attached. Browser double-tap zoom is a separate thing: the element's `touch-action` already stops it, and the viewer's CSS sets `touch-action: manipulation` on the page.
 
 ### Tap zones
 
@@ -336,7 +348,7 @@ pnpm --filter @cellwalker/viewer dev
 
 Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same network, start the server with `pnpm --filter @cellwalker/viewer dev --host` and use the computer's address.
 
-The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), and draw the zones over the page. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
+The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes; double-tap a cell to switch between guided and page mode, or to return to the fit when zoomed. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), draw the zones over the page, and turn double-tap off or change its delay. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
 
 Run benchmark plays up to 60 transitions from the first step and then shows a text report: content, canvas size and pixel ratio, frame count, average fps, median, 95th percentile and worst frame time, the display refresh rate, dropped frames, and the user agent. Copy puts it on the clipboard. A frame counts as dropped when its interval is longer than 1.5 refresh intervals, and each such frame counts as the intervals it missed.
 

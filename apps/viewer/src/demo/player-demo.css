@@ -14,7 +14,8 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   background: #000;
-  /* No page zoom on double tap, no scrolling or pull to refresh. */
+  /* No browser zoom on double tap (the player's own double-tap is handled by
+     attachInput), no scrolling or pull to refresh. */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }

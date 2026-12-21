@@ -22,6 +22,10 @@ export interface InputTarget {
   panBy(dx: number, dy: number): void;
   /** Re-plans for detail; called once when a zoom or pan gesture ends. */
   settleZoom(): void;
+  /** Whether a double-tap at this point (CSS px from the top-left) would act. */
+  doubleTapTarget?(x: number, y: number): boolean;
+  /** Performs a double-tap there; whether it acted. */
+  doubleTapAt?(x: number, y: number): boolean;
 }
 
 export interface InputOptions {
@@ -31,6 +35,11 @@ export interface InputOptions {
   onMenu?: () => void;
   /** Where arrow keys are heard. Default: the element's document. */
   keyTarget?: EventTarget;
+  /**
+   * Double-tap needs each tap over `doubleTapTarget` to wait `delay` ms for a
+   * second one. Default: on, 250 ms. Off, or a delay of 0, acts at once.
+   */
+  doubleTap?: { enabled?: boolean; delay?: number };
 }
 
 /**
@@ -46,6 +55,10 @@ const TOUCH_ACTION = "none";
 const TOUCH_ACTION_ZOOMED = "pan-x pan-y pinch-zoom";
 /** The wheel has been still this long (ms): the zoom is settled. */
 const WHEEL_SETTLE_MS = 150;
+/** A second tap this far (CSS px) from the first still makes a double-tap. */
+export const DOUBLE_TAP_MAX_DISTANCE = 30;
+/** A second tap within this long (ms) makes a double-tap. */
+export const DOUBLE_TAP_DELAY = 250;
 
 /** What attaching needs from `VisualViewport`. */
 type ViewportSource = ViewportLike & EventTarget;
@@ -68,6 +81,16 @@ interface Gesture {
   /** Where the pointer went down, as fractions of the visible element. */
   fractionX: number;
   fractionY: number;
+}
+
+/** A tap waiting to see whether a second one follows. */
+interface HeldTap {
+  action: TapAction | null;
+  /** Client px, and CSS px from the element's top-left. */
+  cx: number;
+  cy: number;
+  x: number;
+  y: number;
 }
 
 interface Point {
@@ -102,6 +125,10 @@ export function attachInput(
   const zones = options.tapZones ?? DEFAULT_TAP_ZONES;
   const document = element.ownerDocument;
   const keyTarget: EventTarget = options.keyTarget ?? document;
+  const doubleTapDelay =
+    options.doubleTap?.enabled === false
+      ? 0
+      : (options.doubleTap?.delay ?? DOUBLE_TAP_DELAY);
 
   // Missing in some environments; then the page is treated as unzoomed.
   const viewport = (document.defaultView?.visualViewport ??
@@ -132,6 +159,10 @@ export function attachInput(
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   /** The touch tap that just ended acted; its compatibility click is unwanted. */
   let tapActed = false;
+  let held: HeldTap | null = null;
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A gesture that may be the second tap is down. */
+  let awaiting = false;
 
   const settle = (): void => {
     if (transform === null) return;
@@ -154,6 +185,16 @@ export function attachInput(
     else options.onMenu?.();
   };
 
+  /** Performs the held tap's action now, if there is one. */
+  const flush = (): void => {
+    clearTimeout(holdTimer);
+    holdTimer = undefined;
+    awaiting = false;
+    const tap = held;
+    held = null;
+    if (tap?.action) perform(tap.action);
+  };
+
   const onKeyDown = (raw: Event): void => {
     const event = raw as KeyboardEvent;
     if (event.defaultPrevented) return;
@@ -165,6 +206,7 @@ export function attachInput(
     if (target?.isContentEditable || closest(event.target, EDITABLE)) return;
 
     event.preventDefault();
+    flush();
     // One press, one move; the preventDefault above still stops scrolling.
     if (event.repeat) return;
     const forward =
@@ -179,6 +221,7 @@ export function attachInput(
       // A second finger on the element starts a pinch; the page itself must
       // not be browser-zoomed, or the browser takes the pinch.
       gesture = null;
+      flush();
       if (pointers.size === 1 && transform !== "pinch" && zoomNow() <= 1) {
         pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         transform = "pinch";
@@ -191,12 +234,26 @@ export function attachInput(
     // A new primary pointer always starts fresh, even if the last one was lost.
     gesture = null;
     tapActed = false;
+    // A lost second gesture never ended: its held tap is due.
+    if (awaiting) flush();
     settle();
     pointers.clear();
-    if (event.button !== 0 || event.defaultPrevented) return;
-    if (closest(event.target, INTERACTIVE)) return;
     const rect = visibleArea(element.getBoundingClientRect(), viewport);
-    if (rect === null) return;
+    if (
+      event.button !== 0 ||
+      event.defaultPrevented ||
+      closest(event.target, INTERACTIVE) ||
+      rect === null
+    ) {
+      flush();
+      return;
+    }
+    if (held !== null) {
+      // This may be the second tap: wait for it to end.
+      clearTimeout(holdTimer);
+      holdTimer = undefined;
+      awaiting = true;
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     gesture = {
       pointerId: event.pointerId,
@@ -253,6 +310,7 @@ export function attachInput(
       exceedsTapSlop(now.x - current.startX, now.y - current.startY, zoomNow())
     ) {
       gesture = null;
+      flush();
       transform = "pan";
       reader.panBy(now.x - current.startX, now.y - current.startY);
       lastCenter = now;
@@ -285,6 +343,24 @@ export function attachInput(
       // A gesture that starts or ends zoomed counts as zoomed.
       Math.max(current.startScale, zoomNow()),
     );
+    const first = held;
+    const touch = current.pointerType === "touch";
+    if (first !== null) {
+      // The second gesture ended: a near tap is a double-tap, else the held
+      // tap acts first and this gesture goes on as usual.
+      const near =
+        kind === "tap" &&
+        Math.hypot(event.clientX - first.cx, event.clientY - first.cy) *
+          zoomNow() <=
+          DOUBLE_TAP_MAX_DISTANCE;
+      if (near && reader.doubleTapAt?.(first.x, first.y)) {
+        held = null;
+        flush();
+        tapActed = touch;
+        return;
+      }
+      flush();
+    }
     if (kind === null) return;
     const direction = reader.readingDirection;
     if (kind === "tap") {
@@ -295,9 +371,19 @@ export function attachInput(
         direction,
       );
       if (action !== null) {
-        tapActed =
-          current.pointerType === "touch" &&
-          (action !== "menu" || options.onMenu !== undefined);
+        tapActed = touch && (action !== "menu" || options.onMenu !== undefined);
+      }
+      const rect = element.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      if (
+        doubleTapDelay > 0 &&
+        reader.doubleTapAt !== undefined &&
+        reader.doubleTapTarget?.(x, y)
+      ) {
+        held = { action, cx: event.clientX, cy: event.clientY, x, y };
+        holdTimer = setTimeout(flush, doubleTapDelay);
+      } else if (action !== null) {
         perform(action);
       }
       return;
@@ -314,10 +400,12 @@ export function attachInput(
       pointers.clear();
       gesture = null;
       settle();
+      flush();
       return;
     }
     if (gesture !== null && event.pointerId === gesture.pointerId) {
       gesture = null;
+      flush();
     } else if (!event.isPrimary) {
       gesture = null;
     }
@@ -337,6 +425,7 @@ export function attachInput(
     // Browser-zoomed: leave the wheel to the browser, as for pinch.
     if (zoomNow() > 1) return;
     event.preventDefault();
+    flush();
     const rect = element.getBoundingClientRect();
     reader.zoomAt(
       event.clientX - rect.left,
@@ -369,6 +458,10 @@ export function attachInput(
     clearTimeout(wheelTimer);
     wheelTimer = undefined;
     tapActed = false;
+    clearTimeout(holdTimer);
+    holdTimer = undefined;
+    held = null;
+    awaiting = false;
     keyTarget.removeEventListener("keydown", onKeyDown);
     element.removeEventListener("touchend", onTouchEnd);
     element.removeEventListener("wheel", onWheel);

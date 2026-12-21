@@ -524,6 +524,169 @@ describe("ghost click", () => {
   });
 });
 
+describe("double-tap", () => {
+  class DtReader extends FakeReader {
+    over = true;
+    doubleTapTarget(x: number, y: number): boolean {
+      this.calls.push(`target ${x} ${y}`);
+      return this.over;
+    }
+    doubleTapAt(x: number, y: number): boolean {
+      this.calls.push(`double ${x} ${y}`);
+      return true;
+    }
+  }
+  const make = (options: Parameters<typeof attachInput>[2] = {}) => {
+    const element = new FakeElement();
+    const reader = new DtReader();
+    const detach = attachInput(
+      element as unknown as HTMLElement,
+      reader,
+      options,
+    );
+    return { element, reader, detach };
+  };
+  const acts = (reader: FakeReader) =>
+    reader.calls.filter((c) => !c.startsWith("target"));
+  const tap = (element: FakeElement, f: [number, number], extra: Props = {}) =>
+    gesture(element, at(...f), at(...f), extra);
+
+  it("holds a tap over a target until the delay passes", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make();
+    tap(element, [0.9, 0.5]);
+    vi.advanceTimersByTime(249);
+    expect(acts(reader)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(acts(reader)).toEqual(["next"]);
+    vi.useRealTimers();
+  });
+
+  it("acts at once when the tap is not over a target", () => {
+    const { element, reader } = make();
+    reader.over = false;
+    tap(element, [0.9, 0.5]);
+    expect(acts(reader)).toEqual(["next"]);
+  });
+
+  it("double-tap on a side zone never turns the page", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make();
+    tap(element, [0.9, 0.5]);
+    vi.advanceTimersByTime(100);
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5));
+    vi.advanceTimersByTime(1000);
+    expect(acts(reader)).toEqual([`double ${0.9 * 300} ${0.5 * 600}`]);
+    vi.useRealTimers();
+  });
+
+  it("performs the held action, then treats a far second tap normally", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make();
+    tap(element, [0.9, 0.5]);
+    tap(element, [0.1, 0.5]);
+    expect(acts(reader)).toEqual(["next"]);
+    vi.advanceTimersByTime(250);
+    expect(acts(reader)).toEqual(["next", "prev"]);
+    vi.useRealTimers();
+  });
+
+  it("performs the held action before a second gesture that is a drag", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make();
+    tap(element, [0.9, 0.5]);
+    gesture(element, at(0.9, 0.5), at(0.2, 0.5));
+    expect(acts(reader)).toEqual(["next", "next"]);
+    vi.advanceTimersByTime(1000);
+    expect(acts(reader)).toEqual(["next", "next"]);
+    vi.useRealTimers();
+  });
+
+  it("performs the held action first on a key press or wheel", () => {
+    vi.useFakeTimers();
+    const a = make();
+    tap(a.element, [0.9, 0.5]);
+    a.element.ownerDocument.fire("keydown", key({ key: "ArrowLeft" }));
+    expect(acts(a.reader)).toEqual(["next", "prev"]);
+    const b = make();
+    tap(b.element, [0.9, 0.5]);
+    b.element.fire("wheel", {
+      deltaY: -100,
+      deltaMode: 0,
+      clientX: 150,
+      clientY: 100,
+    });
+    expect(acts(b.reader)[0]).toBe("next");
+    vi.advanceTimersByTime(1000);
+    expect(acts(b.reader).filter((c) => c === "next")).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it("is off with enabled false, delay 0, or a target without the methods", () => {
+    for (const options of [{ enabled: false }, { delay: 0 }]) {
+      const { element, reader } = make({ doubleTap: options });
+      tap(element, [0.9, 0.5]);
+      expect(acts(reader)).toEqual(["next"]);
+    }
+    const { element, reader } = setup();
+    tap(element, [0.9, 0.5]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("respects a custom delay", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make({ doubleTap: { delay: 400 } });
+    tap(element, [0.9, 0.5]);
+    vi.advanceTimersByTime(399);
+    expect(acts(reader)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(acts(reader)).toEqual(["next"]);
+    vi.useRealTimers();
+  });
+
+  it("starts fresh on a third tap", () => {
+    vi.useFakeTimers();
+    const { element, reader } = make();
+    tap(element, [0.9, 0.5]);
+    tap(element, [0.9, 0.5]);
+    tap(element, [0.9, 0.5]);
+    expect(acts(reader)).toHaveLength(1);
+    vi.advanceTimersByTime(250);
+    expect(acts(reader)).toEqual([`double ${0.9 * 300} ${0.5 * 600}`, "next"]);
+    vi.useRealTimers();
+  });
+
+  it("drops a held tap on detach without performing it", () => {
+    vi.useFakeTimers();
+    const { element, reader, detach } = make();
+    tap(element, [0.9, 0.5]);
+    detach();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(1000);
+    expect(acts(reader)).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it("cancels the ghost click for a held tap and for the double-tap", () => {
+    vi.useFakeTimers();
+    const { element } = make({ onMenu: () => undefined });
+    tap(element, [0.9, 0.5]);
+    expect(element.fire("touchend").defaultPrevented).toBe(true);
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5));
+    expect(element.fire("touchend").defaultPrevented).toBe(true);
+    expect(element.fire("touchend").defaultPrevented).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("leaves the click of a held tap in no zone alone", () => {
+    vi.useFakeTimers();
+    const { element } = make({ tapZones: [] });
+    tap(element, [0.9, 0.5]);
+    expect(element.fire("touchend").defaultPrevented).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
 describe("direction changes", () => {
   it("apply to the next gesture without re-attaching", () => {
     const { element, reader } = setup();
