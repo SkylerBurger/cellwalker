@@ -136,7 +136,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       await previous?.cbz.close().catch(() => undefined);
     },
 
-    applyEdit({ walkthrough }, options) {
+    applyEdit(result, options) {
+      // Edits (pair, split, direction) can leave cells without ids; every
+      // stored cell has a stable one. Returns the same object if none missing.
+      const walkthrough = ensureCellIds(result.walkthrough);
       const state = get();
       // While a book loads, the screen is not editable; a late edit is dropped.
       if (

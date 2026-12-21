@@ -73,6 +73,11 @@ describe("cellRows", () => {
     expect(cellRows(doc, 5)).toEqual([]);
     expect(cellRows(null, 0)).toEqual([]);
   });
+
+  it("throws on a cell without an id", () => {
+    const doc = makeDoc([narrow("p1")], [view(["p1"], [rect(0, 0, 1, 1)])]);
+    expect(() => cellRows(doc, 0)).toThrow(/no id/);
+  });
 });
 
 describe("reorderCell", () => {

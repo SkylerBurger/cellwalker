@@ -30,12 +30,19 @@ export function cellRows(
   viewIndex: number,
 ): CellRow[] {
   const cells = walkthrough?.views[viewIndex]?.cells ?? [];
-  return cells.map((cell, index) => ({
-    id: cell.id ?? `index-${index}`,
-    index,
-    number: index + 1,
-    label: shapeLabel(cell.shape.type),
-  }));
+  return cells.map((cell, index) => {
+    // The store guarantees ids (open and applyEdit fill them); fail loudly
+    // rather than key rows by position, which would break reorder.
+    if (cell.id === undefined) {
+      throw new Error(`Cell ${index} of view ${viewIndex} has no id`);
+    }
+    return {
+      id: cell.id,
+      index,
+      number: index + 1,
+      label: shapeLabel(cell.shape.type),
+    };
+  });
 }
 
 /** Where a cell at `index` ends up when the cell at `from` moves to `to`. */
