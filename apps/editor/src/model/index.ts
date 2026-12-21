@@ -32,3 +32,8 @@ export {
   collectCellIds,
   type RandomBytes,
 } from "./cell-ids.js";
+export {
+  repairDuplicates,
+  type RepairCounts,
+  type RepairResult,
+} from "./repair.js";

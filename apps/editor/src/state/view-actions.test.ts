@@ -33,6 +33,7 @@ function bookOf(walkthrough: Walkthrough, paths: string[]): LoadedBook {
   return {
     cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
     fileName: "b.cbz",
+    file: new Blob(),
     pages: paths.map((path, index) => ({
       path,
       index,

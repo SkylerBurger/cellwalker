@@ -7,6 +7,8 @@ const count = (n: number, one: string, many: string) =>
 export function BookHeader() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
+  const saving = useEditor((s) => s.saving);
+  const save = useEditor((s) => s.save);
   if (!book || !walkthrough) return null;
 
   return (
@@ -19,6 +21,14 @@ export function BookHeader() {
           ? "walkthrough found"
           : "no walkthrough found, started a new one"}
       </p>
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={saving}
+        onClick={() => void save()}
+      >
+        {saving ? "Saving…" : "Save"}
+      </button>
       <OpenButton />
     </header>
   );

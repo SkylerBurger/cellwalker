@@ -19,6 +19,7 @@ function fakeBook(
   return {
     cbz: { pages: [], close } as unknown as Cbz,
     fileName: name,
+    file: new Blob(),
     pages: [],
     sizes: new Map(),
     walkthrough: createWalkthrough(pages),

@@ -13,6 +13,7 @@ function bookOf(name: string): LoadedBook {
   return {
     cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
     fileName: name,
+    file: new Blob(),
     pages: files.map((path, index) => ({
       path,
       index,

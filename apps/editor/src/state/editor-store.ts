@@ -1,8 +1,14 @@
+import { CbzError } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { downloadBlob } from "../book/download.js";
 import type { LoadedBook } from "../book/load-book.js";
 import { describeLoadError } from "../book/messages.js";
-import { ensureCellIds, type EditResult } from "../model/index.js";
+import {
+  ensureCellIds,
+  repairDuplicates,
+  type EditResult,
+} from "../model/index.js";
 
 export interface Notice {
   id: number;
@@ -22,6 +28,8 @@ export interface EditorState {
   selectedView: number;
   /** True once an edit changed the walkthrough since the book was opened. */
   edited: boolean;
+  /** True while Save is writing the CBZ. */
+  saving: boolean;
   notices: Notice[];
   /** The active canvas tool. Kept when a book is opened. */
   tool: Tool;
@@ -46,6 +54,12 @@ export interface EditorActions {
   setTool(tool: Tool): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
   selectCell(index: number | null): void;
+  /**
+   * Writes the walkthrough into the CBZ and downloads it under the original
+   * file name. Clears `edited` if nothing changed meanwhile; failures go to
+   * `showError`. Does nothing without a book or while already saving.
+   */
+  save(): Promise<void>;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
@@ -63,6 +77,8 @@ export type EditorStore = StoreApi<EditorState & EditorActions>;
 
 export interface EditorDeps {
   loadBook(file: File, signal: AbortSignal): Promise<LoadedBook>;
+  /** Hands the saved file to the user. Default: a browser download. */
+  download?(blob: Blob, fileName: string): void;
 }
 
 const clampIndex = (index: number, count: number) =>
@@ -79,6 +95,13 @@ function validCell(
   return cells && index >= 0 && index < cells.length ? index : null;
 }
 
+function describeSaveError(error: unknown): string {
+  if (error instanceof CbzError && error.code === "invalid-walkthrough") {
+    return "The walkthrough is not valid, so it could not be saved.";
+  }
+  return "The file could not be saved. Try again.";
+}
+
 export function createEditorStore(deps: EditorDeps): EditorStore {
   let latest = 0;
   let inFlight: AbortController | undefined;
@@ -91,6 +114,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     walkthrough: null,
     selectedView: 0,
     edited: false,
+    saving: false,
     notices: [],
     tool: "select",
     selectedCell: null,
@@ -121,13 +145,15 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       }
       inFlight = undefined;
       const previous = get().book;
-      // Filling missing cell ids is not a user edit, so `edited` stays false.
+      // Repairing duplicates and filling missing cell ids is not a user edit, so `edited` stays false.
       // `book.walkthrough` stays the as-loaded document.
       set({
         status: "ready",
         error: null,
         book: loaded,
-        walkthrough: ensureCellIds(loaded.walkthrough),
+        walkthrough: ensureCellIds(
+          repairDuplicates(loaded.walkthrough).walkthrough,
+        ),
         selectedView: 0,
         edited: false,
         selectedCell: null,
@@ -177,6 +203,25 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     selectCell(index) {
       const { walkthrough, selectedView } = get();
       set({ selectedCell: validCell(walkthrough, selectedView, index) });
+    },
+
+    async save() {
+      const { book, walkthrough, saving } = get();
+      if (!book || !walkthrough || saving) return;
+      set({ saving: true });
+      try {
+        const blob = await book.cbz.writeWalkthrough(walkthrough);
+        (deps.download ?? downloadBlob)(blob, book.fileName);
+        // Edits made while writing are not in the file, so they stay unsaved.
+        const now = get();
+        if (now.book === book && now.walkthrough === walkthrough) {
+          set({ edited: false });
+        }
+      } catch (error) {
+        set({ error: describeSaveError(error) });
+      } finally {
+        set({ saving: false });
+      }
     },
 
     dismissNotice(id) {

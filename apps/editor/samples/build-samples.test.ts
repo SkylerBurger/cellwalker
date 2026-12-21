@@ -76,7 +76,7 @@ describe("sample comics", () => {
     expect(loaded.walkthrough.views).toHaveLength(6);
     expect(loaded.notices).toEqual([
       "1 part of the walkthrough in this file could not be used and was ignored. Saving will drop it.",
-      "The walkthrough in this file repeats 1 id or page, which may stop it from being saved.",
+      "The walkthrough in this file repeated 1 id or page. It was repaired.",
       "1 page listed in the walkthrough is missing from this file. Views that use it cannot be shown correctly.",
       "1 page has a different size from the walkthrough, so cells may be misaligned.",
     ]);

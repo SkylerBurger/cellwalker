@@ -19,6 +19,8 @@ import {
 
 export interface LoadedBook {
   cbz: Cbz;
+  /** The blob the CBZ was opened from. */
+  file: Blob;
   fileName: string;
   /** Archive pages in reading order. */
   pages: readonly CbzPage[];
@@ -207,6 +209,7 @@ export async function loadBook(
     }
     return {
       cbz,
+      file,
       fileName,
       pages,
       sizes: report.sizes,
