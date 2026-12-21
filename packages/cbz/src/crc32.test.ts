@@ -29,3 +29,42 @@ describe("crc32", () => {
     expect(crc32(data)).toBe(entry!.signature);
   });
 });
+
+describe("crc32 slicing-by-8", () => {
+  // Simple byte-at-a-time reference (bitwise, no tables).
+  function reference(bytes: Uint8Array): number {
+    let c = ~0;
+    for (const b of bytes) {
+      c ^= b;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return ~c >>> 0;
+  }
+  const pseudo = (n: number) => {
+    let x = 12345;
+    return new Uint8Array(n).map(
+      () => ((x = (x * 1103515245 + 12345) >>> 0) >>> 16) & 0xff,
+    );
+  };
+
+  test.each(Array.from({ length: 18 }, (_, n) => n))(
+    "length %i matches reference",
+    (n) => {
+      const bytes = pseudo(n);
+      expect(crc32(bytes)).toBe(reference(bytes));
+    },
+  );
+
+  test("random 1 MiB matches reference", () => {
+    const bytes = pseudo(1 << 20);
+    expect(crc32(bytes)).toBe(reference(bytes));
+  });
+
+  test("works on an unaligned subarray with a prev seed", () => {
+    const bytes = pseudo(1000);
+    const sub = bytes.subarray(3, 997);
+    expect(crc32(sub.subarray(5), crc32(sub.subarray(0, 5)))).toBe(
+      reference(sub),
+    );
+  });
+});
