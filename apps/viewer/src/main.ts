@@ -3,11 +3,8 @@ import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
-import {
-  browserStorage,
-  createPositionStore,
-  planRestore,
-} from "./position-store.js";
+import { browserStorage, createPositionStore } from "./position-store.js";
+import { restorePosition } from "./restore-position.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
@@ -51,7 +48,16 @@ function updateToolbar(): void {
   position.textContent = formatPosition(reader.index, reader.stepCount);
 }
 
+/** Never throws, so a rejected `Reader.load` or `setMode` is not ours. */
 function onEvent(event: ReaderEvent): void {
+  try {
+    handleEvent(event);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
     case "loaded": {
       const notice = fallbackNotice(event.fallback);
@@ -87,24 +93,6 @@ let latestBook: object | null = null;
 
 const reader = new Reader({ canvas, onEvent });
 
-/** Puts the reader back at the book's saved position, then starts saving. */
-async function restorePosition(book: Cbz): Promise<void> {
-  let fingerprint: string;
-  try {
-    fingerprint = await book.fingerprint();
-  } catch {
-    return;
-  }
-  if (latestBook !== book) return;
-  const plan = planRestore(store.get(fingerprint), reader);
-  if (plan) {
-    if (plan.mode) await reader.setMode(plan.mode);
-    if (latestBook !== book) return;
-    reader.goTo(Math.min(plan.index, Math.max(reader.stepCount - 1, 0)));
-  }
-  saver.begin(fingerprint);
-}
-
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
   reader,
@@ -116,7 +104,13 @@ const open = createBookOpener<Cbz>({
     bookName.textContent = file.name;
     document.title = `${file.name} - cellwalker`;
     updateToolbar();
-    void restorePosition(book);
+    void restorePosition({
+      book,
+      reader,
+      store,
+      saver,
+      isCurrent: () => latestBook === book,
+    });
   },
   onError: (error) => {
     if (!(error instanceof CbzError)) console.error(error);

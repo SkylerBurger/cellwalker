@@ -16,20 +16,28 @@ export interface BookOpenerDeps<B extends OpenableBook> {
    * reading position.
    */
   onLoaded?(book: B, file: File): void;
-  /** Called when the file could not be opened; the open book stays as it is. */
+  /**
+   * Called when the file could not be opened (the open book stays as it is), or
+   * when `reader.load` rejected. `Reader.load` adopts the book before it can
+   * reject (it only rethrows errors from the reader's own `onEvent`), so in the
+   * latter case the book is showing and stays open; `onLoaded` is not called.
+   */
   onError?(error: unknown, file: File): void;
 }
 
 /**
  * Returns the function that opens files. A newer open replaces an older one
  * that is still in progress, and the book it replaces is closed once the new
- * one is showing.
+ * one is showing. An open only supersedes older ones once it has a book and
+ * starts loading it: a newer file that fails to open changes nothing.
  */
 export function createBookOpener<B extends OpenableBook>(
   deps: BookOpenerDeps<B>,
 ): (file: File) => Promise<boolean> {
   let current: B | null = null;
   let requests = 0;
+  /** The newest request that reached the load phase. */
+  let loading = 0;
 
   return async (file) => {
     const request = ++requests;
@@ -40,25 +48,31 @@ export function createBookOpener<B extends OpenableBook>(
       if (request === requests) deps.onError?.(error, file);
       return false;
     }
-    if (request !== requests) {
+    if (request < loading) {
       book.close();
       return false;
     }
+    loading = request;
     deps.onLoading?.(book, file);
+    let failure: { error: unknown } | undefined;
     try {
       await deps.reader.load(book);
     } catch (error) {
+      failure = { error };
+    }
+    if (request !== loading) {
+      // A newer book has since been handed to the reader, which dropped this.
       book.close();
-      if (request === requests) deps.onError?.(error, file);
       return false;
     }
-    if (request !== requests) {
-      book.close();
-      return false;
-    }
+    // The reader holds the book even if load rejected, so it is never closed.
     const previous = current;
     current = book;
     previous?.close();
+    if (failure) {
+      deps.onError?.(failure.error, file);
+      return false;
+    }
     deps.onLoaded?.(book, file);
     return true;
   };

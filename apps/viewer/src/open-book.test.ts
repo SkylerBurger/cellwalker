@@ -90,28 +90,139 @@ describe("createBookOpener", () => {
     expect(onLoaded.mock.calls[0]?.[0]).toBe(fast);
   });
 
-  it("closes the new book and reports when the reader fails to load it", async () => {
+  it("keeps the book the reader adopted when load rejects, and closes the previous one", async () => {
+    const first = fakeBook();
     const book = fakeBook();
+    const books = [first, book];
     const error = new Error("boom");
     const onError = vi.fn();
     const onLoaded = vi.fn();
     const onLoading = vi.fn();
+    let calls = 0;
     const open = createBookOpener({
-      openCbz: async () => book,
+      openCbz: async () => books.shift()!,
       reader: {
         load: async () => {
-          throw error;
+          if (++calls === 2) throw error;
         },
       },
       onLoading,
       onLoaded,
       onError,
     });
-    const f = file("a.cbz");
+    await open(file("a.cbz"));
+    const f = file("b.cbz");
     expect(await open(f)).toBe(false);
-    expect(onLoading).toHaveBeenCalledWith(book, f);
-    expect(book.close).toHaveBeenCalledOnce();
+    expect(onLoading).toHaveBeenLastCalledWith(book, f);
+    expect(book.close).not.toHaveBeenCalled();
+    expect(first.close).toHaveBeenCalledOnce();
     expect(onError).toHaveBeenCalledWith(error, f);
-    expect(onLoaded).not.toHaveBeenCalled();
+    expect(onLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an in-flight book when a newer file fails to open", async () => {
+    const shown = fakeBook();
+    const a = fakeBook();
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    const onLoaded = vi.fn();
+    const onError = vi.fn();
+    const error = new CbzError("invalid-zip", "bad");
+    const open = createBookOpener({
+      openCbz: async (f) => {
+        if (f.name === "bad.txt") throw error;
+        return f.name === "shown.cbz" ? shown : a;
+      },
+      reader: {
+        load: async (b) => {
+          if (b === a) await gate;
+        },
+      },
+      onLoaded,
+      onError,
+    });
+    await open(file("shown.cbz"));
+    const loading = open(file("a.cbz"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await open(file("bad.txt"))).toBe(false);
+    expect(onError).toHaveBeenCalledOnce();
+    finish();
+    expect(await loading).toBe(true);
+    expect(a.close).not.toHaveBeenCalled();
+    expect(shown.close).toHaveBeenCalledOnce();
+    expect(onLoaded).toHaveBeenLastCalledWith(a, expect.anything());
+  });
+
+  it("drops an older open that resolves after a newer book has loaded", async () => {
+    const a = fakeBook();
+    const b = fakeBook();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const onLoaded = vi.fn();
+    const open = createBookOpener({
+      openCbz: async (f) => {
+        if (f.name === "b.cbz") await gate;
+        return f.name === "a.cbz" ? a : b;
+      },
+      reader: { load: async () => {} },
+      onLoaded,
+    });
+    const pending = open(file("b.cbz"));
+    expect(await open(file("a.cbz"))).toBe(true);
+    release();
+    // b requested first, a loaded since: b is the stale one.
+    expect(await pending).toBe(false);
+    expect(b.close).toHaveBeenCalled();
+    expect(a.close).not.toHaveBeenCalled();
+  });
+
+  it("completes A when B is requested later and still pending", async () => {
+    const a = fakeBook();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const onLoaded = vi.fn();
+    const open = createBookOpener({
+      openCbz: async (f) => {
+        if (f.name === "b.cbz") await gate;
+        return a;
+      },
+      reader: { load: async () => {} },
+      onLoaded,
+    });
+    const first = open(file("a.cbz"));
+    const second = open(file("b.cbz"));
+    expect(await first).toBe(true);
+    expect(a.close).not.toHaveBeenCalled();
+    release();
+    await second;
+  });
+
+  it("closes a book that a newer load replaced, even if its load failed", async () => {
+    const a = fakeBook();
+    const b = fakeBook();
+    let fail!: () => void;
+    const gate = new Promise<void>(
+      (_, rej) => (fail = () => rej(new Error("x"))),
+    );
+    const onError = vi.fn();
+    const open = createBookOpener({
+      openCbz: async (f) => (f.name === "a.cbz" ? a : b),
+      reader: {
+        load: async (book) => {
+          if (book === a) await gate;
+        },
+      },
+      onError,
+    });
+    const first = open(file("a.cbz"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(await open(file("b.cbz"))).toBe(true);
+    fail();
+    expect(await first).toBe(false);
+    expect(a.close).toHaveBeenCalledOnce();
+    expect(b.close).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
   });
 });

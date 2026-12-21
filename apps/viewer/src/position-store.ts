@@ -102,6 +102,7 @@ export interface RestoreState {
 export interface RestorePlan {
   /** Set this mode first; absent when the reader is already in it. */
   mode?: ReaderMode;
+  /** Clamped only when the mode is unchanged; else clamp after the switch. */
   index: number;
 }
 
@@ -112,6 +113,9 @@ export function planRestore(
 ): RestorePlan | null {
   if (!saved || state.stepCount <= 0) return null;
   if (saved.mode === "guided" && !state.canGuide) return null;
-  const index = Math.min(saved.index, state.stepCount - 1);
-  return saved.mode === state.mode ? { index } : { mode: saved.mode, index };
+  if (saved.mode !== state.mode) {
+    // The step count is the current mode's; the caller clamps after the switch.
+    return { mode: saved.mode, index: saved.index };
+  }
+  return { index: Math.min(saved.index, state.stepCount - 1) };
 }

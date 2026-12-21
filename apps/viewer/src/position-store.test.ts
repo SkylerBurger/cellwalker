@@ -119,6 +119,15 @@ describe("planRestore", () => {
     ).toBeNull();
   });
 
+  it("leaves the index unclamped when the mode switches", () => {
+    expect(
+      planRestore(
+        { mode: "page", index: 30 },
+        { mode: "guided", canGuide: true, stepCount: 12 },
+      ),
+    ).toEqual({ mode: "page", index: 30 });
+  });
+
   it("clamps the index", () => {
     expect(planRestore({ mode: "guided", index: 99 }, state)).toEqual({
       index: 9,
