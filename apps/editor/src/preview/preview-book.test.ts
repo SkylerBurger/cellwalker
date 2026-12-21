@@ -4,7 +4,12 @@ import {
   type Walkthrough,
 } from "@cellwalker/format";
 import { describe, expect, it } from "vitest";
-import { previewBook, previewStartStep } from "./preview-book.js";
+import type { ReaderEvent } from "@cellwalker/player";
+import {
+  previewBook,
+  previewStartStep,
+  selectionFromPosition,
+} from "./preview-book.js";
 
 const box = (x: number) => ({
   shape: { type: "rect" as const, x, y: 0, w: 0.4, h: 1 },
@@ -94,5 +99,40 @@ describe("previewStartStep", () => {
     expect(previewStartStep(source, wt, 0, 9)).toBe(0);
     // A view with a missing page has no steps.
     expect(previewStartStep({ pages: [{ path: "1.png" }] }, wt, 1, 0)).toBe(0);
+  });
+});
+
+describe("selectionFromPosition", () => {
+  const position = (over: Record<string, unknown>) =>
+    ({
+      type: "position",
+      mode: "guided",
+      index: 0,
+      stepCount: 3,
+      viewIndex: 1,
+      cellIndex: 2,
+      files: ["1.png"],
+      step: {},
+      ...over,
+    }) as unknown as ReaderEvent;
+
+  it("gives the view and cell of a cell step", () => {
+    expect(selectionFromPosition(position({}))).toEqual({ view: 1, cell: 2 });
+  });
+
+  it("gives no cell for a full-page step", () => {
+    expect(selectionFromPosition(position({ cellIndex: null }))).toEqual({
+      view: 1,
+      cell: null,
+    });
+  });
+
+  it("ignores page mode", () => {
+    expect(selectionFromPosition(position({ mode: "page" }))).toBeNull();
+  });
+
+  it("ignores events that are not positions", () => {
+    const event = { type: "mode", mode: "guided", stepCount: 3 } as ReaderEvent;
+    expect(selectionFromPosition(event)).toBeNull();
   });
 });

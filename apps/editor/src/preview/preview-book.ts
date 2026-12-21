@@ -1,5 +1,9 @@
 import type { ParseResult, Walkthrough } from "@cellwalker/format";
-import { buildSteps, type ReaderBook } from "@cellwalker/player";
+import {
+  buildSteps,
+  type ReaderBook,
+  type ReaderEvent,
+} from "@cellwalker/player";
 
 /** What the preview needs from the open CBZ; a `Cbz` satisfies it by shape. */
 export type PreviewSource = Omit<ReaderBook, "readWalkthrough">;
@@ -47,4 +51,22 @@ export function previewStartStep(
   }
   const first = steps.findIndex((s) => s.view.viewIndex === viewIndex);
   return first >= 0 ? first : 0;
+}
+
+/** The editor selection a preview position maps to. */
+export interface PreviewSelection {
+  view: number;
+  cell: number | null;
+}
+
+/**
+ * The view and cell a reader event shows, for selecting them in the editor.
+ * Only guided-mode position events count; page mode and every other event
+ * give null. A full-page step has no cell.
+ */
+export function selectionFromPosition(
+  event: ReaderEvent,
+): PreviewSelection | null {
+  if (event.type !== "position" || event.mode !== "guided") return null;
+  return { view: event.viewIndex, cell: event.cellIndex };
 }

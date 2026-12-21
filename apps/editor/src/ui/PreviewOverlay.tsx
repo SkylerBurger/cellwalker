@@ -2,7 +2,12 @@ import { useEffect, useRef } from "react";
 import type { Walkthrough } from "@cellwalker/format";
 import { attachInput, Reader } from "@cellwalker/player";
 import type { LoadedBook } from "../book/load-book.js";
-import { previewBook, previewStartStep } from "../preview/preview-book.js";
+import {
+  previewBook,
+  previewStartStep,
+  selectionFromPosition,
+  type PreviewSelection,
+} from "../preview/preview-book.js";
 
 export interface PreviewRequest {
   book: LoadedBook;
@@ -16,7 +21,8 @@ export interface PreviewRequest {
  * A full-window preview that plays the walkthrough snapshot with the shared
  * player. It is a native modal dialog, so the editor behind it is inert and
  * its keyboard shortcuts stand down (see `modalIsOpen`). Esc and the Close
- * button call `onClose`; load errors call `onError` first.
+ * button call `onClose` with the view and cell last shown; load errors call
+ * `onError` first and close with null.
  */
 export function PreviewOverlay({
   request,
@@ -24,7 +30,7 @@ export function PreviewOverlay({
   onError,
 }: {
   request: PreviewRequest;
-  onClose(): void;
+  onClose(selection: PreviewSelection | null): void;
   onError(message: string): void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -34,6 +40,8 @@ export function PreviewOverlay({
   useEffect(() => {
     handlers.current = { onClose, onError };
   });
+  // The latest guided position; a ref, so stepping does not re-render.
+  const lastSelection = useRef<PreviewSelection | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -43,7 +51,14 @@ export function PreviewOverlay({
     if (!dialog.open) dialog.showModal();
 
     let alive = true;
-    const reader = new Reader({ canvas });
+    lastSelection.current = null;
+    const reader = new Reader({
+      canvas,
+      onEvent: (event) => {
+        const selection = selectionFromPosition(event);
+        if (selection) lastSelection.current = selection;
+      },
+    });
     const applySize = () => {
       const rect = stage.getBoundingClientRect();
       const width = Math.max(0, Math.floor(rect.width * 100) / 100);
@@ -69,7 +84,7 @@ export function PreviewOverlay({
         if (!alive) return;
         const detail = error instanceof Error ? ` ${error.message}` : "";
         handlers.current.onError(`The preview could not be shown.${detail}`);
-        handlers.current.onClose();
+        handlers.current.onClose(null);
       }
     })();
 
@@ -96,7 +111,7 @@ export function PreviewOverlay({
       onCancel={(event) => {
         // Close by unmounting, so the parent stays in charge.
         event.preventDefault();
-        onClose();
+        onClose(lastSelection.current);
       }}
     >
       <div ref={stageRef} className="preview-stage">
@@ -105,7 +120,7 @@ export function PreviewOverlay({
       <button
         type="button"
         className="button preview-close"
-        onClick={onClose}
+        onClick={() => onClose(lastSelection.current)}
         autoFocus
       >
         Close
