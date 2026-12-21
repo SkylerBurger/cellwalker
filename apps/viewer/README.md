@@ -42,7 +42,7 @@ pnpm --filter @cellwalker/viewer pwa-assets
 
 ## Browser support
 
-Reading a CBZ needs the browser's native `DecompressionStream` (and `CompressionStream` in the shared cbz code), which every current browser has. There is no wasm or JS fallback for older browsers. Installing and "Open with" depend on the browser; "Open with" is desktop Chromium only.
+Reading a CBZ needs the browser's native `DecompressionStream` (and `CompressionStream` in the shared cbz code), which every current browser has. There is no wasm or JS fallback for older browsers. Pages must be stored or Deflate-compressed (zip methods 0 and 8), which is what CBZ tools normally write. A page compressed with Deflate64 (method 9), which some archivers use for very large files, shows as a page that can't be displayed; [#50](https://github.com/SkylerBurger/cellwalker/issues/50) tracks a lazy-loaded fallback. Installing and "Open with" depend on the browser; "Open with" is desktop Chromium only.
 
 ## Demo pages
 

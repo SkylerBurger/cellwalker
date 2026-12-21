@@ -48,7 +48,7 @@ cellwalker/
 
 **Multi-platform path:**
 
-- Web: editor + viewer. The viewer is an installable PWA that works offline after the first visit (the service worker precaches the app shell only) and opens local files by picker, drag and drop, or OS "Open with" (desktop Chromium). It remembers the reading position per book in `localStorage`. `cbz` reads zips through zip.js's `zip-core-custom` entry, so deflate relies on the native `DecompressionStream`/`CompressionStream` (all current browsers, no fallback). Hosting only needs Vite `base` ([#47](https://github.com/SkylerBurger/cellwalker/issues/47)).
+- Web: editor + viewer. The viewer is an installable PWA that works offline after the first visit (the service worker precaches the app shell only) and opens local files by picker, drag and drop, or OS "Open with" (desktop Chromium). It remembers the reading position per book in `localStorage`. `cbz` reads zips through zip.js's `zip-core-custom` entry, so deflate relies on the native `DecompressionStream`/`CompressionStream` (all current browsers, no fallback); pages must be stored or Deflate, not Deflate64 ([#50](https://github.com/SkylerBurger/cellwalker/issues/50)). Hosting only needs Vite `base` ([#47](https://github.com/SkylerBurger/cellwalker/issues/47)).
 - Mobile: wrap the viewer with Capacitor first (reuses the web code). Native apps later can use the spec directly.
 - Desktop: Tauri wrapper for the editor if file-system integration is needed.
 
