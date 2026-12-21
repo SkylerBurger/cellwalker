@@ -1,5 +1,5 @@
 import type { Walkthrough } from "@cellwalker/format";
-import { screenToView } from "@cellwalker/geometry";
+import { screenToView, viewToScreen } from "@cellwalker/geometry";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import type { Easing } from "./easing.js";
@@ -33,7 +33,31 @@ export type PlayerEvent =
    */
   | { type: "boundary"; edge: "start" | "end" }
   /** The reader's zoom changed, as a multiple of the fit (1 is fit). */
-  | { type: "zoom"; factor: number };
+  | { type: "zoom"; factor: number }
+  /**
+   * The camera started moving (a transition began), so `restingTransform` is
+   * null until the next `camera-settled`.
+   */
+  | { type: "camera-moving" }
+  /**
+   * The camera is at rest and the transform `restingTransform` returns is new:
+   * after the first draw, a transition, a jump, a zoom, pan or resize.
+   */
+  | { type: "camera-settled" };
+
+/**
+ * The camera on screen at rest, in CSS px from the canvas top-left (the space
+ * `Player.screenToView` takes). Valid until the next `camera-moving` or
+ * `camera-settled` event.
+ */
+export interface ViewTransform {
+  /** Maps a point in the shown step's view space to screen. */
+  viewToScreen(point: Point): Point;
+  /** Maps a screen point to the shown step's view space. */
+  screenToView(point: Point): Point;
+  /** Screen pixels per view unit. */
+  zoom: number;
+}
 
 /** Time and frame scheduling; the defaults are the browser's. */
 export interface Clock {
@@ -95,7 +119,8 @@ function isSize(value: number): boolean {
  * consistent, so a callback may call any method.
  */
 export class Player {
-  private readonly stepList: Step[];
+  private stepList: Step[];
+  private readonly missingFiles: ReadonlySet<string> | undefined;
   private readonly renderer: Renderer;
   private readonly cache: PageCache;
   private readonly clock: Clock;
@@ -128,12 +153,15 @@ export class Player {
   private planDirty = true;
   private needsDraw = false;
   private destroyed = false;
+  /** What the host was last told about the camera: moving, or a settled key. */
+  private cameraState: string | null = null;
   private readonly queue: PlayerEvent[] = [];
   private flushing = false;
 
   constructor(options: PlayerOptions) {
+    this.missingFiles = options.missingFiles;
     this.stepList = buildSteps(options.walkthrough, {
-      missingFiles: options.missingFiles,
+      missingFiles: this.missingFiles,
     });
     const start = options.startIndex ?? 0;
     if (
@@ -257,8 +285,64 @@ export class Player {
    * against the view's extent.
    */
   screenToView(point: Point): Point | null {
+    return this.restingTransform()?.screenToView(point) ?? null;
+  }
+
+  /**
+   * The camera on screen at rest (the zoomed one if zoomed), or null while a
+   * transition runs, before the first step is shown, or while hidden. It is a
+   * snapshot: ask again after `camera-settled`.
+   */
+  restingTransform(): ViewTransform | null {
     const view = this.zoomView();
-    return view ? screenToView(view.camera, view.viewport, point) : null;
+    if (!view) return null;
+    const { camera, viewport } = view;
+    return {
+      viewToScreen: (point) => viewToScreen(camera, viewport, point),
+      screenToView: (point) => screenToView(camera, viewport, point),
+      zoom: camera.zoom,
+    };
+  }
+
+  /**
+   * Replaces the walkthrough and shows step `stepIndex` of it at once, with no
+   * transition and no page reload (pages are kept by file). Emits
+   * `camera-settled`. With nothing shown yet, only the steps are replaced.
+   * @throws RangeError if `stepIndex` is not a step index of the new steps.
+   */
+  replaceWalkthrough(walkthrough: Walkthrough, stepIndex: number): void {
+    if (this.destroyed) return;
+    const steps = buildSteps(walkthrough, { missingFiles: this.missingFiles });
+    if (
+      !Number.isInteger(stepIndex) ||
+      stepIndex < 0 ||
+      stepIndex >= steps.length
+    ) {
+      throw new RangeError("stepIndex is not a step index");
+    }
+    this.stepList = steps;
+    if (this.current === null) {
+      // Nothing shown: keep waiting for the first step, at its new place.
+      if (this.pending !== null) {
+        this.pending = Math.min(this.pending, steps.length - 1);
+      }
+      this.anchor = Math.min(this.anchor, steps.length - 1);
+      this.planDirty = true;
+      this.needsDraw = true;
+      this.commit();
+      return;
+    }
+    this.cancelFrame();
+    this.motion = null;
+    // Always tell the host, even if the camera happens to be the same.
+    this.cameraState = null;
+    this.dropZoom();
+    this.rest = steps[stepIndex]!;
+    this.current = stepIndex;
+    this.pending = null;
+    this.planDirty = true;
+    this.needsDraw = true;
+    this.commit();
   }
 
   /** Returns to the fit camera. */
@@ -266,6 +350,7 @@ export class Player {
     this.dropZoom();
     this.needsDraw = true;
     this.present();
+    this.syncCamera();
     this.flush();
   }
 
@@ -356,6 +441,7 @@ export class Player {
     const after = this.zoom;
     if (after !== before) this.queue.push({ type: "zoom", factor: after });
     this.present();
+    this.syncCamera();
     this.flush();
   }
 
@@ -388,7 +474,38 @@ export class Player {
   private commit(): void {
     this.settle();
     this.present();
+    this.syncCamera();
     this.flush();
+  }
+
+  /** Queues `camera-moving` or `camera-settled` when the camera state changed. */
+  private syncCamera(): void {
+    if (this.destroyed) return;
+    let state: string | null = null;
+    if (this.motion) {
+      state = "moving";
+    } else {
+      const view = this.zoomView();
+      if (view) {
+        const { camera, viewport } = view;
+        state = [
+          camera.center[0],
+          camera.center[1],
+          camera.zoom,
+          viewport.width,
+          viewport.height,
+          this.current,
+          this.rest?.bounds.x,
+          this.rest?.bounds.y,
+          this.rest?.bounds.w,
+          this.rest?.bounds.h,
+        ].join(",");
+      }
+    }
+    if (state === this.cameraState) return;
+    this.cameraState = state;
+    if (state === "moving") this.queue.push({ type: "camera-moving" });
+    else if (state !== null) this.queue.push({ type: "camera-settled" });
   }
 
   private pageChanged(file: string): void {

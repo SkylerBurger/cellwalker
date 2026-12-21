@@ -16,7 +16,12 @@ import {
 } from "./mode-position.js";
 import { cellAt } from "./hit-test.js";
 import { buildPageWalkthrough } from "./page-walkthrough.js";
-import { Player, type PlayerEvent, type PlayerOptions } from "./player.js";
+import {
+  Player,
+  type PlayerEvent,
+  type PlayerOptions,
+  type ViewTransform,
+} from "./player.js";
 import type { Renderer } from "./renderer.js";
 import { buildSteps, type Step } from "./steps.js";
 
@@ -467,6 +472,41 @@ export class Reader {
   /** @throws RangeError if `stepIndex` is not a step index of the open book. */
   goTo(stepIndex: number): void {
     this.player?.goTo(stepIndex);
+  }
+
+  /** As `Player.restingTransform`. Null with no player. */
+  restingTransform(): ViewTransform | null {
+    return this.player?.restingTransform() ?? null;
+  }
+
+  /**
+   * Swaps in an edited walkthrough for the open book without reloading its
+   * pages. In guided mode the player shows step `stepIndex` of it at once, with
+   * no transition, and emits `camera-settled` (as `Player.replaceWalkthrough`).
+   * In page mode only the book's walkthrough is replaced, for the next switch
+   * to guided mode. Does nothing with no open book.
+   * @throws RangeError if `stepIndex` is not a step index of the new
+   *   walkthrough; nothing changes then.
+   */
+  replaceWalkthrough(walkthrough: Walkthrough, stepIndex: number): void {
+    const { open } = this;
+    if (this.destroyed || !open) return;
+    const steps = buildSteps(walkthrough, {
+      missingFiles: open.missingFiles,
+    });
+    if (
+      !Number.isInteger(stepIndex) ||
+      stepIndex < 0 ||
+      stepIndex >= steps.length
+    ) {
+      throw new RangeError("stepIndex is not a step index");
+    }
+    open.walkthrough = walkthrough;
+    open.steps = steps;
+    open.departure = undefined;
+    if (this.modeValue !== "guided") return;
+    this.stepCountValue = steps.length;
+    this.player?.replaceWalkthrough(walkthrough, stepIndex);
   }
 
   /**

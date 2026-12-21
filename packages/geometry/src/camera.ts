@@ -77,3 +77,20 @@ export function screenToView(
     center[1] + (point[1] - viewport.height / 2) / zoom,
   ];
 }
+
+/**
+ * Maps a view-space point to screen space; the inverse of `screenToView`.
+ *
+ * The result is in CSS pixels relative to the viewport's top-left corner.
+ */
+export function viewToScreen(
+  camera: Camera,
+  viewport: Viewport,
+  point: Point,
+): Point {
+  const { center, zoom } = camera;
+  return [
+    viewport.width / 2 + (point[0] - center[0]) * zoom,
+    viewport.height / 2 + (point[1] - center[1]) * zoom,
+  ];
+}
