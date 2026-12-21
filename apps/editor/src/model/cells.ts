@@ -85,3 +85,24 @@ export function removeCell(
     1,
   );
 }
+
+/**
+ * Moves the cell at `from` so it ends up at index `to` (array-move
+ * semantics), keeping the cell object as-is. One edit, however far it moves.
+ */
+export function moveCell(
+  doc: Walkthrough,
+  viewIndex: number,
+  from: number,
+  to: number,
+): EditResult {
+  const view = viewAt(doc, viewIndex);
+  const cell = cellAt(view, viewIndex, from);
+  cellAt(view, viewIndex, to);
+  if (from === to) {
+    return { walkthrough: doc, removedCells: 0, droppedSettings: 0 };
+  }
+  const cells = view.cells.filter((_, i) => i !== from);
+  cells.splice(to, 0, cell);
+  return withCells(doc, viewIndex, cells, 0);
+}
