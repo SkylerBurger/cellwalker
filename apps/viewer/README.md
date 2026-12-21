@@ -18,7 +18,7 @@ The service worker is disabled in dev. To test offline and install behavior, bui
 - **Drag and drop**: drop a `.cbz` onto the window.
 - **Open with**: once the app is installed, the OS can open `.cbz` files with it (`file_handlers` plus `launchQueue`). This works in desktop Chromium only.
 
-A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current position.
+While a book opens, a splash shows the name "cellwalker", a spinner and "Measuring pages n/total" as the reader reads every page's size, then the book appears. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current position.
 
 ## Reading position
 
