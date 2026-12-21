@@ -21,6 +21,7 @@ import type { ParseResult, Walkthrough } from "@cellwalker/format";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
+import { crc32 } from "./crc32.js";
 import { locateStoredData } from "./stored.js";
 import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
@@ -278,6 +279,16 @@ export async function openCbz(
       );
     if (entry.uncompressedSize > maxPageBytes) throw tooLarge();
 
+    if (
+      !entry.encrypted &&
+      entry.compressionMethod === 0 &&
+      entry.compressedSize === entry.uncompressedSize &&
+      entry.signature !== undefined
+    ) {
+      const fast = await readStoredChunks(path, entry);
+      if (fast !== "fallback") return fast;
+    }
+
     const chunks: Uint8Array[] = [];
     let total = 0;
     let exceeded = false;
@@ -306,6 +317,47 @@ export async function openCbz(
     }
     if (exceeded) throw tooLarge();
     return chunks;
+  }
+
+  /**
+   * Stored entries: one direct read of the data range plus our own CRC-32
+   * check, which skips the zip.js stream pipeline. The bytes stay in memory
+   * on purpose (no lazy slice of the archive), so a page survives the file
+   * changing on disk. Anything unexpected falls back to streaming; a CRC
+   * mismatch does not.
+   */
+  async function readStoredChunks(
+    path: string,
+    entry: FileEntry,
+  ): Promise<Uint8Array[] | "fallback"> {
+    const located = await locateStoredData(
+      blob,
+      {
+        offset: entry.offset,
+        compressionMethod: entry.compressionMethod,
+        compressedSize: entry.compressedSize,
+      },
+      0,
+    );
+    if (located === undefined) return "fallback";
+    const size = entry.uncompressedSize;
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(
+        await blob
+          .slice(located.dataStart, located.dataStart + size)
+          .arrayBuffer(),
+      );
+    } catch {
+      return "fallback";
+    }
+    if (bytes.length !== size) return "fallback";
+    if (crc32(bytes) !== (entry.signature ?? 0) >>> 0) {
+      throw new CbzError("corrupt-page", `Could not read page "${path}"`, {
+        cause: new Error("CRC-32 mismatch"),
+      });
+    }
+    return [bytes];
   }
 
   async function readWalkthrough(): Promise<ParseResult | undefined> {

@@ -45,6 +45,18 @@ describe("walkthrough entry", () => {
     await cbz.close();
   });
 
+  test("a stored entry parses", async () => {
+    const cbz = await openCbz(
+      await makeCbz(
+        [{ path: "001.jpg" }, { path: "walkthrough.json", data: validText }],
+        { compress: false },
+      ),
+    );
+    const result = await cbz.readWalkthrough();
+    expect(result?.ok).toBe(true);
+    await cbz.close();
+  });
+
   test("invalid JSON gives a failure result", async () => {
     const cbz = await openCbz(
       await makeCbz([{ path: "walkthrough.json", data: "{ nope" }]),
