@@ -57,6 +57,16 @@ export interface Cbz {
    */
   readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
   /**
+   * A stable identity for the book's pages: the lowercase hex SHA-256 of a
+   * canonical text listing every page in `pages` (never `walkthrough.json` or
+   * other files) as `path`, uncompressed size and CRC-32, sorted by path. Read
+   * from the central directory only; no page bytes are read. Writing a
+   * walkthrough does not change it; renaming, adding or removing a page, or
+   * changing a page's bytes does. An entry with no CRC-32 in the directory
+   * contributes its size only. Rejects with `closed`.
+   */
+  fingerprint(): Promise<string>;
+  /**
    * True if the archive has a file entry at the root whose name is
    * `walkthrough.json` under ASCII case folding (spec 2.1). Nested names do
    * not count. Safe to call after `close()`.
@@ -364,6 +374,21 @@ export async function openCbz(
     }
   }
 
+  async function fingerprint(): Promise<string> {
+    if (closed) throw new CbzError("closed", "CBZ is closed");
+    // Same set as `pages`: image entries only, so walkthrough.json is excluded.
+    const lines = [...entriesByPath.values()]
+      .sort((a, b) => (a.filename < b.filename ? -1 : 1))
+      .map((entry) => {
+        const crc =
+          entry.signature === undefined
+            ? "-"
+            : entry.signature.toString(16).padStart(8, "0");
+        return `${entry.filename}\t${entry.uncompressedSize}\t${crc}`;
+      });
+    return sha256Hex(new TextEncoder().encode(`cbz-fp-1\n${lines.join("\n")}`));
+  }
+
   async function hashPage(page: CbzPage | string): Promise<string> {
     return sha256Hex(await readPage(page));
   }
@@ -426,6 +451,7 @@ export async function openCbz(
     readPage,
     readPageSize,
     hashPage,
+    fingerprint,
     hasWalkthrough: () => walkthroughEntry !== undefined,
     readWalkthrough,
     writeWalkthrough,

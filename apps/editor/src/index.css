@@ -79,6 +79,11 @@ h1 {
   margin: 0;
 }
 
+.banner-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .banner-error {
   background: color-mix(in srgb, #dc2626 18%, transparent);
 }

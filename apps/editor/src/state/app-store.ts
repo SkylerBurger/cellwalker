@@ -1,4 +1,5 @@
 import { useStore } from "zustand";
+import { openDraftStore } from "../autosave/draft-store.js";
 import { loadBook } from "../book/load-book.js";
 import {
   createEditorStore,
@@ -9,6 +10,7 @@ import {
 /** The one store the app uses. */
 export const editorStore = createEditorStore({
   loadBook: (file, signal) => loadBook(file, file.name, { signal }),
+  drafts: openDraftStore(),
 });
 
 export function useEditor<T>(
