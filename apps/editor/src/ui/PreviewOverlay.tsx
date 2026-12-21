@@ -54,6 +54,8 @@ export function PreviewOverlay({
     lastSelection.current = null;
     const reader = new Reader({
       canvas,
+      // A preview never switches to page mode, so it need not read every size.
+      measureAtLoad: false,
       onEvent: (event) => {
         const selection = selectionFromPosition(event);
         if (selection) lastSelection.current = selection;

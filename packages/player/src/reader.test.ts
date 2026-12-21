@@ -1763,3 +1763,47 @@ describe("measuring page sizes at load", () => {
     expect(h.reader.stepCount).toBe(1);
   });
 });
+
+describe("measureAtLoad: false", () => {
+  it("loads a guided book without reading any sizes", async () => {
+    const b = guidedBook();
+    const h = makeReader({ measureAtLoad: false });
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    expect(h.reader.mode).toBe("guided");
+    expect(b.sizeCalls).toEqual([]);
+    expect(h.events.some((e) => e.type === "measuring")).toBe(false);
+    expect(h.types()[0]).toBe("loaded");
+  });
+
+  it("reads the sizes at the first switch to page mode", async () => {
+    const b = guidedBook({
+      size: (p) =>
+        p === "p2"
+          ? Promise.reject(new Error("bad header"))
+          : Promise.resolve({ width: 1000, height: 2000 }),
+    });
+    const h = makeReader({ measureAtLoad: false });
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    await settle();
+    await h.reader.setMode("page");
+    await settle();
+    expect(b.sizeCalls).toHaveLength(BOOK_PAGES.length);
+    expect(h.reader.mode).toBe("page");
+    expect(h.events.some((e) => e.type === "measuring")).toBe(false);
+    expect(
+      h.events.filter((e) => e.type === "page-skipped").map((e) => e.file),
+    ).toEqual(["p2"]);
+  });
+
+  it("still reads sizes before loaded for a page-mode book", async () => {
+    const { book, sizeCalls } = makeBook();
+    const h = makeReader({ measureAtLoad: false });
+    await h.reader.load(book);
+    expect(sizeCalls).toHaveLength(3);
+    expect(h.reader.mode).toBe("page");
+    expect(h.types()).toEqual(["loaded"]);
+    expect(h.events[0]).toEqual({ type: "measuring", done: 0, total: 3 });
+  });
+});
