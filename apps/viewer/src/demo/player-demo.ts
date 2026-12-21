@@ -485,13 +485,25 @@ nextButton.addEventListener("click", () => userMove(1));
 
 // --- input -----------------------------------------------------------------------
 
-/** What the input drives: user moves, which also stop auto-play. */
+/** What the input drives: user moves and zooms, which also stop auto-play. */
 const inputTarget: InputTarget = {
   next: () => userMove(1),
   prev: () => userMove(-1),
   get readingDirection() {
     return reader.readingDirection;
   },
+  get zoom() {
+    return reader.zoom;
+  },
+  zoomAt: (x, y, factor) => {
+    stopAuto();
+    reader.zoomAt(x, y, factor);
+  },
+  panBy: (dx, dy) => {
+    stopAuto();
+    reader.panBy(dx, dy);
+  },
+  settleZoom: () => reader.settleZoom(),
 };
 
 function onMenu(): void {
