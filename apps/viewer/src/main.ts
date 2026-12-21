@@ -10,6 +10,7 @@ import {
   PAGE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
+  measuringLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
@@ -29,6 +30,8 @@ const bookName = el("book-name");
 const modeButton = el<HTMLButtonElement>("mode-button");
 const position = el("position");
 const emptyState = el("empty-state");
+const loadingState = el("loading-state");
+const loadingCount = el("loading-count");
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 
@@ -39,6 +42,32 @@ function showMessage(text: string, tone: "info" | "error" = "info"): void {
   message.hidden = false;
   clearTimeout(messageTimer);
   messageTimer = setTimeout(() => (message.hidden = true), 6000);
+}
+
+/** What the splash covered, to put back when it goes away. */
+let covered: { toolbar: boolean; emptyState: boolean } | null = null;
+/** Opens that have started and not yet settled. The splash is up while any. */
+let pendingOpens = 0;
+
+function showLoading(): void {
+  if (covered === null) {
+    covered = {
+      toolbar: toolbar.hasAttribute("hidden"),
+      emptyState: emptyState.hasAttribute("hidden"),
+    };
+    loadingCount.textContent = measuringLabel(0, 0);
+  }
+  toolbar.hidden = true;
+  emptyState.hidden = true;
+  loadingState.hidden = false;
+}
+
+function hideLoading(): void {
+  loadingState.hidden = true;
+  if (covered === null) return;
+  toolbar.hidden = covered.toolbar;
+  emptyState.hidden = covered.emptyState;
+  covered = null;
 }
 
 function updateToolbar(): void {
@@ -59,7 +88,13 @@ function onEvent(event: ReaderEvent): void {
 
 function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
+    case "measuring":
+      if (covered !== null) {
+        loadingCount.textContent = measuringLabel(event.done, event.total);
+      }
+      break;
     case "loaded": {
+      hideLoading();
       const notice = fallbackNotice(event.fallback);
       if (event.stepCount === 0) showMessage(EMPTY_BOOK_MESSAGE, "error");
       else {
@@ -97,6 +132,7 @@ const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
   reader,
   onLoading: (book) => {
+    showLoading();
     latestBook = book;
     saver.suspend();
   },
@@ -118,7 +154,22 @@ const open = createBookOpener<Cbz>({
   },
 });
 
-listenForLaunchedFiles((file) => open(file));
+/**
+ * Opens a file behind the splash, which covers `openCbz` as well as measuring.
+ * It stays up until every open in flight has settled, so a newer open does not
+ * leave it in the wrong state; a `loaded` event also takes it down.
+ */
+async function openWithSplash(file: File): Promise<boolean> {
+  pendingOpens++;
+  showLoading();
+  try {
+    return await open(file);
+  } finally {
+    if (--pendingOpens === 0) hideLoading();
+  }
+}
+
+listenForLaunchedFiles((file) => openWithSplash(file));
 
 function resize(): void {
   reader.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
@@ -143,7 +194,7 @@ el("open-comic").addEventListener("click", chooseFile);
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   fileInput.value = "";
-  if (file) void open(file);
+  if (file) void openWithSplash(file);
 });
 
 document.addEventListener("dragover", (e) => {
@@ -157,7 +208,7 @@ document.addEventListener("drop", (e) => {
   e.preventDefault();
   document.body.classList.remove("dragging");
   const file = e.dataTransfer?.files[0];
-  if (file) void open(file);
+  if (file) void openWithSplash(file);
 });
 
 window.addEventListener("pagehide", () => saver.flush());
