@@ -1,8 +1,12 @@
 import type { Cbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
+import { updateCellShape } from "../model/index.js";
 import { makeDoc, narrow, rect, view } from "../model/test-helpers.js";
-import { selectionFromPosition } from "../preview/preview-book.js";
+import {
+  selectionFromPosition,
+  shouldRestoreSelection,
+} from "../preview/preview-book.js";
 import { createEditorStore } from "./editor-store.js";
 
 const doc = makeDoc(["a", "b"].map(narrow), [
@@ -75,5 +79,76 @@ describe("applying a preview selection", () => {
       selectedView: 1,
       selectedCell: null,
     });
+  });
+});
+
+describe("closing a preview after an edit made in it", () => {
+  it("restores the selection and undoes exactly that edit", async () => {
+    const store = await openStore();
+    const book = store.getState().book;
+    const opened = store.getState().walkthrough!;
+    store.getState().selectCell(0);
+    store.getState().openPreview();
+    // A drag in Preview commits like this.
+    const result = updateCellShape(opened, 1, 1, {
+      type: "rect",
+      x: 0.5,
+      y: 0,
+      w: 0.4,
+      h: 0.4,
+    });
+    store.getState().applyEdit(result);
+    const lastShown = store.getState().walkthrough!;
+    expect(lastShown).not.toBe(opened);
+
+    store.getState().closePreview();
+    const state = store.getState();
+    expect(state.previewOpen).toBe(false);
+    const selection = { view: 1, cell: 1 };
+    expect(shouldRestoreSelection(selection, book, state, lastShown)).toBe(
+      true,
+    );
+    apply(store, selection);
+    expect(store.getState()).toMatchObject({
+      selectedView: 1,
+      selectedCell: 1,
+    });
+
+    store.getState().undo();
+    expect(store.getState().walkthrough).toBe(opened);
+  });
+
+  it("does not restore when the walkthrough changed elsewhere", async () => {
+    const store = await openStore();
+    const opened = store.getState().walkthrough!;
+    store.getState().openPreview();
+    store.getState().applyEdit(
+      updateCellShape(opened, 1, 1, {
+        type: "rect",
+        x: 0,
+        y: 0,
+        w: 0.2,
+        h: 0.2,
+      }),
+    );
+    const lastShown = store.getState().walkthrough!;
+    store.getState().applyEdit(
+      updateCellShape(lastShown, 0, 0, {
+        type: "rect",
+        x: 0,
+        y: 0,
+        w: 0.3,
+        h: 0.3,
+      }),
+    );
+    store.getState().closePreview();
+    expect(
+      shouldRestoreSelection(
+        { view: 1, cell: 1 },
+        store.getState().book,
+        store.getState(),
+        lastShown,
+      ),
+    ).toBe(false);
   });
 });

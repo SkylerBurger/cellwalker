@@ -7,8 +7,11 @@ import { describe, expect, it } from "vitest";
 import type { ReaderEvent } from "@cellwalker/player";
 import {
   previewBook,
+  previewChrome,
+  previewEditTarget,
   previewStartStep,
   selectionFromPosition,
+  shouldRestoreSelection,
 } from "./preview-book.js";
 
 const box = (x: number) => ({
@@ -134,5 +137,132 @@ describe("selectionFromPosition", () => {
   it("ignores events that are not positions", () => {
     const event = { type: "mode", mode: "guided", stepCount: 3 } as ReaderEvent;
     expect(selectionFromPosition(event)).toBeNull();
+  });
+});
+
+describe("previewEditTarget", () => {
+  const poly = (wt: Walkthrough) => {
+    (wt.views[0]!.cells as unknown[])[1] = {
+      id: "a2",
+      shape: {
+        type: "polygon",
+        points: [
+          [0, 0],
+          [0.4, 0],
+          [0.2, 1],
+        ],
+      },
+    };
+    return wt;
+  };
+
+  it("finds the rect cell, its step and the view width", () => {
+    const wt = make("before");
+    const t = previewEditTarget(source, wt, { view: 0, cell: 1 });
+    expect(t).toMatchObject({ viewIndex: 0, cellIndex: 1, stepIndex: 2 });
+    expect(t?.shape.type).toBe("rect");
+    expect(t?.viewWidth).toBeGreaterThan(0);
+  });
+
+  it("finds a polygon cell", () => {
+    const t = previewEditTarget(source, poly(make()), { view: 0, cell: 1 });
+    expect(t?.shape.type).toBe("polygon");
+    expect(t?.stepIndex).toBe(1);
+  });
+
+  it("gives null with no cell, a full cell, or no such cell or step", () => {
+    const wt = make();
+    (wt.views[1]!.cells as unknown[])[0] = {
+      id: "b1",
+      shape: { type: "full" },
+    };
+    expect(previewEditTarget(source, wt, null)).toBeNull();
+    expect(previewEditTarget(source, wt, { view: 0, cell: null })).toBeNull();
+    expect(previewEditTarget(source, wt, { view: 1, cell: 0 })).toBeNull();
+    expect(previewEditTarget(source, wt, { view: 0, cell: 9 })).toBeNull();
+    expect(previewEditTarget(source, wt, { view: 9, cell: 0 })).toBeNull();
+    expect(
+      previewEditTarget({ pages: [{ path: "2.png" }] }, wt, {
+        view: 0,
+        cell: 0,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("shouldRestoreSelection", () => {
+  const book = {};
+  const opened = make();
+  const edited = make();
+  const sel = { view: 0, cell: 1 };
+
+  it("restores when the walkthrough is unchanged", () => {
+    expect(
+      shouldRestoreSelection(sel, book, { book, walkthrough: opened }, opened),
+    ).toBe(true);
+  });
+
+  it("restores when the editor holds what Preview's own edit produced", () => {
+    expect(
+      shouldRestoreSelection(sel, book, { book, walkthrough: edited }, edited),
+    ).toBe(true);
+  });
+
+  it("skips when the walkthrough changed by other means", () => {
+    expect(
+      shouldRestoreSelection(sel, book, { book, walkthrough: make() }, edited),
+    ).toBe(false);
+    expect(
+      shouldRestoreSelection(sel, book, { book, walkthrough: opened }, edited),
+    ).toBe(false);
+    expect(
+      shouldRestoreSelection(sel, book, { book, walkthrough: null }, opened),
+    ).toBe(false);
+  });
+
+  it("skips when the book changed", () => {
+    expect(
+      shouldRestoreSelection(
+        sel,
+        book,
+        { book: {}, walkthrough: opened },
+        opened,
+      ),
+    ).toBe(false);
+  });
+
+  it("skips with no selection", () => {
+    expect(
+      shouldRestoreSelection(null, book, { book, walkthrough: opened }, opened),
+    ).toBe(false);
+  });
+});
+
+describe("previewChrome", () => {
+  const bools = [false, true];
+  for (const editing of bools)
+    for (const editable of bools)
+      for (const dragging of bools) {
+        it(`editing=${editing} editable=${editable} dragging=${dragging}`, () => {
+          expect(previewChrome({ editing, editable, dragging })).toEqual({
+            toggleLabel: editing ? "Done" : editable ? "Edit shape" : null,
+            showClose: !editing,
+            escAction: dragging
+              ? "cancel-drag"
+              : editing
+                ? "exit-edit"
+                : "close",
+          });
+        });
+      }
+
+  it("keeps Done on a non-editable cell and hides Close", () => {
+    expect(
+      previewChrome({ editing: true, editable: false, dragging: false }),
+    ).toEqual({
+      toggleLabel: "Done",
+      showClose: false,
+      escAction: "exit-edit",
+    });
   });
 });

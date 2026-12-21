@@ -852,10 +852,54 @@ h1 {
   display: block;
 }
 
-.preview-close {
+.preview-actions {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.preview-edit-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.preview-edit-layer polygon {
+  fill: none;
+}
+
+.preview-edit-halo {
+  stroke: rgb(0 0 0 / 70%);
+  stroke-width: 5px;
+}
+
+.preview-edit-line {
+  stroke: #ffd400;
+  stroke-width: 2px;
+}
+
+.preview-edit-handle {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.preview-edit-hit {
+  fill: transparent;
+  pointer-events: fill;
+  cursor: move;
+  touch-action: none;
+}
+
+.preview-actions [hidden] {
+  display: none;
+}
+
+.preview-button {
   background: rgb(0 0 0 / 60%);
   color: #fff;
   border-color: rgb(255 255 255 / 50%);

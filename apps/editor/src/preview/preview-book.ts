@@ -1,4 +1,4 @@
-import type { ParseResult, Walkthrough } from "@cellwalker/format";
+import type { ParseResult, Shape, Walkthrough } from "@cellwalker/format";
 import {
   buildSteps,
   type ReaderBook,
@@ -69,4 +69,96 @@ export function selectionFromPosition(
 ): PreviewSelection | null {
   if (event.type !== "position" || event.mode !== "guided") return null;
   return { view: event.viewIndex, cell: event.cellIndex };
+}
+
+/** The cell Preview can edit now: where it is, and the shape to edit. */
+export interface PreviewEditTarget {
+  viewIndex: number;
+  cellIndex: number;
+  /** The reader step of this cell in the walkthrough the target was read from. */
+  stepIndex: number;
+  /** The view's layout width, for clamping a drag. */
+  viewWidth: number;
+  shape: Shape;
+}
+
+/**
+ * The cell at `selection` in `walkthrough` if it has a polygon or rect shape
+ * and a reader step, else null (no cell, a full-view cell, or no such step).
+ * The step index comes from the player's own step builder, so it can go
+ * straight to `Reader.replaceWalkthrough` for the same cell.
+ */
+export function previewEditTarget(
+  source: Pick<PreviewSource, "pages">,
+  walkthrough: Walkthrough,
+  selection: PreviewSelection | null,
+): PreviewEditTarget | null {
+  if (!selection || selection.cell === null) return null;
+  const shape =
+    walkthrough.views[selection.view]?.cells?.[selection.cell]?.shape;
+  if (!shape || (shape.type !== "polygon" && shape.type !== "rect"))
+    return null;
+  const present = new Set(source.pages.map((p) => p.path));
+  const missingFiles = new Set(
+    walkthrough.pages.map((p) => p.file).filter((f) => !present.has(f)),
+  );
+  const steps = buildSteps(walkthrough, { missingFiles });
+  const stepIndex = steps.findIndex(
+    (s) =>
+      s.view.viewIndex === selection.view && s.cellIndex === selection.cell,
+  );
+  if (stepIndex < 0) return null;
+  return {
+    viewIndex: selection.view,
+    cellIndex: selection.cell,
+    stepIndex,
+    viewWidth: steps[stepIndex]!.view.layout.width,
+    shape,
+  };
+}
+
+export interface PreviewChrome {
+  /** The edit toggle's label, or null when it is not shown. */
+  toggleLabel: "Edit shape" | "Done" | null;
+  showClose: boolean;
+  /** What Esc does: cancel a drag, leave edit mode, or close Preview. */
+  escAction: "cancel-drag" | "exit-edit" | "close";
+}
+
+/**
+ * The Preview buttons and Esc behaviour. While editing, the toggle reads
+ * "Done" (even on a cell with nothing to edit) and Close is hidden so a stray
+ * click cannot close Preview; Esc steps out one level at a time.
+ */
+export function previewChrome(state: {
+  editing: boolean;
+  editable: boolean;
+  dragging: boolean;
+}): PreviewChrome {
+  return {
+    toggleLabel: state.editing ? "Done" : state.editable ? "Edit shape" : null,
+    showClose: !state.editing,
+    escAction: state.dragging
+      ? "cancel-drag"
+      : state.editing
+        ? "exit-edit"
+        : "close",
+  };
+}
+
+/**
+ * Whether closing Preview should select the cell it last showed. The editor
+ * must still hold the same book, and the same walkthrough Preview last showed:
+ * the one it opened with, or the one its own edits last produced. A book or
+ * walkthrough changed by anything else skips the restore.
+ */
+export function shouldRestoreSelection(
+  selection: PreviewSelection | null,
+  openBook: unknown,
+  now: { book: unknown; walkthrough: Walkthrough | null },
+  lastShown: Walkthrough,
+): boolean {
+  return (
+    selection !== null && now.book === openBook && now.walkthrough === lastShown
+  );
 }
