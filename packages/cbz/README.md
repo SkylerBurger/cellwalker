@@ -47,6 +47,8 @@ a readable ZIP.
 - `pages: readonly CbzPage[]`: the pages in reading order.
 - `readPage(page)`: resolves a `Blob` of the page's bytes, typed with its MIME
   type. `page` is a `CbzPage` or its `path`. The CRC is checked.
+  The Blob holds the bytes in memory, even for stored pages, so it stays
+  readable if the archive file changes afterwards.
 - `readPageSize(page)`: resolves a `PageSize`, or `undefined` if the format is
   unknown or the header cannot be read. Same argument as `readPage`.
 - `hashPage(page)`: resolves the lowercase hex SHA-256 of the page's
@@ -164,8 +166,10 @@ order is deterministic.
 
 - `openCbz` reads only the end of the ZIP and the central directory. No page
   data is read.
-- `readPage` reads one entry. Nothing is cached, and cost does not grow with
-  how many pages were read before.
+- `readPage` reads one entry. A stored page takes one direct read of its data
+  range (after a small local-header read); a compressed page streams through
+  zip.js. Nothing is cached, and cost does not grow with how many pages were
+  read before.
 - `readPageSize` reads as little of the entry as it can (see below).
 - zip.js web workers are turned off per instance, and zip.js's global
   configuration is not touched.
@@ -178,8 +182,15 @@ order is deterministic.
 - AVIF resolves `undefined`.
 - It gives up (resolves `undefined`) if the header is not found within the
   first 1 MiB of the page (an internal limit, or `maxPageBytes` if smaller).
-- It stops as soon as the header is parsed, but zip.js reads in chunks of about
-  256 KiB, so it may read more than the header. The CRC is not checked.
+- It stops as soon as the header is parsed. Stored pages are read straight from
+  the archive: the local header plus 4 KiB first, then reads that grow ×4
+  (16 KiB, 64 KiB, 256 KiB, 1 MiB) and fetch only new bytes, so a PNG, GIF or
+  WebP page costs about 4 KiB. Compressed pages stream through zip.js, which
+  reads chunks of about 256 KiB, so they may read well past the header. The CRC
+  is not checked.
+- A stored page larger than `maxPageBytes` resolves `undefined`.
+- If a stored entry's local header looks wrong, it falls back to the zip.js
+  path, which reports the error.
 
 ## Decoding
 

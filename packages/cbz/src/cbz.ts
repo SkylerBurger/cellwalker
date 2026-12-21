@@ -42,6 +42,9 @@ export interface Cbz {
    * `CbzError` (`page-not-found`, `page-too-large`, `corrupt-page`,
    * `unsupported-page`, `closed`). A read already in progress when `close()` is
    * called finishes normally; only reads started afterwards reject `closed`.
+   * Stored pages are read with one direct slice of the archive and a CRC-32
+   * check; other pages stream through zip.js. Either way the Blob holds the
+   * page's bytes in memory, not a view of the archive.
    */
   readPage(page: CbzPage | string): Promise<Blob>;
   /**
@@ -54,10 +57,13 @@ export interface Cbz {
   hashPage(page: CbzPage | string): Promise<string>;
   /**
    * Read a page's pixel size from its image header, without decoding or
-   * extracting the whole page. Resolves `undefined` for unknown formats or
-   * unreadable headers. Rejects like `readPage` (`page-not-found`, `closed`,
-   * `corrupt-page`, `unsupported-page`); reads in progress when `close()` is
-   * called finish normally.
+   * extracting the whole page. Stored pages are sliced straight from the
+   * archive, a few KiB at a time (4 KiB, then growing ×4); compressed pages
+   * stream through zip.js, which reads chunks of about 256 KiB. A stored page
+   * larger than `maxPageBytes` resolves `undefined`. Resolves `undefined` for
+   * unknown formats or unreadable headers. Rejects like `readPage`
+   * (`page-not-found`, `closed`, `corrupt-page`, `unsupported-page`); reads in
+   * progress when `close()` is called finish normally.
    */
   readPageSize(page: CbzPage | string): Promise<PageSize | undefined>;
   /**
