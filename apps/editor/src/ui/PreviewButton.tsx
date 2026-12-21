@@ -32,7 +32,19 @@ export function PreviewButton() {
       {shown && (
         <PreviewOverlay
           request={shown}
-          onClose={() => setRequest(null)}
+          onClose={(selection) => {
+            setRequest(null);
+            const state = editorStore.getState();
+            // Skip if another book or walkthrough replaced the snapshot's.
+            if (
+              !selection ||
+              state.book !== shown.book ||
+              state.walkthrough !== shown.walkthrough
+            )
+              return;
+            state.selectView(selection.view);
+            editorStore.getState().selectCell(selection.cell);
+          }}
           onError={(message) => editorStore.getState().showError(message)}
         />
       )}

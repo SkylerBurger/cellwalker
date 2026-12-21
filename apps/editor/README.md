@@ -27,7 +27,7 @@ The player resolves each setting from the most specific level that has a value: 
 
 ## Preview
 
-**Preview** opens a full-window overlay with the same player the viewer uses, starting at the selected cell. Press Esc or use the Close button to return to editing.
+**Preview** opens a full-window overlay with the same player the viewer uses, starting at the selected cell. Press Esc or use the Close button to return to editing. Closing selects the view and cell last shown (page mode and errors leave the selection alone).
 
 ## Autosave
 
