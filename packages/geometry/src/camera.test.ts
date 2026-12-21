@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitBounds, layoutView, shapeBounds } from "./index.js";
+import { fitBounds, layoutView, screenToView, shapeBounds } from "./index.js";
 
 describe("fitBounds", () => {
   it("is width-limited for a wide box in a tall viewport", () => {
@@ -133,5 +133,51 @@ describe("fitBounds", () => {
         }
       }
     }
+  });
+});
+
+describe("screenToView", () => {
+  it("maps the viewport centre to the camera centre", () => {
+    const camera = { center: [3, 4] as [number, number], zoom: 50 };
+    const [x, y] = screenToView(
+      camera,
+      { width: 400, height: 200 },
+      [200, 100],
+    );
+    expect(x).toBeCloseTo(3);
+    expect(y).toBeCloseTo(4);
+  });
+
+  it("scales offsets from the centre by 1/zoom", () => {
+    const camera = { center: [1, 2] as [number, number], zoom: 100 };
+    const [x, y] = screenToView(
+      camera,
+      { width: 400, height: 400 },
+      [250, 150],
+    );
+    expect(x).toBeCloseTo(1.5);
+    expect(y).toBeCloseTo(1.5);
+  });
+
+  it("handles a non-square viewport", () => {
+    const camera = { center: [0, 0] as [number, number], zoom: 10 };
+    const vp = { width: 1000, height: 400 };
+    const [x0, y0] = screenToView(camera, vp, [0, 0]);
+    expect(x0).toBeCloseTo(-50);
+    expect(y0).toBeCloseTo(-20);
+    const [x1, y1] = screenToView(camera, vp, [1000, 400]);
+    expect(x1).toBeCloseTo(50);
+    expect(y1).toBeCloseTo(20);
+  });
+
+  it("round-trips with the renderer's forward formula", () => {
+    const camera = { center: [0.37, 1.2] as [number, number], zoom: 321 };
+    const vp = { width: 812, height: 377 };
+    const view: [number, number] = [0.6, 0.9];
+    const sx = vp.width / 2 + (view[0] - camera.center[0]) * camera.zoom;
+    const sy = vp.height / 2 + (view[1] - camera.center[1]) * camera.zoom;
+    const [x, y] = screenToView(camera, vp, [sx, sy]);
+    expect(x).toBeCloseTo(view[0]);
+    expect(y).toBeCloseTo(view[1]);
   });
 });
