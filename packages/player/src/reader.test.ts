@@ -1807,3 +1807,208 @@ describe("measureAtLoad: false", () => {
     expect(h.events[0]).toEqual({ type: "measuring", done: 0, total: 3 });
   });
 });
+
+describe("double-tap", () => {
+  // Transitions of 0 ms keep the camera settled after a move; the test clock
+  // never advances.
+  const instant = { transitionMs: 0 };
+  const rect = (x: number, y: number, w = 0.1, h = 0.1) => ({
+    shape: { type: "rect", x, y, w, h },
+  });
+
+  async function openJson(json: unknown) {
+    const b = makeBook({
+      pages: BOOK_PAGES,
+      walkthrough: () => Promise.resolve(parse(json)),
+    });
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    await settle();
+    return h;
+  }
+
+  const base = (views: unknown[]) => ({
+    ...guidedJson(),
+    defaults: instant,
+    views,
+  });
+
+  const settled = () => openJson({ ...guidedJson(), defaults: instant });
+
+  const modeEvents = (h: Harness) => h.events.filter((e) => e.type === "mode");
+  const zooms = (h: Harness) =>
+    h.events.flatMap((e) => (e.type === "zoom" ? [e.factor] : []));
+
+  describe("page mode", () => {
+    // View units are page heights; p1 is 0.5 wide and fits the 400 x 800
+    // canvas with a margin. Roughly, step 0 covers
+    // x 80..160 and step 1 x 240..320 (y 160..240) of the 400 x 800 canvas.
+    it("starts guided mode at the tapped cell", async () => {
+      const h = await settled();
+      await switchTo(h, "page");
+      expect(h.reader.index).toBe(1);
+      expect(h.reader.doubleTapTarget(280, 200)).toBe(true);
+      expect(h.reader.doubleTapAt(280, 200)).toBe(true);
+      await settle();
+      expect(h.reader.mode).toBe("guided");
+      expect(lastPosition(h)).toMatchObject({
+        mode: "guided",
+        index: 1,
+        cellIndex: 1,
+      });
+      expect(modeEvents(h).at(-1)).toMatchObject({
+        mode: "guided",
+        stepCount: 5,
+      });
+    });
+
+    it("finds a cell on a spread through the page's place in it", async () => {
+      // The first step is on p3, the right page of the spread p2 + p3.
+      const h = await openJson(
+        base([
+          { pages: ["p2", "p3"], cells: [rect(0.7, 0.2), rect(0.1, 0.2)] },
+        ]),
+      );
+      await switchTo(h, "page");
+      expect(h.reader.index).toBe(3);
+      // The left cell is on p2, not the page shown.
+      expect(h.reader.doubleTapTarget(120, 200)).toBe(false);
+      expect(h.reader.doubleTapAt(200, 200)).toBe(true);
+      await settle();
+      expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 0 });
+    });
+
+    it("does nothing on a miss, and says so", async () => {
+      const h = await settled();
+      await switchTo(h, "page");
+      const before = h.events.length;
+      expect(h.reader.doubleTapTarget(300, 600)).toBe(false);
+      expect(h.reader.doubleTapAt(300, 600)).toBe(false);
+      await settle();
+      expect(h.reader.mode).toBe("page");
+      expect(h.events.length).toBe(before);
+    });
+
+    it("does nothing on a page with no cells", async () => {
+      // A page with no step, shown from the start.
+      const h2 = await openJson(
+        base([
+          { pages: ["p2"], cells: [] },
+          { pages: ["p1"], cells: [] },
+        ]),
+      );
+      await switchTo(h2, "page");
+      expect(h2.reader.doubleTapTarget(60, 200)).toBe(false);
+      expect(h2.reader.doubleTapAt(60, 200)).toBe(false);
+    });
+
+    it("picks the earlier of overlapping cells", async () => {
+      const h = await openJson(
+        base([
+          { pages: ["p1"], cells: [rect(0.05, 0.2, 0.2, 0.3), rect(0.1, 0.3)] },
+        ]),
+      );
+      await switchTo(h, "page");
+      // (100, 320) is view (0.125, 0.4): in both.
+      h.reader.doubleTapAt(100, 320);
+      await settle();
+      expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 0 });
+    });
+
+    it("counts a cell whose shape is full", async () => {
+      const h = await openJson(
+        base([{ pages: ["p1"], cells: [{ shape: { type: "full" } }] }]),
+      );
+      await switchTo(h, "page");
+      expect(h.reader.doubleTapTarget(200, 400)).toBe(true);
+      h.reader.doubleTapAt(200, 400);
+      await settle();
+      expect(lastPosition(h)).toMatchObject({ mode: "guided", index: 0 });
+    });
+
+    it("ignores a full-page step that no cell made", async () => {
+      const h = await openJson(base([{ pages: ["p1"], cells: [] }]));
+      await switchTo(h, "page");
+      expect(h.reader.doubleTapTarget(200, 400)).toBe(false);
+    });
+
+    it("does nothing without a walkthrough", async () => {
+      const b = makeBook({ pages: BOOK_PAGES });
+      const h = makeReader();
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(b.book);
+      await settle();
+      expect(h.reader.mode).toBe("page");
+      expect(h.reader.doubleTapTarget(100, 100)).toBe(false);
+      expect(h.reader.doubleTapAt(100, 100)).toBe(false);
+    });
+  });
+
+  describe("guided mode", () => {
+    it("switches to page mode on the page of the current cell", async () => {
+      const h = await settled();
+      await go(h, 1);
+      expect(h.reader.doubleTapTarget(200, 400)).toBe(true);
+      expect(h.reader.doubleTapAt(200, 400)).toBe(true);
+      await settle();
+      expect(h.reader.mode).toBe("page");
+      expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p1"] });
+    });
+
+    it("ignores a tap outside the current mask", async () => {
+      const h = await settled();
+      const before = h.events.length;
+      expect(h.reader.doubleTapTarget(5, 5)).toBe(false);
+      expect(h.reader.doubleTapAt(5, 5)).toBe(false);
+      await settle();
+      expect(h.reader.mode).toBe("guided");
+      expect(h.events.length).toBe(before);
+    });
+  });
+
+  describe("zoomed in", () => {
+    it("resets the zoom in page mode and stays there", async () => {
+      const h = await settled();
+      await switchTo(h, "page");
+      h.reader.zoomAt(200, 400, 2);
+      expect(h.reader.zoom).toBeCloseTo(2, 6);
+      expect(h.reader.doubleTapTarget(300, 700)).toBe(true);
+      expect(h.reader.doubleTapAt(300, 700)).toBe(true);
+      await settle();
+      expect(h.reader.zoom).toBe(1);
+      expect(h.reader.mode).toBe("page");
+      expect(zooms(h)).toEqual([2, 1]);
+      expect(modeEvents(h)).toHaveLength(1);
+    });
+
+    it("resets the zoom in guided mode and stays there", async () => {
+      const h = await settled();
+      h.reader.zoomAt(200, 400, 2);
+      // On the current cell, which would switch if not zoomed.
+      expect(h.reader.doubleTapAt(200, 400)).toBe(true);
+      await settle();
+      expect(h.reader.zoom).toBe(1);
+      expect(h.reader.mode).toBe("guided");
+      expect(zooms(h)).toEqual([2, 1]);
+      expect(modeEvents(h)).toHaveLength(0);
+    });
+  });
+
+  describe("during a transition", () => {
+    it("is ignored", async () => {
+      // The default transition never finishes under the test clock.
+      const h = await opened();
+      await go(h, 1);
+      expect(h.reader.doubleTapTarget(200, 400)).toBe(false);
+      expect(h.reader.doubleTapAt(200, 400)).toBe(false);
+      expect(h.reader.mode).toBe("guided");
+    });
+  });
+
+  it("does nothing with no book", () => {
+    const h = makeReader();
+    expect(h.reader.doubleTapTarget(1, 1)).toBe(false);
+    expect(h.reader.doubleTapAt(1, 1)).toBe(false);
+  });
+});

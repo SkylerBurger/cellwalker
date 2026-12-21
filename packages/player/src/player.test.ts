@@ -1157,6 +1157,36 @@ describe("zoom", () => {
     expect(h.frames.length).toBe(count + 1 + 1);
   });
 
+  describe("screenToView", () => {
+    it("maps through the fit camera, then the zoomed one", async () => {
+      const h = harness();
+      await start(h);
+      const fit = fitOf(h, 0);
+      const at = (p: [number, number]) => [
+        fit.center[0] + (p[0] - 200) / fit.zoom,
+        fit.center[1] + (p[1] - 400) / fit.zoom,
+      ];
+      expect(h.player.screenToView([200, 400])).toEqual(fit.center);
+      expect(h.player.screenToView([50, 90])).toEqual(at([50, 90]));
+      h.player.zoomAt(50, 90, 2);
+      // The point under the zoom's anchor stays put.
+      const [x, y] = h.player.screenToView([50, 90])!;
+      expect(x).toBeCloseTo(at([50, 90])[0]!, 9);
+      expect(y).toBeCloseTo(at([50, 90])[1]!, 9);
+      expect(h.player.screenToView([200, 400])).not.toEqual(fit.center);
+    });
+
+    it("is null while a transition runs, and with nothing shown", async () => {
+      const h = harness();
+      expect(h.player.screenToView([1, 1])).toBeNull();
+      await start(h);
+      h.player.goTo(1);
+      await flush();
+      h.advance(10);
+      expect(h.player.screenToView([200, 400])).toBeNull();
+    });
+  });
+
   it("clamps zooming to 5x and pans inside the fit area", async () => {
     const h = harness();
     await start(h);

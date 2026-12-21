@@ -98,4 +98,12 @@ describe("cellAt", () => {
     expect(cellAt(steps, 0, [0.45, 0.8])).toBeNull();
     expect(cellAt(steps, 0, [0.2, 0.3])).toBe(1);
   });
+
+  it("counts a cell whose shape is full", () => {
+    const steps = buildSteps(
+      make([{ pages: ["a.jpg"], cells: [{ shape: { type: "full" } }] }]),
+    );
+    expect(steps.map((s) => s.kind)).toEqual(["full"]);
+    expect(cellAt(steps, 0, [0.2, 0.3])).toBe(0);
+  });
 });

@@ -1,5 +1,6 @@
 import type { Walkthrough } from "@cellwalker/format";
-import type { Camera, Viewport } from "@cellwalker/geometry";
+import { screenToView } from "@cellwalker/geometry";
+import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import type { Easing } from "./easing.js";
 import { PageCache, type DecodePage, type PageSource } from "./page-cache.js";
@@ -247,6 +248,17 @@ export class Player {
       panByScreen(view.camera, view.fit, view.viewport, dx, dy),
       view.fit,
     );
+  }
+
+  /**
+   * Maps a point, in CSS px from the canvas top-left, to view space of the
+   * step shown, through the camera on screen (the zoomed one if zoomed). Null
+   * while a transition runs or with nothing shown. The point is not checked
+   * against the view's extent.
+   */
+  screenToView(point: Point): Point | null {
+    const view = this.zoomView();
+    return view ? screenToView(view.camera, view.viewport, point) : null;
   }
 
   /** Returns to the fit camera. */

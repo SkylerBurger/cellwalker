@@ -7,8 +7,9 @@ import type { Step } from "./steps.js";
  *
  * Returns the index in `steps` of the first step, in array (reading) order,
  * that belongs to the view at `viewIndex` (`PlaybackView.viewIndex`), is a
- * `"cell"` step and whose mask contains `point`; null on a miss. `"full"`
- * steps are whole-page overviews, not cells, so they never match.
+ * step made from a cell and whose mask contains `point`; null on a miss. That
+ * includes a cell whose shape is `full` (a `"full"` step with a cell index). A
+ * `"full"` step that no cell made, a whole-view overview, never matches.
  */
 export function cellAt(
   steps: readonly Step[],
@@ -18,7 +19,7 @@ export function cellAt(
   const [px, py] = point;
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i]!;
-    if (step.kind !== "cell" || step.view.viewIndex !== viewIndex) continue;
+    if (step.cellIndex === null || step.view.viewIndex !== viewIndex) continue;
     const { x, y, w, h } = step.bounds;
     if (px < x || px > x + w || py < y || py > y + h) continue;
     if (pointInPolygon(point, step.mask)) return i;
