@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseWalkthrough, type ParseResult } from "@cellwalker/format";
 import {
   Reader,
@@ -1961,6 +1961,69 @@ describe("double-tap", () => {
       const before = h.events.length;
       expect(h.reader.doubleTapTarget(5, 5)).toBe(false);
       expect(h.reader.doubleTapAt(5, 5)).toBe(false);
+      await settle();
+      expect(h.reader.mode).toBe("guided");
+      expect(h.events.length).toBe(before);
+    });
+  });
+
+  describe("a host error during the switch", () => {
+    const error = new Error("host failed");
+    const failing = () => {
+      const b = makeBook({
+        pages: BOOK_PAGES,
+        walkthrough: () =>
+          Promise.resolve(parse({ ...guidedJson(), defaults: instant })),
+      });
+      const h = makeReader({
+        onEvent: (event) => {
+          if (event.type === "mode") throw error;
+        },
+      });
+      h.reader.resize(400, 800, 1);
+      return { h, load: () => h.reader.load(b.book) };
+    };
+
+    async function check(from: "page" | "guided", x: number, y: number) {
+      const report = vi.fn();
+      vi.stubGlobal("reportError", report);
+      try {
+        const { h, load } = failing();
+        await load();
+        await settle();
+        if (from === "page") await switchTo(h, "page").catch(() => {});
+        expect(h.reader.doubleTapAt(x, y)).toBe(true);
+        await settle();
+        // vitest fails the run on an unhandled rejection.
+        expect(report).toHaveBeenCalledWith(error);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it("goes to reportError from a switch to guided mode", () =>
+      check("page", 280, 200));
+
+    it("goes to reportError from a switch to page mode", () =>
+      check("guided", 200, 400));
+  });
+
+  describe("a book with no usable page size", () => {
+    it("leaves a tap in the current cell alone", async () => {
+      const b = makeBook({
+        pages: BOOK_PAGES,
+        size: () => Promise.resolve(undefined),
+        walkthrough: () =>
+          Promise.resolve(parse({ ...guidedJson(), defaults: instant })),
+      });
+      const h = makeReader();
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(b.book);
+      await settle();
+      expect(h.reader.mode).toBe("guided");
+      const before = h.events.length;
+      expect(h.reader.doubleTapTarget(200, 400)).toBe(false);
+      expect(h.reader.doubleTapAt(200, 400)).toBe(false);
       await settle();
       expect(h.reader.mode).toBe("guided");
       expect(h.events.length).toBe(before);

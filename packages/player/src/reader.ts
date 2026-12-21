@@ -426,7 +426,10 @@ export class Reader {
    * Zoomed in, in either mode: goes back to the fit, anywhere. At fit in page
    * mode: on a cell, starts guided mode at that cell. At fit in guided mode:
    * inside the current step's mask, switches to page mode on its page.
-   * Ignored while a transition runs. Returns whether it acted.
+   * Ignored while a transition runs. Returns whether it acted. A mode switch
+   * it starts runs on in the background; an error from the host's `onEvent`
+   * during it goes to `globalThis.reportError` (else `console.error`), as there
+   * is no caller to throw to.
    */
   doubleTapAt(x: number, y: number): boolean {
     const action = this.doubleTapAction(x, y);
@@ -435,11 +438,22 @@ export class Reader {
     if (action.type === "unzoom") {
       this.player!.resetZoom();
     } else if (action.type === "page") {
-      void this.setMode("page");
+      this.report(this.setMode("page"));
     } else {
-      void this.switchToGuidedAt(open!, action.step);
+      this.report(this.switchToGuidedAt(open!, action.step));
     }
     return true;
+  }
+
+  /** Sends a failure of a switch nobody awaits to the host's error reporting. */
+  private report(work: Promise<void>): void {
+    work.catch((error: unknown) => {
+      if (typeof globalThis.reportError === "function") {
+        globalThis.reportError(error);
+      } else {
+        console.error(error);
+      }
+    });
   }
 
   next(): void {
@@ -502,7 +516,13 @@ export class Reader {
         point[1] >= by &&
         point[1] <= by + h &&
         pointInPolygon(point, shown.mask);
-      return inside ? { type: "page" } : null;
+      if (!inside) return null;
+      // Page mode cannot start when every page was measured and none is
+      // usable (see `switchToPage`); the tap must then stay a plain tap. If
+      // the sizes are not read yet (`measureAtLoad: false`, before the first
+      // switch) that is unknown without async work, so this stays optimistic.
+      if (open.pageSizes && open.pageSizes.usable.length === 0) return null;
+      return { type: "page" };
     }
     const step = cellOnPage(open.steps, shown, point);
     return step === null ? null : { type: "guided", step };
