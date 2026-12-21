@@ -11,7 +11,10 @@ import {
   updatePreviewDrag,
   type PreviewDrag,
 } from "../preview/preview-edit.js";
-import type { PreviewEditTarget } from "../preview/preview-book.js";
+import {
+  dragIsForTarget,
+  type PreviewEditTarget,
+} from "../preview/preview-book.js";
 import type { Walkthrough } from "@cellwalker/format";
 
 const HANDLE_PX = 8;
@@ -50,11 +53,17 @@ export function PreviewEditLayer({
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<PreviewDrag | null>(null);
+  // The cell the drag began on; a drag is only committed to that cell.
+  const dragTargetRef = useRef({
+    viewIndex: target.viewIndex,
+    cellIndex: target.cellIndex,
+  });
   const [drag, setDrag] = useState<PreviewDrag | null>(null);
 
   // Leaving (toggled off, cell changed) abandons any drag.
   useEffect(
     () => () => {
+      dragRef.current = null;
       controlRef.current = { dragging: false, cancel: () => {} };
     },
     [controlRef],
@@ -67,6 +76,10 @@ export function PreviewEditLayer({
   };
   const begin = (d: PreviewDrag) => {
     dragRef.current = d;
+    dragTargetRef.current = {
+      viewIndex: target.viewIndex,
+      cellIndex: target.cellIndex,
+    };
     controlRef.current = { dragging: true, cancel: finish };
     setDrag(d);
   };
@@ -152,6 +165,8 @@ export function PreviewEditLayer({
                 if (!d) return;
                 e.stopPropagation();
                 finish();
+                // Discard a drag whose cell is no longer the current one.
+                if (!dragIsForTarget(dragTargetRef.current, target)) return;
                 const result = commitPreviewDrag(
                   doc,
                   target.viewIndex,

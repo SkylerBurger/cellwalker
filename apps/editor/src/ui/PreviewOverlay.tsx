@@ -4,6 +4,7 @@ import { attachInput, Reader, type ViewTransform } from "@cellwalker/player";
 import type { LoadedBook } from "../book/load-book.js";
 import type { EditResult } from "../model/index.js";
 import {
+  isPreviewEscape,
   previewBook,
   previewChrome,
   previewEditTarget,
@@ -70,8 +71,13 @@ export function PreviewOverlay({
   // Null while the camera moves; handles are drawn only at rest.
   const [transform, setTransform] = useState<ViewTransform | null>(null);
 
-  const close = () =>
+  // Set once Preview is closing, so a native close that follows is ignored.
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
     handlers.current.onClose(lastSelection.current, shown.current);
+  };
   const editTarget = guided
     ? previewEditTarget(request.book.cbz, shownDoc, selection)
     : null;
@@ -83,6 +89,18 @@ export function PreviewOverlay({
     dragging: false,
   });
 
+  // Esc steps out one level: drag, then edit mode, then Preview.
+  const escape = () => {
+    const { escAction } = previewChrome({
+      editing,
+      editable,
+      dragging: editControl.current.dragging,
+    });
+    if (escAction === "cancel-drag") editControl.current.cancel();
+    else if (escAction === "exit-edit") setEditing(false);
+    else close();
+  };
+
   useEffect(() => {
     const dialog = dialogRef.current;
     const stage = stageRef.current;
@@ -91,6 +109,7 @@ export function PreviewOverlay({
     if (!dialog.open) dialog.showModal();
 
     let alive = true;
+    closing.current = false;
     lastSelection.current = null;
     shown.current = request.walkthrough;
     setShownDoc(request.walkthrough);
@@ -113,7 +132,12 @@ export function PreviewOverlay({
               : position,
           );
         } else if (event.type === "mode") {
+          // The previous player's transform is stale; wait for the new
+          // player's first camera-settled before drawing handles.
+          setTransform(null);
           setGuided(event.mode === "guided");
+        } else if (event.type === "loaded") {
+          setTransform(null);
         } else if (event.type === "camera-moving") {
           setTransform(null);
         } else if (event.type === "camera-settled") {
@@ -172,25 +196,29 @@ export function PreviewOverlay({
       className="preview-overlay"
       aria-label="Preview"
       style={{ background }}
+      // Esc is taken on keydown: preventDefault stops the browser firing
+      // `cancel`, whose second press (no user activation between) cannot be
+      // prevented and would close the dialog natively.
+      onKeyDown={(event) => {
+        if (!isPreviewEscape(event.nativeEvent)) return;
+        event.preventDefault();
+        escape();
+      }}
+      // Fallback for a cancel that still arrives (close request, Android back).
       onCancel={(event) => {
         // Close by unmounting, so the parent stays in charge.
         event.preventDefault();
-        // Esc steps out one level: drag, then edit mode, then Preview.
-        const { escAction } = previewChrome({
-          editing,
-          editable,
-          dragging: editControl.current.dragging,
-        });
-        if (escAction === "cancel-drag") editControl.current.cancel();
-        else if (escAction === "exit-edit") setEditing(false);
-        else close();
+        escape();
       }}
+      // Closed natively while still mounted: close through the parent.
+      onClose={close}
     >
       <div ref={stageRef} className="preview-stage">
         <canvas ref={canvasRef} className="preview-canvas" />
       </div>
       {target && transform && (
         <PreviewEditLayer
+          key={`${target.viewIndex}:${target.cellIndex}`}
           target={target}
           doc={shownDoc}
           transform={transform}

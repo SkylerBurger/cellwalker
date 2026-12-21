@@ -6,6 +6,8 @@ import {
 import { describe, expect, it } from "vitest";
 import type { ReaderEvent } from "@cellwalker/player";
 import {
+  dragIsForTarget,
+  isPreviewEscape,
   previewBook,
   previewChrome,
   previewEditTarget,
@@ -264,5 +266,23 @@ describe("previewChrome", () => {
       showClose: false,
       escAction: "exit-edit",
     });
+  });
+});
+
+describe("isPreviewEscape", () => {
+  it("accepts a plain Escape and rejects composition and other keys", () => {
+    expect(isPreviewEscape({ key: "Escape" })).toBe(true);
+    expect(isPreviewEscape({ key: "Escape", isComposing: true })).toBe(false);
+    expect(isPreviewEscape({ key: "Enter" })).toBe(false);
+  });
+});
+
+describe("dragIsForTarget", () => {
+  const start = { viewIndex: 1, cellIndex: 2 };
+  it("matches only the same view and cell", () => {
+    expect(dragIsForTarget(start, { viewIndex: 1, cellIndex: 2 })).toBe(true);
+    expect(dragIsForTarget(start, { viewIndex: 1, cellIndex: 3 })).toBe(false);
+    expect(dragIsForTarget(start, { viewIndex: 0, cellIndex: 2 })).toBe(false);
+    expect(dragIsForTarget(start, null)).toBe(false);
   });
 });

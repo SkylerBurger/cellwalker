@@ -147,6 +147,32 @@ export function previewChrome(state: {
 }
 
 /**
+ * Whether a keydown is a plain Escape press Preview should handle itself
+ * (not one that confirms an IME composition).
+ */
+export function isPreviewEscape(event: {
+  key: string;
+  isComposing?: boolean;
+}): boolean {
+  return event.key === "Escape" && !event.isComposing;
+}
+
+/**
+ * Whether a drag begun on cell `start` still belongs to `current`. A drag must
+ * never commit onto a different cell (a step can change mid-drag).
+ */
+export function dragIsForTarget(
+  start: { viewIndex: number; cellIndex: number },
+  current: { viewIndex: number; cellIndex: number } | null,
+): boolean {
+  return (
+    current !== null &&
+    start.viewIndex === current.viewIndex &&
+    start.cellIndex === current.cellIndex
+  );
+}
+
+/**
  * Whether closing Preview should select the cell it last showed. The editor
  * must still hold the same book, and the same walkthrough Preview last showed:
  * the one it opened with, or the one its own edits last produced. A book or
