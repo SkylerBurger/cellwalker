@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Shape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
 import type { ViewTransform } from "@cellwalker/player";
+import { MIN_BOX_PX } from "../canvas/tools.js";
 import { makeDoc, rect, square, view } from "../model/test-helpers.js";
 import {
   commitPreviewDrag,
   hitPreviewHandle,
   previewHandles,
+  type PreviewHandle,
   previewOutline,
   startPreviewDrag,
   updatePreviewDrag,
@@ -20,6 +22,9 @@ function fake(zoom: number, ox = 10, oy = 20): ViewTransform {
     screenToView: (p) => [(p[0] - ox) / zoom, (p[1] - oy) / zoom],
   };
 }
+
+const vertexIndex = (h: PreviewHandle | null) =>
+  h?.kind === "vertex" ? h.index : undefined;
 
 const W = 1;
 const tri: Shape = {
@@ -41,10 +46,7 @@ describe("previewHandles and previewOutline", () => {
     ]);
   });
 
-  it("has no handles for rect or full yet", () => {
-    expect(previewHandles({ type: "rect", x: 0, y: 0, w: 1, h: 1 }, T)).toEqual(
-      [],
-    );
+  it("has no handles for full", () => {
     expect(previewHandles({ type: "full" }, T)).toEqual([]);
   });
 
@@ -70,7 +72,7 @@ describe("hitPreviewHandle", () => {
   const handles = previewHandles(tri, T);
 
   it("hits within the radius and misses outside", () => {
-    expect(hitPreviewHandle(handles, [33, 42], 8)?.index).toBe(0);
+    expect(vertexIndex(hitPreviewHandle(handles, [33, 42], 8))).toBe(0);
     expect(hitPreviewHandle(handles, [45, 60], 8)).toBeNull();
   });
 
@@ -78,7 +80,7 @@ describe("hitPreviewHandle", () => {
     for (const zoom of [50, 400]) {
       const hs = previewHandles(tri, fake(zoom));
       const [x, y] = hs[0]!.screen;
-      expect(hitPreviewHandle(hs, [x + 5, y], 8)?.index).toBe(0);
+      expect(vertexIndex(hitPreviewHandle(hs, [x + 5, y], 8))).toBe(0);
       expect(hitPreviewHandle(hs, [x + 9, y], 8)).toBeNull();
     }
   });
@@ -88,8 +90,8 @@ describe("hitPreviewHandle", () => {
       { kind: "vertex" as const, index: 0, screen: [0, 0] as Point },
       { kind: "vertex" as const, index: 1, screen: [10, 0] as Point },
     ];
-    expect(hitPreviewHandle(hs, [7, 0], 20)?.index).toBe(1);
-    expect(hitPreviewHandle(hs, [5, 0], 20)?.index).toBe(0);
+    expect(vertexIndex(hitPreviewHandle(hs, [7, 0], 20))).toBe(1);
+    expect(vertexIndex(hitPreviewHandle(hs, [5, 0], 20))).toBe(0);
   });
 });
 
@@ -167,6 +169,136 @@ describe("preview drag", () => {
     let d = startPreviewDrag(tri, handle, [60, 100]);
     d = updatePreviewDrag(d, [80, 100], T, W);
     d = updatePreviewDrag(d, [60, 100], T, W);
+    expect(commitPreviewDrag(doc, 0, 0, d)).toBeNull();
+  });
+});
+
+describe("rect handles", () => {
+  // Screen box: x 30..70, y 40..80 at zoom 100 (offset 10, 20).
+  const r: Shape = { type: "rect", x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+  const at = (shape: Shape, t: ViewTransform, name: string) =>
+    previewHandles(shape, t).find(
+      (h) => h.kind === "rect" && h.handle === name,
+    )!;
+  const rectOf = (shape: Shape) =>
+    shape as { x: number; y: number; w: number; h: number };
+
+  it("has 8 handles at the corners and edge midpoints", () => {
+    const got = previewHandles(r, T).map((h) =>
+      h.kind === "rect" ? [h.handle, h.screen] : null,
+    );
+    expect(got).toEqual([
+      ["nw", [30, 40]],
+      ["n", [50, 40]],
+      ["ne", [70, 40]],
+      ["e", [70, 60]],
+      ["se", [70, 80]],
+      ["s", [50, 80]],
+      ["sw", [30, 80]],
+      ["w", [30, 60]],
+    ]);
+  });
+
+  it("hit-tests a rect handle", () => {
+    const hit = hitPreviewHandle(previewHandles(r, T), [71, 79], 8);
+    expect(hit).toMatchObject({ kind: "rect", handle: "se" });
+  });
+
+  it("resizes both axes from a corner", () => {
+    const h = at(r, T, "se");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [90, 100], T, W);
+    const s = rectOf(d.shape);
+    expect(s.x).toBeCloseTo(0.2);
+    expect(s.y).toBeCloseTo(0.2);
+    expect(s.w).toBeCloseTo(0.6);
+    expect(s.h).toBeCloseTo(0.6);
+  });
+
+  it("resizes one axis from an edge", () => {
+    const h = at(r, T, "e");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [90, 200], T, W);
+    const s = rectOf(d.shape);
+    expect(s.w).toBeCloseTo(0.6);
+    expect(s.y).toBeCloseTo(0.2);
+    expect(s.h).toBeCloseTo(0.4);
+  });
+
+  it("keeps the grab offset so the edge does not jump", () => {
+    const h = at(r, T, "w"); // screen [30, 60]
+    let d = startPreviewDrag(r, h, [33, 60]);
+    d = updatePreviewDrag(d, [23, 60], T, W);
+    expect(rectOf(d.shape).x).toBeCloseTo(0.1);
+    expect(rectOf(d.shape).w).toBeCloseTo(0.5);
+  });
+
+  it("is a no-op below the threshold", () => {
+    const doc = makeDoc([square("a")], [view(["a"], [{ shape: r }])]);
+    const h = at(r, T, "se");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [h.screen[0] + 2, h.screen[1] + 2], T, W);
+    expect(d.active).toBe(false);
+    expect(d.shape).toBe(r);
+    expect(commitPreviewDrag(doc, 0, 0, d)).toBeNull();
+  });
+
+  it("enforces a minimum of MIN_BOX_PX screen px, so view units depend on zoom", () => {
+    const minAt = (zoom: number) => {
+      const t = fake(zoom);
+      const h = at(r, t, "e");
+      let d = startPreviewDrag(r, h, h.screen);
+      d = updatePreviewDrag(d, [0, h.screen[1]], t, W); // far past the west edge
+      return rectOf(d.shape).w;
+    };
+    expect(minAt(100)).toBeCloseTo(MIN_BOX_PX / 100);
+    expect(minAt(200)).toBeCloseTo(MIN_BOX_PX / 200);
+  });
+
+  it("clamps to the view", () => {
+    const h = at(r, T, "se");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [900, 900], T, W);
+    const s = rectOf(d.shape);
+    expect(s.x + s.w).toBeCloseTo(1);
+    expect(s.y + s.h).toBeCloseTo(1);
+  });
+
+  it("does not flip past the opposite edge: it stops at the minimum size", () => {
+    const h = at(r, T, "nw");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [500, 500], T, W);
+    const s = rectOf(d.shape);
+    expect(s.w).toBeCloseTo(MIN_BOX_PX / 100);
+    expect(s.h).toBeCloseTo(MIN_BOX_PX / 100);
+    expect(s.x + s.w).toBeCloseTo(0.6);
+    expect(s.y + s.h).toBeCloseTo(0.6);
+  });
+
+  it("commits the new rect and leaves other cells alone", () => {
+    const doc = makeDoc(
+      [square("a")],
+      [view(["a"], [rect(0, 0, 0.1, 0.1), { shape: r }])],
+    );
+    const h = at(r, T, "se");
+    let d = startPreviewDrag(r, h, h.screen);
+    d = updatePreviewDrag(d, [90, 100], T, W);
+    const result = commitPreviewDrag(doc, 0, 1, d)!;
+    const cells = result.walkthrough.views[0]!.cells;
+    expect(cells[0]).toBe(doc.views[0]!.cells[0]);
+    expect(rectOf(cells[1]!.shape).w).toBeCloseTo(0.6);
+  });
+
+  it("commits null when the drag ends where it began", () => {
+    // Power-of-two zoom and offset 0 keep the screen/view round trip exact.
+    const E = fake(128, 0, 0);
+    const q: Shape = { type: "rect", x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    const doc = makeDoc([square("a")], [view(["a"], [{ shape: q }])]);
+    const h = at(q, E, "se");
+    let d = startPreviewDrag(q, h, h.screen);
+    d = updatePreviewDrag(d, [h.screen[0] + 20, h.screen[1] + 20], E, W);
+    d = updatePreviewDrag(d, h.screen, E, W);
+    expect(d.active).toBe(true);
     expect(commitPreviewDrag(doc, 0, 0, d)).toBeNull();
   });
 });

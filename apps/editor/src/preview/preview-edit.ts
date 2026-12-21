@@ -1,34 +1,60 @@
+// Shape is an open union (it has a catch-all member for unknown future types),
+// so `shape.type` does not narrow it; the casts to RectShape/PolygonShape after
+// a type check mirror the canvas code.
+//
 // Pure model for editing a cell's shape over the Reader in Preview. Handles
 // and pointers are in screen space (CSS px from the canvas top-left); shapes
 // are in view space (x in [0, W], y in [0, 1]), the same space the player's
 // ViewTransform maps to. No React and no store access.
 
-import type { Shape, Walkthrough } from "@cellwalker/format";
+import type {
+  PolygonShape,
+  RectShape,
+  Shape,
+  Walkthrough,
+} from "@cellwalker/format";
 import type { ViewTransform } from "@cellwalker/player";
 import type { Point } from "@cellwalker/geometry";
-import { moveVertex } from "../canvas/shape-edit.js";
+import {
+  dragShape,
+  rectHandlePoints,
+  type Drag,
+} from "../canvas/select-gesture.js";
+import type { RectHandle } from "../canvas/shape-edit.js";
+import { MIN_BOX_PX, viewUnits } from "../canvas/tools.js";
 import { updateCellShape, type EditResult } from "../model/index.js";
 import { DRAG_THRESHOLD_PX } from "../ui/drag-threshold.js";
 
 /** A draggable point on the shape, placed in screen space. */
-export type PreviewHandle = {
-  kind: "vertex";
-  /** Index in the polygon's `points`. */
-  index: number;
-  screen: Point;
-};
+export type PreviewHandle =
+  | {
+      kind: "vertex";
+      /** Index in the polygon's `points`. */
+      index: number;
+      screen: Point;
+    }
+  | { kind: "rect"; handle: RectHandle; screen: Point };
 
-/** One vertex handle per polygon vertex; none for other shapes yet. */
+/** Vertex handles for a polygon, the 8 resize handles for a rect, else none. */
 export function previewHandles(
   shape: Shape,
   transform: ViewTransform,
 ): PreviewHandle[] {
-  if (shape.type !== "polygon") return [];
-  return polygonPoints(shape).map((p, index) => ({
-    kind: "vertex",
-    index,
-    screen: transform.viewToScreen(p),
-  }));
+  if (shape.type === "polygon") {
+    return (shape as PolygonShape).points.map((p, index) => ({
+      kind: "vertex",
+      index,
+      screen: transform.viewToScreen(p),
+    }));
+  }
+  if (shape.type === "rect") {
+    return rectHandlePoints(shape as RectShape).map(({ handle, point }) => ({
+      kind: "rect",
+      handle,
+      screen: transform.viewToScreen(point),
+    }));
+  }
+  return [];
 }
 
 /** The shape's outline in screen space; null for a full-view cell. */
@@ -37,23 +63,17 @@ export function previewOutline(
   transform: ViewTransform,
 ): Point[] | null {
   if (shape.type === "polygon") {
-    return polygonPoints(shape).map((p) => transform.viewToScreen(p));
+    return (shape as PolygonShape).points.map((p) => transform.viewToScreen(p));
   }
   if (shape.type === "rect") {
-    const { x, y, w, h } = shape as {
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-    };
-    return (
-      [
-        [x, y],
-        [x + w, y],
-        [x + w, y + h],
-        [x, y + h],
-      ] as Point[]
-    ).map((p) => transform.viewToScreen(p));
+    const { x, y, w, h } = shape as RectShape;
+    const corners: Point[] = [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ];
+    return corners.map((p) => transform.viewToScreen(p));
   }
   return null;
 }
@@ -118,9 +138,12 @@ export function startPreviewDrag(
 
 /**
  * The drag after the pointer moved to `screenPoint`. Below the threshold the
- * shape is unchanged. After it, the vertex follows the pointer (keeping the
- * grab offset) through `moveVertex`, so it is clamped to the view
- * `[0, viewWidth] x [0, 1]` and stops short of self-intersection.
+ * shape is unchanged. After it, the handle follows the pointer (keeping the
+ * grab offset) through the canvas's `dragShape`: a vertex is clamped to the
+ * view `[0, viewWidth] x [0, 1]` and stops short of self-intersection; a rect
+ * handle resizes with `resizeRect`, clamped to the view, never inverting, and
+ * keeping each side at least `MIN_BOX_PX` screen px (`MIN_BOX_PX / zoom` view
+ * units) from the fixed edge.
  */
 export function updatePreviewDrag(
   drag: PreviewDrag,
@@ -134,18 +157,26 @@ export function updatePreviewDrag(
       screenPoint[0] - drag.startScreen[0],
       screenPoint[1] - drag.startScreen[1],
     ) >= DRAG_THRESHOLD_PX;
-  if (!active || drag.original.type !== "polygon") return { ...drag, active };
+  if (!active) return { ...drag, active };
   const target = transform.screenToView([
     screenPoint[0] + drag.grabOffset[0],
     screenPoint[1] + drag.grabOffset[1],
   ]);
-  const points = moveVertex(
-    polygonPoints(drag.original),
-    drag.handle.index,
+  const h = drag.handle;
+  const kind: Drag =
+    h.kind === "vertex"
+      ? { kind: "vertex", index: h.index }
+      : { kind: "resize", handle: h.handle };
+  // `start` only matters for "move" drags, which Preview does not use.
+  const shape = dragShape(
+    kind,
+    drag.original,
+    target,
     target,
     viewWidth,
+    viewUnits(MIN_BOX_PX, transform.zoom),
   );
-  return { ...drag, active, shape: { ...drag.original, points } as Shape };
+  return { ...drag, active, shape };
 }
 
 /**
@@ -158,15 +189,7 @@ export function commitPreviewDrag(
   cellIndex: number,
   drag: PreviewDrag,
 ): EditResult | null {
-  if (!drag.active || drag.original.type !== "polygon") return null;
-  const before = polygonPoints(drag.original);
-  const after = polygonPoints(drag.shape);
-  if (before.every((p, i) => p[0] === after[i]![0] && p[1] === after[i]![1])) {
-    return null;
-  }
+  // `dragShape` returns the original itself when nothing changed.
+  if (!drag.active || drag.shape === drag.original) return null;
   return updateCellShape(doc, viewIndex, cellIndex, drag.shape);
-}
-
-function polygonPoints(shape: Shape): readonly Point[] {
-  return (shape as { points: Point[] }).points;
 }
