@@ -14,6 +14,7 @@ import {
 } from "../state/view-actions.js";
 import { DIRECTION_LABELS, STALE_MESSAGE } from "../state/view-text.js";
 import { layoutKind } from "../model/index.js";
+import { ViewSettings } from "./ViewSettings.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { AutoPairDialog } from "./AutoPairDialog.js";
 import { ConfirmEditDialog } from "./ConfirmEditDialog.js";
@@ -166,6 +167,8 @@ export function ViewControls() {
         >
           Auto-pair…
         </button>
+
+        <ViewSettings index={selected} />
 
         {reason !== null && (
           <p id={reasonId} className="controls-reason">

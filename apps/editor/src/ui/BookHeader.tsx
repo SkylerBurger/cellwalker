@@ -1,4 +1,5 @@
 import { useEditor } from "../state/app-store.js";
+import { BookSettings } from "./BookSettings.js";
 import { ImportJsonButton } from "./ImportJsonButton.js";
 import { OpenButton } from "./OpenButton.js";
 
@@ -31,6 +32,7 @@ export function BookHeader() {
       >
         {saving ? "Saving…" : "Save"}
       </button>
+      <BookSettings />
       <OpenButton />
       <ImportJsonButton />
       <button type="button" className="button" onClick={exportJson}>
