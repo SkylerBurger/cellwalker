@@ -690,6 +690,84 @@ describe("undo and redo", () => {
     expect(store.getState().future).toHaveLength(0);
   });
 
+  describe("coalescing", () => {
+    async function titled() {
+      const { store, book } = await readyStore();
+      const edit = (title: string, coalesce?: string) =>
+        store.getState().applyEdit(
+          {
+            walkthrough: { ...store.getState().walkthrough!, title },
+            removedCells: 0,
+            droppedSettings: 0,
+          } as never,
+          coalesce === undefined ? undefined : { coalesce },
+        );
+      const title = () =>
+        (store.getState().walkthrough as { title?: string }).title;
+      return { store, book, edit, title };
+    }
+
+    it("merges 50 same-key edits into one step that undoes to before the first", async () => {
+      const { store, book, edit } = await titled();
+      for (let i = 0; i < 50; i++) edit(`t${i}`, "k");
+      expect(store.getState().past).toHaveLength(1);
+      store.getState().undo();
+      expect(store.getState().walkthrough).toBe(book.walkthrough);
+      store.getState().redo();
+      expect((store.getState().walkthrough as { title?: string }).title).toBe(
+        "t49",
+      );
+    });
+
+    it("keeps different keys as separate steps", async () => {
+      const { store, edit } = await titled();
+      edit("a", "k1");
+      edit("b", "k2");
+      expect(store.getState().past).toHaveLength(2);
+    });
+
+    it("breaks the run at a non-coalesced edit", async () => {
+      const { store, edit } = await titled();
+      edit("a", "k");
+      edit("b");
+      edit("c", "k");
+      expect(store.getState().past).toHaveLength(3);
+    });
+
+    it("starts a new step after an undo then a same-key edit", async () => {
+      const { store, edit } = await titled();
+      edit("a", "k");
+      edit("b", "k");
+      store.getState().undo();
+      expect(store.getState().past).toHaveLength(0);
+      edit("c", "k");
+      edit("d", "k");
+      expect(store.getState().past).toHaveLength(1);
+      expect(store.getState().future).toEqual([]);
+      // Undo, then redo, then a same-key edit must not merge into the redone entry.
+      store.getState().undo();
+      store.getState().redo();
+      edit("e", "k");
+      expect(store.getState().past).toHaveLength(2);
+    });
+
+    it("does not merge into an older entry after a redo", async () => {
+      const { store, edit } = await titled();
+      edit("a", "k");
+      edit("b", "other");
+      store.getState().undo();
+      store.getState().redo();
+      edit("c", "other");
+      expect(store.getState().past).toHaveLength(3);
+      store.getState().undo();
+      store.getState().undo();
+      store.getState().redo();
+      store.getState().redo();
+      edit("d", "other");
+      expect(store.getState().past).toHaveLength(4);
+    });
+  });
+
   it("does nothing with empty stacks, while loading or without a book", async () => {
     const { store: empty } = controlledStore();
     empty.getState().undo();

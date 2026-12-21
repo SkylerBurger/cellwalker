@@ -49,6 +49,26 @@ describe("settings dispatch", () => {
     expect(s.selectedView).toBe(1);
   });
 
+  it("repeated changes to one setting are one undo step", async () => {
+    const store = await opened();
+    for (let i = 0; i < 30; i++) {
+      changeBookSetting(store, "background", `#0000${(i % 10).toString()}0`);
+    }
+    expect(store.getState().past).toHaveLength(1);
+    store.getState().undo();
+    expect(store.getState().walkthrough!.defaults).toBeUndefined();
+  });
+
+  it("different settings and different views are separate steps", async () => {
+    const store = await opened();
+    changeBookSetting(store, "background", "#111111");
+    changeBookSetting(store, "transitionMs", 10);
+    changeViewSetting(store, 0, "background", "#222222");
+    changeViewSetting(store, 1, "background", "#333333");
+    changeViewSetting(store, 1, "background", "#444444");
+    expect(store.getState().past).toHaveLength(4);
+  });
+
   it("a view setting sets and clears an override", async () => {
     const store = await opened();
     changeViewSetting(store, 1, "transitionMs", 0);

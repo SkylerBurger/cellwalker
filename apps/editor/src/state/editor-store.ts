@@ -38,6 +38,11 @@ export interface Snapshot {
 export interface HistoryEntry {
   before: Snapshot;
   after: Snapshot;
+  /**
+   * Set while later edits with the same key may merge into this entry (see
+   * `ApplyEditOptions.coalesce`). Dropped when the entry is undone or redone.
+   */
+  coalesce?: string;
 }
 
 export interface EditorState {
@@ -144,6 +149,12 @@ export interface ApplyEditOptions {
   select?: number;
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
+  /**
+   * Merges a run of rapid edits into one undo step: when the previous applied
+   * edit has the same key and nothing was undone since, its entry is extended
+   * instead of a new one added. For controls that fire on every input event.
+   */
+  coalesce?: string;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -363,17 +374,28 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView,
           options?.selectCell,
         );
+        const after = { walkthrough, selectedView, selectedCell };
+        const key = options?.coalesce;
+        const last = state.past[state.past.length - 1];
+        let past = state.past;
+        if (
+          key !== undefined &&
+          last?.coalesce === key &&
+          state.future.length === 0
+        ) {
+          // Same run: keep where it started, move where it ends.
+          past = [...state.past.slice(0, -1), { ...last, after }];
+        } else if (before) {
+          const entry: HistoryEntry = { before, after };
+          if (key !== undefined) entry.coalesce = key;
+          past = [...state.past, entry].slice(-HISTORY_LIMIT);
+        }
         set({
           walkthrough,
           edited: true,
           selectedView,
           selectedCell,
-          past: before
-            ? [
-                ...state.past,
-                { before, after: { walkthrough, selectedView, selectedCell } },
-              ].slice(-HISTORY_LIMIT)
-            : state.past,
+          past,
           future: [],
         });
       },
@@ -385,7 +407,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         set({
           ...restore(entry.before),
           past: state.past.slice(0, -1),
-          future: [...state.future, entry],
+          future: [...state.future, { ...entry, coalesce: undefined }],
         });
       },
 
@@ -395,7 +417,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (!entry || state.status === "loading" || !state.book) return;
         set({
           ...restore(entry.after),
-          past: [...state.past, entry].slice(-HISTORY_LIMIT),
+          past: [...state.past, { ...entry, coalesce: undefined }].slice(
+            -HISTORY_LIMIT,
+          ),
           future: state.future.slice(0, -1),
         });
       },
