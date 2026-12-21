@@ -34,3 +34,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Viewer bundle size
+        run: pnpm size

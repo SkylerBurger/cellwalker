@@ -1,0 +1,49 @@
+# @cellwalker/viewer
+
+The cellwalker viewer: a small, installable web app that opens a CBZ and plays its walkthrough cell by cell. It is plain TypeScript (no UI framework) around the shared player. See [docs/PLAN.md](../../docs/PLAN.md) for the plan and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
+
+## Running it
+
+From the repo root:
+
+- `pnpm --filter @cellwalker/viewer dev` starts the dev server on port 5174 (`strictPort`, so it fails instead of moving to another port).
+- `pnpm --filter @cellwalker/viewer build` type-checks and builds to `dist/`.
+- `pnpm --filter @cellwalker/viewer preview` serves the build on port 4173.
+
+The service worker is disabled in dev. To test offline and install behavior, build and then use the preview server.
+
+## Opening books
+
+- **File picker**: choose a `.cbz` file.
+- **Drag and drop**: drop a `.cbz` onto the window.
+- **Open with**: once the app is installed, the OS can open `.cbz` files with it (`file_handlers` plus `launchQueue`). This works in desktop Chromium only.
+
+A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current position.
+
+## Reading position
+
+The viewer remembers the mode and step for each book in `localStorage`, keyed by the CBZ's fingerprint. It keeps the 200 most recently read books. The position stays in that browser; it does not sync between browsers or devices.
+
+## Offline and installing
+
+The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the first visit it works offline: the service worker precaches the app shell only, never your comics. The manifest uses a relative `start_url` and `scope`, so hosting under a sub-path only needs Vite's `base` set. Install it from the browser's install prompt or menu.
+
+## Icons
+
+The app icons come from `public/icon.svg`. To regenerate the PNGs after changing it:
+
+```
+pnpm --filter @cellwalker/viewer pwa-assets
+```
+
+## Bundle budget
+
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 85 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 80 KB, mostly zip.js and zod. Issue [#48](https://github.com/SkylerBurger/cellwalker/issues/48) tracks slimming it further (zod/mini, a separate cbz writer) and lowering the budget.
+
+## Browser support
+
+Reading a CBZ needs the browser's native `DecompressionStream` (and `CompressionStream` in the shared cbz code), which every current browser has. There is no wasm or JS fallback for older browsers. Pages must be stored or Deflate-compressed (zip methods 0 and 8), which is what CBZ tools normally write. A page compressed with Deflate64 (method 9), which some archivers use for very large files, shows as a page that can't be displayed; [#50](https://github.com/SkylerBurger/cellwalker/issues/50) tracks a lazy-loaded fallback. Installing and "Open with" depend on the browser; "Open with" is desktop Chromium only.
+
+## Demo pages
+
+`player-demo.html` and `morph-demo.html` are dev-only pages for trying the player and shape morphing. They are served by the dev server and not included in the build.

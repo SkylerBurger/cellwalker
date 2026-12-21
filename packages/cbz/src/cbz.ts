@@ -8,8 +8,10 @@ import {
   Uint8ArrayReader,
   ZipReader,
   ZipWriter,
-} from "@zip.js/zip.js";
-import type { Entry, FileEntry } from "@zip.js/zip.js";
+  // The core entry without the wasm/worker codec fallback: deflate uses the
+  // browser's native (De)CompressionStream. Keeps the viewer bundle small.
+} from "@zip.js/zip.js/lib/zip-core-custom.js";
+import type { Entry, FileEntry } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import {
   parseWalkthrough,
   serializeWalkthrough,
