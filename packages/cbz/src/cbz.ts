@@ -21,6 +21,7 @@ import type { ParseResult, Walkthrough } from "@cellwalker/format";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
+import { locateStoredData } from "./stored.js";
 import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
 
@@ -395,10 +396,64 @@ export async function openCbz(
     return sha256Hex(await readPage(page));
   }
 
+  async function readStoredPageSize(
+    entry: FileEntry,
+  ): Promise<PageSize | undefined | "fallback"> {
+    if (entry.uncompressedSize > maxPageBytes) return undefined;
+    const cap = Math.min(MAX_HEADER_BYTES, entry.uncompressedSize);
+    const located = await locateStoredData(blob, {
+      offset: entry.offset,
+      compressionMethod: entry.compressionMethod,
+      compressedSize: entry.compressedSize,
+    });
+    if (located === undefined) return "fallback";
+    const { dataStart, head } = located;
+    let buffer = new Uint8Array(Math.max(head.length, 1));
+    buffer.set(head);
+    let length = head.length;
+    let parsed = parseImageSize(buffer.subarray(0, length));
+    while (parsed === "need-more" && length < cap) {
+      const target = Math.min(cap, Math.max(16 * 1024, length * 4));
+      let tail: Uint8Array;
+      try {
+        tail = new Uint8Array(
+          await blob
+            .slice(dataStart + length, dataStart + target)
+            .arrayBuffer(),
+        );
+      } catch {
+        return "fallback";
+      }
+      if (tail.length !== target - length) return "fallback";
+      if (target > buffer.length) {
+        const grown = new Uint8Array(Math.max(target, buffer.length * 2));
+        grown.set(buffer.subarray(0, length));
+        buffer = grown;
+      }
+      buffer.set(tail, length);
+      length = target;
+      parsed = parseImageSize(buffer.subarray(0, length));
+    }
+    return parsed === "need-more" ? undefined : parsed;
+  }
+
   async function readPageSize(
     page: CbzPage | string,
   ): Promise<PageSize | undefined> {
     const { path, entry } = lookup(page);
+
+    // Fast path for stored pages: zip.js reads entry data in 256 KiB chunks,
+    // far more than a header needs, and CW-53 measures every page at load.
+    // Slice the archive Blob directly instead. Anything unexpected falls
+    // through to the streaming code below, which reports its own errors.
+    if (
+      !entry.encrypted &&
+      entry.compressionMethod === 0 &&
+      entry.compressedSize === entry.uncompressedSize
+    ) {
+      const fast = await readStoredPageSize(entry);
+      if (fast !== "fallback") return fast;
+    }
 
     let buffer = new Uint8Array(64 * 1024);
     let length = 0;

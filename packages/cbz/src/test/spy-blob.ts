@@ -4,6 +4,7 @@
  * - `sliced` is the total of all requested ranges: an upper bound on the
  *   bytes read. zip.js slices the ZIP tail, the central directory and each
  *   entry's data range this way.
+ * - `read` counts bytes delivered by `slice(...).arrayBuffer()`.
  * - `streamed` counts bytes actually pulled when a slice is consumed via
  *   `stream()`. zip.js streams entry data (getData) through such a slice,
  *   but reads the tail and central directory with `arrayBuffer()`, which
@@ -11,6 +12,8 @@
  */
 export class SpyBlob extends Blob {
   streamed = 0;
+  /** Bytes delivered by `arrayBuffer()` on slices (not by `stream()`). */
+  read = 0;
   readonly ranges: [number, number][] = [];
   constructor(parts: BlobPart[]) {
     super(parts);
@@ -50,6 +53,13 @@ export class SpyBlob extends Blob {
       get: (target, prop) => {
         if (prop === "stream") {
           return () => this.chunkedStream(target);
+        }
+        if (prop === "arrayBuffer") {
+          return async () => {
+            const buf = await target.arrayBuffer();
+            this.read += buf.byteLength;
+            return buf;
+          };
         }
         const value: unknown = Reflect.get(target, prop, target);
         return typeof value === "function" ? value.bind(target) : value;
