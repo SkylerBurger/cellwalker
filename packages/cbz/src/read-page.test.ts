@@ -1,7 +1,20 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { CbzError, DEFAULT_MAX_PAGE_BYTES, openCbz } from "./index.js";
+import { mimeTypeFor as mimeOf } from "./pages.js";
 import { makeCbz } from "./test/make-cbz.js";
 import { randomBytes, SpyBlob } from "./test/spy-blob.js";
+
+const stub = vi.hoisted(() => ({ disableLocate: false }));
+vi.mock("./stored.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./stored.js")>();
+  return {
+    ...actual,
+    locateStoredData: (...args: Parameters<typeof actual.locateStoredData>) =>
+      stub.disableLocate
+        ? Promise.resolve(undefined)
+        : actual.locateStoredData(...args),
+  };
+});
 
 async function bytesOf(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await blob.arrayBuffer());
@@ -153,6 +166,139 @@ describe("laziness", () => {
     expect(extra).toBeGreaterThanOrEqual(64 * KiB);
     expect(extra).toBeLessThan(64 * KiB + 4 * KiB);
     expect(spy.sliced).toBeLessThan(spy.size / 4);
+    await cbz.close();
+  });
+});
+
+describe("readPage stored fast path", () => {
+  const pages = [
+    { path: "1.png", data: randomBytes(5000) },
+    { path: "2.jpg", data: new Uint8Array([1, 2, 3]) },
+    { path: "3.webp", data: randomBytes(70000) },
+    { path: "4.gif", data: new Uint8Array(0) },
+  ];
+
+  test.each([
+    ["stored", false],
+    ["deflated", true],
+  ])("identical bytes and type on both paths (%s)", async (_n, compress) => {
+    const cbz = await openCbz(await makeCbz(pages, { compress }));
+    for (const p of pages) {
+      const blob = await cbz.readPage(p.path);
+      expect(await bytesOf(blob)).toEqual(p.data);
+      expect(blob.type).toBe(mimeOf(p.path));
+    }
+    await cbz.close();
+  });
+
+  test("hashPage matches across stored and deflated", async () => {
+    const stored = await openCbz(await makeCbz(pages, { compress: false }));
+    const deflated = await openCbz(await makeCbz(pages, { compress: true }));
+    for (const p of pages) {
+      expect(await stored.hashPage(p.path)).toBe(
+        await deflated.hashPage(p.path),
+      );
+    }
+    await stored.close();
+    await deflated.close();
+  });
+
+  test("one direct read, no stream, and an in-memory result", async () => {
+    const data = randomBytes(100000);
+    const spy = new SpyBlob([
+      await makeCbz([{ path: "a.png", data }], { compress: false }),
+    ]);
+    const cbz = await openCbz(spy);
+    const streamedBefore = spy.streamed;
+    const readBefore = spy.read;
+    const blob = await cbz.readPage("a.png");
+    expect(spy.streamed).toBe(streamedBefore);
+    expect(spy.read - readBefore).toBeGreaterThanOrEqual(data.length);
+    expect(spy.read - readBefore).toBeLessThanOrEqual(data.length + 512);
+    // The page no longer depends on the archive.
+    const readAfter = spy.read;
+    const slicedAfter = spy.sliced;
+    expect(await bytesOf(blob)).toEqual(data);
+    expect(spy.read).toBe(readAfter);
+    expect(spy.sliced).toBe(slicedAfter);
+    await cbz.close();
+  });
+
+  test("a CRC mismatch is corrupt-page without falling back to streaming", async () => {
+    const bytes = await bytesOf(
+      await makeCbz([{ path: "a.png", data: randomBytes(2000) }], {
+        compress: false,
+      }),
+    );
+    const at = 30 + "a.png".length + 500;
+    bytes[at] = (bytes[at] ?? 0) ^ 0xff;
+    const spy = new SpyBlob([bytes]);
+    const cbz = await openCbz(spy);
+    const streamedBefore = spy.streamed;
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "corrupt-page",
+    });
+    expect(spy.streamed).toBe(streamedBefore);
+    await cbz.close();
+  });
+
+  test("page-too-large applies to stored pages", async () => {
+    const cbz = await openCbz(
+      await makeCbz([{ path: "a.png", data: randomBytes(5000) }], {
+        compress: false,
+      }),
+      { maxPageBytes: 1000 },
+    );
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "page-too-large",
+    });
+    await cbz.close();
+  });
+
+  test("a corrupt local header is corrupt-page via the zip.js path", async () => {
+    const bytes = await bytesOf(
+      await makeCbz([{ path: "a.png", data: randomBytes(2000) }], {
+        compress: false,
+      }),
+    );
+    bytes[0] = (bytes[0] ?? 0) ^ 0xff; // local header signature
+    const cbz = await openCbz(new Blob([bytes]));
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "corrupt-page",
+    });
+    await cbz.close();
+  });
+
+  test("a local header disagreeing with the directory is corrupt-page", async () => {
+    const bytes = await bytesOf(
+      await makeCbz([{ path: "a.png", data: randomBytes(2000) }], {
+        compress: false,
+      }),
+    );
+    // Flip the UTF-8 flag (0x800) in the local header only; it is part of the
+    // flags zip.js requires to match the central directory.
+    bytes[7] = (bytes[7] ?? 0) ^ 0x08;
+    const cbz = await openCbz(new Blob([bytes]));
+    await expect(cbz.readPage("a.png")).rejects.toMatchObject({
+      code: "corrupt-page",
+    });
+    await cbz.close();
+  });
+
+  test("falls back to streaming when the data cannot be located", async () => {
+    const data = randomBytes(5000);
+    const spy = new SpyBlob([
+      await makeCbz([{ path: "a.png", data }], { compress: false }),
+    ]);
+    const cbz = await openCbz(spy);
+    stub.disableLocate = true;
+    try {
+      const streamedBefore = spy.streamed;
+      expect(await bytesOf(await cbz.readPage("a.png"))).toEqual(data);
+      expect(spy.streamed).toBeGreaterThan(streamedBefore);
+    } finally {
+      stub.disableLocate = false;
+    }
     await cbz.close();
   });
 });
