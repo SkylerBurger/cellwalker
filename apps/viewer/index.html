@@ -2,12 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <title>cellwalker viewer</title>
   </head>
   <body>
-    <div id="app"></div>
     <canvas id="player-canvas"></canvas>
+    <header id="toolbar" hidden>
+      <button id="open-button" type="button">Open</button>
+      <span id="book-name"></span>
+      <button id="mode-button" type="button" hidden></button>
+      <span id="position"></span>
+    </header>
+    <main id="empty-state">
+      <h1>cellwalker</h1>
+      <button id="open-comic" type="button">Open comic</button>
+      <p>or drop a .cbz file anywhere on this page</p>
+    </main>
+    <div id="message" role="status" hidden></div>
+    <input
+      id="file-input"
+      type="file"
+      accept=".cbz,application/vnd.comicbook+zip,application/zip"
+      hidden
+    />
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
