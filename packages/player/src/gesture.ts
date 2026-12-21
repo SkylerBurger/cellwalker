@@ -42,3 +42,11 @@ export function classifyGesture(
   }
   return null;
 }
+
+/**
+ * Whether a pointer has moved too far to still be a tap. `zoom` is the page
+ * zoom, as for `classifyGesture`.
+ */
+export function exceedsTapSlop(dx: number, dy: number, zoom = 1): boolean {
+  return Math.hypot(dx, dy) * zoom > TAP_MAX_TRAVEL;
+}

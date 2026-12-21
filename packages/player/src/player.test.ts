@@ -134,7 +134,12 @@ function harness(options: HarnessOptions = {}) {
       });
     },
   };
-  const decode = (_blob: Blob, request: { file: string }) => {
+  const decodes: { file: string; width: number; height: number }[] = [];
+  const decode = (
+    _blob: Blob,
+    request: { file: string; width: number; height: number },
+  ) => {
+    decodes.push({ ...request });
     const bitmap: FakeBitmap = {
       file: request.file,
       closed: false,
@@ -216,6 +221,7 @@ function harness(options: HarnessOptions = {}) {
     reads,
     readLog,
     bitmaps,
+    decodes,
     open,
     load,
     fail,
@@ -1127,5 +1133,181 @@ describe("target", () => {
     expect(h.errors()).toEqual([0, 1, 2, 3]);
     expect(h.player.index).toBeNull();
     expect(h.player.target).toBeNull();
+  });
+});
+
+describe("zoom", () => {
+  const fitOf = (h: Harness, index: number, w = 400, hh = 800) =>
+    stepFrame(h.player.steps[index]!, { width: w, height: hh }).camera;
+
+  it("sends the zoomed camera to the renderer, and only draws on change", async () => {
+    const h = harness();
+    await start(h);
+    const fit = fitOf(h, 0);
+    const count = h.frames.length;
+    h.player.zoomAt(200, 400, 2);
+    expect(h.frames.length).toBe(count + 1);
+    expect(h.last().camera.zoom).toBeCloseTo(fit.zoom * 2, 6);
+    expect(h.last().mask).toEqual(
+      stepFrame(h.player.steps[0]!, { width: 400, height: 800 }).mask,
+    );
+    expect(h.player.zoom).toBeCloseTo(2, 6);
+    expect(h.scheduled.size).toBe(0);
+    h.player.zoomAt(200, 400, 1);
+    expect(h.frames.length).toBe(count + 1 + 1);
+  });
+
+  it("clamps zooming to 5x and pans inside the fit area", async () => {
+    const h = harness();
+    await start(h);
+    const fit = fitOf(h, 0);
+    h.player.zoomAt(200, 400, 100);
+    expect(h.player.zoom).toBeCloseTo(5, 6);
+    h.player.panBy(1e6, 1e6);
+    const { camera } = h.last();
+    const halfW = 400 / camera.zoom / 2;
+    const halfH = 800 / camera.zoom / 2;
+    const w = 400 / fit.zoom;
+    const hh = 800 / fit.zoom;
+    expect(camera.center[0] - halfW).toBeCloseTo(fit.center[0] - w / 2, 6);
+    expect(camera.center[1] - halfH).toBeCloseTo(fit.center[1] - hh / 2, 6);
+    h.player.zoomAt(200, 400, 1e-6);
+    expect(h.player.zoom).toBe(1);
+    expect(h.last().camera).toEqual(fit);
+  });
+
+  it("emits zoom events when the factor changes, including on reset", async () => {
+    const h = harness();
+    await start(h);
+    const factors = () =>
+      h.events.flatMap((e) => (e.type === "zoom" ? [e.factor] : []));
+    h.player.zoomAt(200, 400, 2);
+    h.player.panBy(5, 5);
+    h.player.zoomAt(200, 400, 1.5);
+    expect(factors().map((f) => +f.toFixed(6))).toEqual([2, 3]);
+    h.player.resetZoom();
+    expect(factors()[2]).toBe(1);
+    expect(h.player.zoom).toBe(1);
+    const count = h.frames.length;
+    h.player.resetZoom();
+    expect(factors().length).toBe(3);
+    expect(h.frames.length).toBe(count + 1);
+  });
+
+  it("resetZoom draws the fit camera", async () => {
+    const h = harness();
+    await start(h);
+    h.player.zoomAt(100, 100, 3);
+    h.player.resetZoom();
+    expect(h.last().camera).toEqual(fitOf(h, 0));
+  });
+
+  it("is reset on next, previous and goTo, and the transition starts from the zoomed camera", async () => {
+    for (const move of [(p: Player) => p.next(), (p: Player) => p.goTo(2)]) {
+      const h = harness({ auto: true });
+      await start(h);
+      await flush();
+      h.player.zoomAt(100, 300, 3);
+      const zoomed = h.last().camera;
+      move(h.player);
+      expect(h.player.zoom).toBe(1);
+      expect(h.events.some((e) => e.type === "zoom" && e.factor === 1)).toBe(
+        true,
+      );
+      h.advance(0);
+      expect(h.last().camera.zoom).toBeCloseTo(zoomed.zoom, 4);
+      expect(h.last().camera.center[0]).toBeCloseTo(zoomed.center[0], 4);
+      h.runFrames();
+      expectClose(
+        h.last(),
+        stepFrame(h.player.steps[h.player.index!]!, {
+          width: 400,
+          height: 800,
+        }),
+      );
+    }
+  });
+
+  it("previous resets the zoom", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.next();
+    h.runFrames();
+    h.player.zoomAt(100, 300, 3);
+    h.player.previous();
+    expect(h.player.zoom).toBe(1);
+    h.runFrames();
+    expect(h.player.index).toBe(0);
+  });
+
+  it("ignores zoom and pan during a transition", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(50);
+    const count = h.frames.length;
+    h.player.zoomAt(100, 100, 2);
+    h.player.panBy(10, 10);
+    expect(h.frames.length).toBe(count);
+    expect(h.player.zoom).toBe(1);
+    expect(h.events.some((e) => e.type === "zoom")).toBe(false);
+  });
+
+  it("is reset on resize", async () => {
+    const h = harness();
+    await start(h);
+    h.player.zoomAt(100, 100, 2);
+    h.player.resize(300, 500, 1);
+    expect(h.player.zoom).toBe(1);
+    expectClose(
+      h.last().camera,
+      stepFrame(h.player.steps[0]!, { width: 300, height: 500 }).camera,
+    );
+    const zooms = h.events.flatMap((e) =>
+      e.type === "zoom" ? [e.factor] : [],
+    );
+    expect(zooms[zooms.length - 1]).toBe(1);
+  });
+
+  it("is kept when resize repeats the same size", async () => {
+    const h = harness();
+    await start(h);
+    h.player.zoomAt(100, 100, 2);
+    h.player.resize(400, 800, 1);
+    expect(h.player.zoom).toBeCloseTo(2);
+  });
+
+  it("does nothing before a size or after destroy", async () => {
+    const h = harness();
+    h.player.zoomAt(1, 1, 2);
+    h.player.panBy(1, 1);
+    expect(h.frames.length).toBe(0);
+    await start(h);
+    h.player.destroy();
+    const count = h.frames.length;
+    h.player.zoomAt(1, 1, 2);
+    expect(h.frames.length).toBe(count);
+  });
+
+  it("asks for larger pages only when the zoom settles", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const before = h.decodes.length;
+    const base = Math.max(
+      ...h.decodes.filter((d) => d.file === "p0.jpg").map((d) => d.height),
+    );
+    h.player.zoomAt(200, 400, 1.5);
+    await flush();
+    expect(h.decodes.length).toBe(before);
+    h.player.settleZoom();
+    await flush();
+    const after = h.decodes.filter((d) => d.file === "p0.jpg");
+    expect(Math.max(...after.map((d) => d.height))).toBeGreaterThan(base * 1.4);
+    // Neighbours are unchanged.
+    const p1 = h.decodes.filter((d) => d.file === "p1.jpg");
+    expect(p1.length).toBe(1);
   });
 });

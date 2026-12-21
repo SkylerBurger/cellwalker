@@ -1,5 +1,6 @@
 import type { ReadingDirection } from "@cellwalker/format";
-import { classifyGesture } from "./gesture.js";
+import { classifyGesture, exceedsTapSlop } from "./gesture.js";
+import { wheelZoomFactor } from "./zoom.js";
 import { isZoomed, visibleArea, type ViewportLike } from "./visible-area.js";
 import {
   DEFAULT_TAP_ZONES,
@@ -13,6 +14,14 @@ export interface InputTarget {
   next(): void;
   prev(): void;
   readonly readingDirection: ReadingDirection;
+  /** The comic's zoom; 1 is at fit. */
+  readonly zoom: number;
+  /** Zooms about a point (CSS px from the canvas top-left) by `factor`. */
+  zoomAt(x: number, y: number, factor: number): void;
+  /** Moves the content by CSS px; it follows the finger. */
+  panBy(dx: number, dy: number): void;
+  /** Re-plans for detail; called once when a zoom or pan gesture ends. */
+  settleZoom(): void;
 }
 
 export interface InputOptions {
@@ -25,13 +34,18 @@ export interface InputOptions {
 }
 
 /**
- * Keeps the browser delivering horizontal moves to us while it still scrolls
- * vertically and zooms; without it a horizontal swipe is claimed for panning
- * and ends in `pointercancel`.
+ * The comic takes every touch gesture itself (pinch, pan, swipe), so the
+ * browser must claim none while the page is at normal zoom. Nothing here
+ * scrolls: the player fills the screen.
  */
-const TOUCH_ACTION = "pan-y pinch-zoom";
-/** Zoomed in, the browser must also pan sideways; swipes are off then. */
+const TOUCH_ACTION = "none";
+/**
+ * The page is browser-zoomed: the browser pans it and may pinch it back out.
+ * Swipes and comic zoom are off then.
+ */
 const TOUCH_ACTION_ZOOMED = "pan-x pan-y pinch-zoom";
+/** The wheel has been still this long (ms): the zoom is settled. */
+const WHEEL_SETTLE_MS = 150;
 
 /** What attaching needs from `VisualViewport`. */
 type ViewportSource = ViewportLike & EventTarget;
@@ -56,6 +70,11 @@ interface Gesture {
   fractionY: number;
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 function closest(target: EventTarget | null, selector: string): boolean {
   const element = target as { closest?: (s: string) => unknown } | null;
   return typeof element?.closest === "function"
@@ -64,7 +83,8 @@ function closest(target: EventTarget | null, selector: string): boolean {
 }
 
 /**
- * Connects tap zones, arrow keys and swipes on `element` to `reader`. Returns
+ * Connects tap zones, arrow keys, swipes, pinch, drag and wheel on `element`
+ * to `reader`. Returns
  * a function that undoes it; calling that again does nothing.
  *
  * Gestures use pointer events. The reading direction is read at each gesture,
@@ -98,8 +118,35 @@ export function attachInput(
   viewport?.addEventListener("resize", updateTouchAction);
 
   let gesture: Gesture | null = null;
+  /** Pointers that are down on the element, with their last positions. */
+  const pointers = new Map<number, Point>();
+  /**
+   * Set once the gesture is a pinch or a pan: it never taps or swipes, and
+   * settles the zoom when the last pointer goes.
+   */
+  let transform: "pinch" | "pan" | null = null;
+  /** Pinch: the previous distance between the two pointers. */
+  let lastDistance = 0;
+  /** Pinch and pan: the previous midpoint, or position, in client px. */
+  let lastCenter: Point = { x: 0, y: 0 };
+  let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   /** The touch tap that just ended acted; its compatibility click is unwanted. */
   let tapActed = false;
+
+  const settle = (): void => {
+    if (transform === null) return;
+    transform = null;
+    reader.settleZoom();
+  };
+
+  /** Midpoint and distance of the two tracked pointers. */
+  const pinchState = (): { center: Point; distance: number } => {
+    const [a, b] = [...pointers.values()] as [Point, Point];
+    return {
+      center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+    };
+  };
 
   const perform = (action: TapAction): void => {
     if (action === "next") reader.next();
@@ -129,17 +176,28 @@ export function attachInput(
   const onPointerDown = (raw: Event): void => {
     const event = raw as PointerEvent;
     if (!event.isPrimary) {
-      // A second pointer (pinch) cancels until a new primary pointer goes down.
+      // A second finger on the element starts a pinch; the page itself must
+      // not be browser-zoomed, or the browser takes the pinch.
       gesture = null;
+      if (pointers.size === 1 && transform !== "pinch" && zoomNow() <= 1) {
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        transform = "pinch";
+        const state = pinchState();
+        lastDistance = state.distance;
+        lastCenter = state.center;
+      }
       return;
     }
     // A new primary pointer always starts fresh, even if the last one was lost.
     gesture = null;
     tapActed = false;
+    settle();
+    pointers.clear();
     if (event.button !== 0 || event.defaultPrevented) return;
     if (closest(event.target, INTERACTIVE)) return;
     const rect = visibleArea(element.getBoundingClientRect(), viewport);
     if (rect === null) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     gesture = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -152,14 +210,68 @@ export function attachInput(
     };
   };
 
-  // Another pointer going down anywhere on the page also cancels a pinch.
+  // Another pointer going down anywhere on the page also cancels a swipe.
   const onDocumentPointerDown = (raw: Event): void => {
     tapActed = false;
     if (!(raw as PointerEvent).isPrimary) gesture = null;
   };
 
+  const onPointerMove = (raw: Event): void => {
+    const event = raw as PointerEvent;
+    const previous = pointers.get(event.pointerId);
+    if (previous === undefined) return;
+    const now = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, now);
+
+    if (transform === "pinch") {
+      const rect = element.getBoundingClientRect();
+      const { center, distance } = pinchState();
+      // Zoom about the previous midpoint, then follow the midpoint's move: the
+      // content that was under the fingers stays exactly under them.
+      if (lastDistance > 0 && distance > 0) {
+        reader.zoomAt(
+          lastCenter.x - rect.left,
+          lastCenter.y - rect.top,
+          distance / lastDistance,
+        );
+      }
+      reader.panBy(center.x - lastCenter.x, center.y - lastCenter.y);
+      lastDistance = distance;
+      lastCenter = center;
+      return;
+    }
+    if (transform === "pan") {
+      reader.panBy(now.x - lastCenter.x, now.y - lastCenter.y);
+      lastCenter = now;
+      return;
+    }
+    const current = gesture;
+    if (current === null || event.pointerId !== current.pointerId) return;
+    // Zoomed in, a drag past the tap slop pans (any pointer, mouse included).
+    if (
+      reader.zoom > 1 &&
+      exceedsTapSlop(now.x - current.startX, now.y - current.startY, zoomNow())
+    ) {
+      gesture = null;
+      transform = "pan";
+      reader.panBy(now.x - current.startX, now.y - current.startY);
+      lastCenter = now;
+    }
+  };
+
   const onPointerUp = (raw: Event): void => {
     const event = raw as PointerEvent;
+    if (pointers.delete(event.pointerId) && transform !== null) {
+      if (pointers.size === 0) {
+        gesture = null;
+        settle();
+      } else if (transform === "pinch") {
+        // One finger is left: carry on as a pan with it.
+        transform = "pan";
+        lastCenter = [...pointers.values()][0] as Point;
+      }
+      return;
+    }
     const current = gesture;
     if (current === null || !event.isPrimary) return;
     if (event.pointerId !== current.pointerId) return;
@@ -197,6 +309,13 @@ export function attachInput(
 
   const onPointerCancel = (raw: Event): void => {
     const event = raw as PointerEvent;
+    if (pointers.delete(event.pointerId) && transform !== null) {
+      // The browser took the gesture: end all of it, once.
+      pointers.clear();
+      gesture = null;
+      settle();
+      return;
+    }
     if (gesture !== null && event.pointerId === gesture.pointerId) {
       gesture = null;
     } else if (!event.isPrimary) {
@@ -213,10 +332,30 @@ export function attachInput(
     if (raw.cancelable) raw.preventDefault();
   };
 
+  const onWheel = (raw: Event): void => {
+    const event = raw as WheelEvent;
+    // Browser-zoomed: leave the wheel to the browser, as for pinch.
+    if (zoomNow() > 1) return;
+    event.preventDefault();
+    const rect = element.getBoundingClientRect();
+    reader.zoomAt(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      wheelZoomFactor(event.deltaY, event.deltaMode),
+    );
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      wheelTimer = undefined;
+      reader.settleZoom();
+    }, WHEEL_SETTLE_MS);
+  };
+
   keyTarget.addEventListener("keydown", onKeyDown);
+  element.addEventListener("wheel", onWheel, { passive: false });
   element.addEventListener("touchend", onTouchEnd, { passive: false });
   element.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("pointerdown", onDocumentPointerDown);
+  document.addEventListener("pointermove", onPointerMove);
   document.addEventListener("pointerup", onPointerUp);
   document.addEventListener("pointercancel", onPointerCancel);
 
@@ -225,11 +364,17 @@ export function attachInput(
     if (!attached) return;
     attached = false;
     gesture = null;
+    transform = null;
+    pointers.clear();
+    clearTimeout(wheelTimer);
+    wheelTimer = undefined;
     tapActed = false;
     keyTarget.removeEventListener("keydown", onKeyDown);
     element.removeEventListener("touchend", onTouchEnd);
+    element.removeEventListener("wheel", onWheel);
     element.removeEventListener("pointerdown", onPointerDown);
     document.removeEventListener("pointerdown", onDocumentPointerDown);
+    document.removeEventListener("pointermove", onPointerMove);
     document.removeEventListener("pointerup", onPointerUp);
     document.removeEventListener("pointercancel", onPointerCancel);
     viewport?.removeEventListener("resize", updateTouchAction);

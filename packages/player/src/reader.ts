@@ -270,7 +270,6 @@ export class Reader {
   async load(source: ReaderBook): Promise<void> {
     if (this.destroyed) return;
     if (this.player) this.clearCanvas();
-    this.reset();
     const open: OpenBook = {
       source,
       direction: "ltr",
@@ -283,8 +282,13 @@ export class Reader {
       skippedEmitted: 0,
       departure: undefined,
     };
-    this.open = open;
-    await this.delivering((out) => this.openBook(open, out));
+    await this.delivering((out) => {
+      // Inside `delivering`, so a throwing `onEvent` is handled like the rest.
+      // Still runs synchronously: a newer request supersedes this one at once.
+      this.reset(out);
+      this.open = open;
+      return this.openBook(open, out);
+    });
   }
 
   /**
@@ -316,6 +320,31 @@ export class Reader {
     );
   }
 
+  /** How far the reader has zoomed in, as a multiple of the fit; 1 is fit. */
+  get zoom(): number {
+    return this.player?.zoom ?? 1;
+  }
+
+  /** As `Player.zoomAt`. Does nothing with no player. */
+  zoomAt(x: number, y: number, factor: number): void {
+    this.player?.zoomAt(x, y, factor);
+  }
+
+  /** As `Player.panBy`. */
+  panBy(dx: number, dy: number): void {
+    this.player?.panBy(dx, dy);
+  }
+
+  /** Returns to the fit camera. */
+  resetZoom(): void {
+    this.player?.resetZoom();
+  }
+
+  /** As `Player.settleZoom`; call it when a zoom gesture ends. */
+  settleZoom(): void {
+    this.player?.settleZoom();
+  }
+
   next(): void {
     this.player?.next();
   }
@@ -344,7 +373,7 @@ export class Reader {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.reset();
+    this.reset(null);
   }
 
   /**
@@ -373,15 +402,32 @@ export class Reader {
     return !this.destroyed && this.open === open;
   }
 
-  /** Drops the open book, if any, and any switch in progress. */
-  private reset(): void {
-    this.player?.destroy();
+  /**
+   * Drops the open book, if any, and any switch in progress. A dropped player
+   * that was zoomed is reported as back at fit through `out`, right away, so
+   * overlapping or failing loads cannot lose it. `destroy` passes none.
+   */
+  private reset(out: Delivery | null): void {
+    this.dropPlayer(out);
     this.player = null;
     this.open = null;
     this.modeValue = null;
     this.stepCountValue = 0;
     this.switchCount++;
     this.heldRenderer?.release();
+  }
+
+  /**
+   * Destroys the current player. A new one starts at fit, so if this one was
+   * zoomed the host is told it is back at 1, once, as the player goes.
+   */
+  private dropPlayer(out: Delivery | null): void {
+    const { player } = this;
+    if (!player) return;
+    const zoomed = player.zoom !== 1;
+    player.destroy();
+    this.player = null;
+    if (zoomed) out?.emit({ type: "zoom", factor: 1 });
   }
 
   /**
@@ -438,7 +484,7 @@ export class Reader {
         });
         if (open.steps.length > 0) {
           open.walkthrough = walkthrough;
-          const player = this.enter(open, "guided", 0, false);
+          const player = this.enter(open, "guided", 0, false, out);
           out.emit({
             type: "loaded",
             mode: "guided",
@@ -460,7 +506,7 @@ export class Reader {
     const live = (): boolean => this.isLive(open);
     const sizes = await this.readSizes(open);
     if (!live() || !this.emitSkipped(open, sizes, out, live)) return;
-    const player = this.enter(open, "page", 0, false);
+    const player = this.enter(open, "page", 0, false, out);
     out.emit({
       type: "loaded",
       mode: "page",
@@ -489,7 +535,7 @@ export class Reader {
     );
     if (index === null) return;
     open.departure = { step, page: usable[index]! };
-    const player = this.enter(open, "page", index, true);
+    const player = this.enter(open, "page", index, true, out);
     out.emit({ type: "mode", mode: "page", stepCount: this.stepCountValue });
     this.finish(player, out);
   }
@@ -503,7 +549,7 @@ export class Reader {
       open.steps,
       open.departure,
     );
-    const player = this.enter(open, "guided", step ?? 0, true);
+    const player = this.enter(open, "guided", step ?? 0, true, out);
     out.emit({ type: "mode", mode: "guided", stepCount: this.stepCountValue });
     this.finish(player, out);
   }
@@ -616,11 +662,11 @@ export class Reader {
     mode: ReaderMode,
     startIndex: number,
     hold: boolean,
+    out: Delivery,
   ): Player | null {
     const guided = mode === "guided";
     const pages = open.pageSizes?.usable ?? [];
-    this.player?.destroy();
-    this.player = null;
+    this.dropPlayer(out);
     this.modeValue = mode;
     this.startIndex = startIndex;
     this.stepCountValue = guided ? open.steps.length : pages.length;

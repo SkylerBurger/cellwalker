@@ -1,5 +1,5 @@
 import type { Walkthrough } from "@cellwalker/format";
-import type { Viewport } from "@cellwalker/geometry";
+import type { Camera, Viewport } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import type { Easing } from "./easing.js";
 import { PageCache, type DecodePage, type PageSource } from "./page-cache.js";
@@ -16,6 +16,7 @@ import {
   type MotionOptions,
   type Transition,
 } from "./transition.js";
+import { panByScreen, zoomAtScreen, zoomFactor } from "./zoom.js";
 
 /** What the player tells its host. */
 export type PlayerEvent =
@@ -29,7 +30,9 @@ export type PlayerEvent =
    * The reader tried to go past the first or last step, or nothing playable is
    * left in that direction (after the `error` events of the skipped views).
    */
-  | { type: "boundary"; edge: "start" | "end" };
+  | { type: "boundary"; edge: "start" | "end" }
+  /** The reader's zoom changed, as a multiple of the fit (1 is fit). */
+  | { type: "zoom"; factor: number };
 
 /** Time and frame scheduling; the defaults are the browser's. */
 export interface Clock {
@@ -106,6 +109,8 @@ export class Player {
   /** The step shown at rest; meaningful while `motion` is null. */
   private rest: Step | null = null;
   private motion: Motion | null = null;
+  /** The reader's zoomed camera on the resting step; null is the fit camera. */
+  private zoomCamera: Camera | null = null;
   /** The step shown or being animated to. */
   private current: number | null = null;
   /** The step to go to as soon as its pages are ready. */
@@ -186,6 +191,13 @@ export class Player {
    */
   resize(width: number, height: number, pixelRatio: number): void {
     if (this.destroyed) return;
+    // A repeated notification of the same size keeps the reader's zoom.
+    const sameSize =
+      this.viewport !== null &&
+      this.viewport.width === width &&
+      this.viewport.height === height &&
+      this.pixelRatio === pixelRatio;
+    if (!sameSize) this.dropZoom();
     if (isSize(width) && isSize(height) && isSize(pixelRatio)) {
       this.viewport = { width, height };
       this.pixelRatio = pixelRatio;
@@ -203,6 +215,55 @@ export class Player {
       this.viewport = null;
       this.cancelFrame();
     }
+    this.commit();
+  }
+
+  /** How far the reader has zoomed in, as a multiple of the fit; 1 is fit. */
+  get zoom(): number {
+    const fit = this.fitCamera();
+    return this.zoomCamera && fit ? zoomFactor(this.zoomCamera, fit) : 1;
+  }
+
+  /**
+   * Multiplies the zoom by `factor`, keeping the point at (`x`, `y`) CSS px
+   * from the canvas top-left fixed. The zoom stays between 1x and 5x of the
+   * step's fit. Does nothing while a transition runs. Pages are not re-planned
+   * here; call `settleZoom` when the gesture ends.
+   */
+  zoomAt(x: number, y: number, factor: number): void {
+    const view = this.zoomView();
+    if (!view) return;
+    this.setZoom(
+      zoomAtScreen(view.camera, view.fit, view.viewport, factor, [x, y]),
+      view.fit,
+    );
+  }
+
+  /** Moves the content by (`dx`, `dy`) CSS px, within the area visible at fit. */
+  panBy(dx: number, dy: number): void {
+    const view = this.zoomView();
+    if (!view) return;
+    this.setZoom(
+      panByScreen(view.camera, view.fit, view.viewport, dx, dy),
+      view.fit,
+    );
+  }
+
+  /** Returns to the fit camera. */
+  resetZoom(): void {
+    this.dropZoom();
+    this.needsDraw = true;
+    this.present();
+    this.flush();
+  }
+
+  /**
+   * Plans the pages again for the current zoom, so the shown view is decoded
+   * with the detail it needs. Call it when a zoom gesture ends.
+   */
+  settleZoom(): void {
+    if (this.destroyed) return;
+    this.planDirty = true;
     this.commit();
   }
 
@@ -253,6 +314,45 @@ export class Player {
       return;
     }
     this.setTarget(target, delta);
+  }
+
+  /** The fit camera of the resting step; null while moving or without one. */
+  private fitCamera(): Camera | null {
+    if (this.motion || !this.rest || !this.viewport) return null;
+    return stepFrame(this.rest, this.viewport, this.motionOptions).camera;
+  }
+
+  private zoomView(): {
+    camera: Camera;
+    fit: Camera;
+    viewport: Viewport;
+  } | null {
+    const fit = this.fitCamera();
+    if (this.destroyed || !fit) return null;
+    return {
+      camera: this.zoomCamera ?? fit,
+      fit,
+      viewport: this.viewport!,
+    };
+  }
+
+  private setZoom(camera: Camera, fit: Camera): void {
+    const before = this.zoom;
+    const same = camera.zoom === fit.zoom;
+    this.zoomCamera = same ? null : camera;
+    this.needsDraw = true;
+    const after = this.zoom;
+    if (after !== before) this.queue.push({ type: "zoom", factor: after });
+    this.present();
+    this.flush();
+  }
+
+  /** Forgets the zoom, telling the host if it was not 1. Does not draw. */
+  private dropZoom(): void {
+    if (!this.zoomCamera) return;
+    const factor = this.zoom;
+    this.zoomCamera = null;
+    if (factor !== 1) this.queue.push({ type: "zoom", factor: 1 });
   }
 
   private setTarget(index: number, direction: 1 | -1): void {
@@ -377,12 +477,13 @@ export class Player {
             elapsedMs: this.clock.now() - motion.startedAt,
           }
         : this.rest!;
-      const transition = startTransition(
-        from,
-        step,
-        viewport,
-        this.motionOptions,
-      );
+      // Start from the camera on screen, which may be zoomed.
+      const fromCamera = motion ? undefined : (this.zoomCamera ?? undefined);
+      const transition = startTransition(from, step, viewport, {
+        ...this.motionOptions,
+        fromCamera,
+      });
+      this.dropZoom();
       if (isDone(transition, 0)) {
         this.rest = step;
         this.motion = null;
@@ -428,6 +529,8 @@ export class Player {
         : planPages(this.stepList, at, this.viewport!, this.pixelRatio, {
             ...this.planOptions,
             padding: this.motionOptions.padding,
+            // The zoom is of the view shown, not of one still being waited for.
+            zoomFactor: this.pending === null ? this.zoom : 1,
           });
     this.cache.update(requests, keep);
   }
@@ -451,6 +554,7 @@ export class Player {
       frame = frameAt(this.motion.transition, elapsed);
     } else if (this.rest) {
       frame = stepFrame(this.rest, viewport, this.motionOptions);
+      if (this.zoomCamera) frame = { ...frame, camera: this.zoomCamera };
     } else if (this.pending !== null) {
       // The first step is not ready: its background, without pages.
       const blank = stepFrame(

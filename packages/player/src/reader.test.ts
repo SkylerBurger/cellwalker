@@ -1476,3 +1476,144 @@ describe("a switch that cannot show anything", () => {
     expect(h.canvasState.clears).toBe(before);
   });
 });
+
+describe("zoom", () => {
+  const zoomEvents = (h: ReturnType<typeof makeReader>) =>
+    h.events.flatMap((e) => (e.type === "zoom" ? [+e.factor.toFixed(6)] : []));
+
+  async function open(h: ReturnType<typeof makeReader>, book = guidedBook()) {
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(book.book);
+    await settle();
+  }
+
+  it("zooms, pans, resets and reports the factor", async () => {
+    const h = makeReader();
+    await open(h);
+    expect(h.reader.zoom).toBe(1);
+    h.reader.zoomAt(200, 400, 2);
+    h.reader.panBy(10, 10);
+    expect(h.reader.zoom).toBeCloseTo(2, 6);
+    h.reader.settleZoom();
+    h.reader.resetZoom();
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([2, 1]);
+  });
+
+  it("does nothing without a book", () => {
+    const h = makeReader();
+    h.reader.zoomAt(1, 1, 2);
+    h.reader.panBy(1, 1);
+    h.reader.resetZoom();
+    h.reader.settleZoom();
+    expect(h.reader.zoom).toBe(1);
+    expect(h.events).toEqual([]);
+  });
+
+  it("resets on step change", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 2);
+    h.reader.next();
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([2, 1]);
+  });
+
+  it("resets on a mode change", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 2);
+    await h.reader.setMode("page");
+    await settle();
+    expect(h.reader.mode).toBe("page");
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([2, 1]);
+  });
+
+  it("resets on loading another book", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 2);
+    await h.reader.load(guidedBook().book);
+    await settle();
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([2, 1]);
+  });
+
+  it("reports the reset once for back-to-back loads", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 3);
+    const gateB = deferred<ParseResult | undefined>();
+    const gateC = deferred<ParseResult | undefined>();
+    const loadB = h.reader.load(
+      makeBook({ walkthrough: () => gateB.promise }).book,
+    );
+    const loadC = h.reader.load(
+      makeBook({ walkthrough: () => gateC.promise }).book,
+    );
+    // Reported as the player is dropped, before either load finishes.
+    expect(zoomEvents(h)).toEqual([3, 1]);
+    gateB.resolve(undefined);
+    gateC.resolve(undefined);
+    await Promise.all([loadB, loadC]);
+    await settle();
+    expect(zoomEvents(h)).toEqual([3, 1]);
+  });
+
+  it("reports the reset even if the new load never finishes or fails", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 3);
+    void h.reader.load(
+      makeBook({ walkthrough: () => new Promise(() => {}) }).book,
+    );
+    expect(zoomEvents(h)).toEqual([3, 1]);
+
+    let failNext = false;
+    const seen: ReaderEvent[] = [];
+    const failing = makeReader({
+      onEvent: (event) => {
+        seen.push(event);
+        if (failNext && event.type === "loaded") throw new Error("host failed");
+      },
+    });
+    await open(failing);
+    failing.reader.zoomAt(200, 400, 3);
+    failNext = true;
+    await expect(failing.reader.load(guidedBook().book)).rejects.toThrow(
+      "host failed",
+    );
+    await settle();
+    expect(
+      seen.flatMap((e) => (e.type === "zoom" ? [+e.factor.toFixed(6)] : [])),
+    ).toEqual([3, 1]);
+  });
+
+  it("reports nothing when the dropped player was at fit", async () => {
+    const h = makeReader();
+    await open(h);
+    await h.reader.load(guidedBook().book);
+    await settle();
+    expect(zoomEvents(h)).toEqual([]);
+  });
+
+  it("resets on resize", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 2);
+    h.reader.resize(300, 500, 1);
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([2, 1]);
+  });
+
+  it("works the same for a right-to-left book", async () => {
+    const h = makeReader();
+    await open(h, guidedBook({ direction: "rtl" }));
+    h.reader.zoomAt(100, 100, 3);
+    expect(h.reader.zoom).toBeCloseTo(3, 6);
+    h.reader.next();
+    expect(h.reader.zoom).toBe(1);
+    expect(zoomEvents(h)).toEqual([3, 1]);
+  });
+});

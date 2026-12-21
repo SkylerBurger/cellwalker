@@ -88,8 +88,18 @@ class FakeElement extends Fake {
 class FakeReader implements InputTarget {
   readingDirection: ReadingDirection = "ltr";
   calls: string[] = [];
+  zoom = 1;
   next(): void {
     this.calls.push("next");
+  }
+  zoomAt(x: number, y: number, factor: number): void {
+    this.calls.push(`zoomAt ${x} ${y} ${factor}`);
+  }
+  panBy(dx: number, dy: number): void {
+    this.calls.push(`panBy ${dx} ${dy}`);
+  }
+  settleZoom(): void {
+    this.calls.push("settle");
   }
   prev(): void {
     this.calls.push("prev");
@@ -353,7 +363,7 @@ describe("swipes", () => {
 });
 
 describe("cancelled and foreign gestures", () => {
-  it("a second pointer cancels the gesture", () => {
+  it("a second pointer turns the gesture into a pinch, never a tap", () => {
     const { element, reader } = setup();
     const [x, y] = at(0.9, 0.5);
     element.fire("pointerdown", pointer({ clientX: x, clientY: y }));
@@ -363,10 +373,10 @@ describe("cancelled and foreign gestures", () => {
     );
     element.fire("pointerup", pointer({ pointerId: 2, isPrimary: false }));
     element.fire("pointerup", pointer({ clientX: x, clientY: y }));
-    expect(reader.calls).toEqual([]);
-    // Cancelled until a new primary pointer goes down.
+    expect(reader.calls).toEqual(["settle"]);
+    // Over; a new primary pointer starts a fresh gesture.
     gesture(element, [x, y], [x, y]);
-    expect(reader.calls).toEqual(["next"]);
+    expect(reader.calls).toEqual(["settle", "next"]);
   });
 
   it("a second pointer anywhere on the page cancels a swipe", () => {
@@ -533,7 +543,7 @@ describe("touch-action and detach", () => {
       element as unknown as HTMLElement,
       new FakeReader(),
     );
-    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(element.style.touchAction).toBe("none");
     detach();
     expect(element.style.touchAction).toBe("manipulation");
   });
@@ -596,7 +606,7 @@ describe("zoom", () => {
     expect(element.style.touchAction).toBe("pan-x pan-y pinch-zoom");
     viewport.scale = 1;
     viewport.fire("resize");
-    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(element.style.touchAction).toBe("none");
     viewport.scale = 3;
     viewport.fire("resize");
     expect(element.style.touchAction).toBe("pan-x pan-y pinch-zoom");
@@ -606,7 +616,7 @@ describe("zoom", () => {
     const viewport = new FakeViewport();
     viewport.scale = 1.005;
     const { element } = setup({}, viewport);
-    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(element.style.touchAction).toBe("none");
   });
 
   it("never swipes while zoomed", () => {
@@ -692,7 +702,7 @@ describe("zoom", () => {
   it("behaves as unzoomed without a visualViewport", () => {
     const { element, reader } = setup();
     gesture(element, [390, 200], [310, 200]);
-    expect(element.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(element.style.touchAction).toBe("none");
     expect(reader.calls).toEqual(["next"]);
     const noWindow = new FakeElement();
     noWindow.ownerDocument.defaultView = null;
@@ -700,7 +710,7 @@ describe("zoom", () => {
       noWindow as unknown as HTMLElement,
       new FakeReader(),
     );
-    expect(noWindow.style.touchAction).toBe("pan-y pinch-zoom");
+    expect(noWindow.style.touchAction).toBe("none");
     detach();
   });
 
@@ -718,5 +728,332 @@ describe("zoom", () => {
     expect(viewport.count()).toBe(0);
     viewport.fire("resize");
     expect(element.style.touchAction).toBe("manipulation");
+  });
+});
+
+const move = (
+  target: Fake,
+  id: number,
+  x: number,
+  y: number,
+  extra: Props = {},
+) =>
+  target.fire(
+    "pointermove",
+    pointer({
+      pointerId: id,
+      isPrimary: id === 1,
+      clientX: x,
+      clientY: y,
+      ...extra,
+    }),
+  );
+const down = (
+  element: FakeElement,
+  id: number,
+  x: number,
+  y: number,
+  extra: Props = {},
+) =>
+  element.fire(
+    "pointerdown",
+    pointer({
+      pointerId: id,
+      isPrimary: id === 1,
+      clientX: x,
+      clientY: y,
+      ...extra,
+    }),
+  );
+const up = (target: Fake, id: number, x: number, y: number) =>
+  target.fire(
+    "pointerup",
+    pointer({ pointerId: id, isPrimary: id === 1, clientX: x, clientY: y }),
+  );
+
+describe("pinch", () => {
+  /** Two fingers 100 apart, midpoint (300, 300): (250,300) and (350,300). */
+  function pinching() {
+    const t = setup();
+    clock += 10_000;
+    down(t.element, 1, 250, 300);
+    down(t.element, 2, 350, 300);
+    return t;
+  }
+
+  it("zooms by the distance ratio about the midpoint, then pans by its move", () => {
+    const { document, reader } = pinching();
+    reader.calls.length = 0;
+    move(document, 2, 450, 300);
+    // Distance 100 -> 200; midpoint (300,300) -> (350,300).
+    // Zoom is about the previous midpoint (300,300), i.e. (200,250) in the element.
+    expect(reader.calls).toEqual(["zoomAt 200 250 2", "panBy 50 0"]);
+  });
+
+  it("keeps the content under the fingers under them while the midpoint drifts", () => {
+    const element = new FakeElement();
+    // A reader applying the camera math: screen = offset + scale * content.
+    class CameraReader extends FakeReader {
+      ox = 0;
+      oy = 0;
+      scale = 1;
+      override zoomAt(x: number, y: number, factor: number): void {
+        this.ox = x - factor * (x - this.ox);
+        this.oy = y - factor * (y - this.oy);
+        this.scale *= factor;
+      }
+      override panBy(dx: number, dy: number): void {
+        this.ox += dx;
+        this.oy += dy;
+      }
+    }
+    const reader = new CameraReader();
+    attachInput(element as unknown as HTMLElement, reader);
+    clock += 10_000;
+    down(element, 1, 250, 300);
+    down(element, 2, 350, 300);
+    // Content point under the midpoint (300,300), in element coordinates.
+    const px = (200 - reader.ox) / reader.scale;
+    const py = (250 - reader.oy) / reader.scale;
+    const doc = element.ownerDocument;
+    // Spread while the midpoint drifts, in several steps.
+    move(doc, 2, 400, 320);
+    move(doc, 1, 230, 330);
+    move(doc, 2, 470, 340);
+    const mid = { x: (230 + 470) / 2 - 100, y: (330 + 340) / 2 - 50 };
+    expect(reader.ox + reader.scale * px).toBeCloseTo(mid.x, 6);
+    expect(reader.oy + reader.scale * py).toBeCloseTo(mid.y, 6);
+    expect(reader.scale).toBeGreaterThan(1);
+  });
+
+  it("never taps or swipes, and settles once", () => {
+    const { document, reader } = pinching();
+    reader.calls.length = 0;
+    move(document, 2, 450, 300);
+    up(document, 2, 450, 300);
+    up(document, 1, 250, 300);
+    expect(reader.calls.filter((c) => c === "settle")).toHaveLength(1);
+    expect(reader.calls).not.toContain("next");
+    expect(reader.calls).not.toContain("prev");
+    expect(reader.calls.at(-1)).toBe("settle");
+  });
+
+  it("carries on as a one-finger pan when one finger lifts", () => {
+    const { document, reader } = pinching();
+    reader.calls.length = 0;
+    up(document, 2, 350, 300);
+    expect(reader.calls).toEqual([]);
+    move(document, 1, 260, 310);
+    expect(reader.calls).toEqual(["panBy 10 10"]);
+    up(document, 1, 260, 310);
+    expect(reader.calls).toEqual(["panBy 10 10", "settle"]);
+  });
+
+  it("carries on when the first finger lifts", () => {
+    const { document, reader } = pinching();
+    reader.calls.length = 0;
+    up(document, 1, 250, 300);
+    move(document, 2, 340, 300);
+    up(document, 2, 340, 300);
+    expect(reader.calls).toEqual(["panBy -10 0", "settle"]);
+  });
+
+  it("pointercancel ends the pinch once", () => {
+    const { document, reader } = pinching();
+    reader.calls.length = 0;
+    document.fire("pointercancel", pointer({ pointerId: 1 }));
+    document.fire("pointercancel", pointer({ pointerId: 2, isPrimary: false }));
+    up(document, 1, 250, 300);
+    expect(reader.calls).toEqual(["settle"]);
+  });
+
+  it("is ignored while the page is browser-zoomed", () => {
+    const viewport = zoomedLeft();
+    const { element, document, reader } = setup({}, viewport);
+    down(element, 1, 150, 200);
+    down(element, 2, 200, 200);
+    move(document, 2, 220, 200);
+    up(document, 2, 220, 200);
+    up(document, 1, 150, 200);
+    expect(reader.calls).toEqual([]);
+  });
+
+  it("does not disturb the next gesture", () => {
+    const { element, document, reader } = pinching();
+    up(document, 2, 350, 300);
+    up(document, 1, 250, 300);
+    reader.calls.length = 0;
+    const [x, y] = at(0.9, 0.5);
+    gesture(element, [x, y], [x, y]);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("ignores a third finger", () => {
+    const { element, document, reader } = pinching();
+    reader.calls.length = 0;
+    down(element, 3, 100, 100, { isPrimary: false });
+    move(document, 3, 120, 100);
+    expect(reader.calls).toEqual([]);
+  });
+});
+
+describe("drag while zoomed in", () => {
+  it("pans after passing the tap slop, and never swipes or taps", () => {
+    const { element, document, reader } = setup();
+    reader.zoom = 2;
+    clock += 10_000;
+    const [x, y] = at(0.5, 0.5);
+    down(element, 1, x, y);
+    move(document, 1, x + 5, y);
+    expect(reader.calls).toEqual([]);
+    move(document, 1, x - 60, y + 4);
+    move(document, 1, x - 80, y + 4);
+    up(document, 1, x - 80, y + 4);
+    expect(reader.calls).toEqual(["panBy -60 4", "panBy -20 0", "settle"]);
+  });
+
+  it("pans with the mouse too", () => {
+    const { element, document, reader } = setup();
+    reader.zoom = 1.5;
+    const [x, y] = at(0.5, 0.5);
+    down(element, 1, x, y, { pointerType: "mouse" });
+    move(document, 1, x, y + 30, { pointerType: "mouse" });
+    up(document, 1, x, y + 30);
+    expect(reader.calls).toEqual(["panBy 0 30", "settle"]);
+  });
+
+  it("still taps for a short touch while zoomed", () => {
+    const { element, document, reader } = setup();
+    reader.zoom = 3;
+    const [x, y] = at(0.9, 0.5);
+    down(element, 1, x, y);
+    move(document, 1, x + 3, y);
+    up(document, 1, x + 3, y);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("does not pan at fit; a drag there is a swipe as before", () => {
+    const { element, document, reader } = setup();
+    const [x, y] = at(0.5, 0.5);
+    down(element, 1, x, y);
+    move(document, 1, x - 80, y);
+    up(document, 1, x - 80, y);
+    expect(reader.calls).toEqual(["next"]);
+  });
+
+  it("settles once on pointercancel", () => {
+    const { element, document, reader } = setup();
+    reader.zoom = 2;
+    const [x, y] = at(0.5, 0.5);
+    down(element, 1, x, y);
+    move(document, 1, x + 30, y);
+    document.fire("pointercancel", pointer({}));
+    up(document, 1, x + 30, y);
+    expect(reader.calls).toEqual(["panBy 30 0", "settle"]);
+  });
+
+  it("works the same in a right-to-left book", () => {
+    const { element, document, reader } = setup();
+    reader.readingDirection = "rtl";
+    reader.zoom = 2;
+    const [x, y] = at(0.9, 0.5);
+    down(element, 1, x, y);
+    move(document, 1, x - 50, y);
+    up(document, 1, x - 50, y);
+    expect(reader.calls).toEqual(["panBy -50 0", "settle"]);
+  });
+});
+
+describe("wheel", () => {
+  const wheel = (element: FakeElement, props: Props = {}) =>
+    element.fire("wheel", {
+      clientX: 200,
+      clientY: 150,
+      deltaY: -100,
+      deltaMode: 0,
+      ...props,
+    });
+
+  it("zooms about the cursor and stops the page from scrolling", () => {
+    vi.useFakeTimers();
+    try {
+      const { element, reader } = setup();
+      expect(element.registered["wheel"]).toEqual({ passive: false });
+      const event = wheel(element);
+      expect(event.defaultPrevented).toBe(true);
+      expect(reader.calls).toHaveLength(1);
+      expect(reader.calls[0]).toMatch(/^zoomAt 100 100 1\.\d+/);
+      wheel(element, { ctrlKey: true });
+      expect(reader.calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the wheel to the browser when the page is browser-zoomed", () => {
+    vi.useFakeTimers();
+    try {
+      const viewport = new FakeViewport();
+      viewport.scale = 2;
+      const { element, reader } = setup({}, viewport);
+      const event = wheel(element);
+      expect(event.defaultPrevented).toBe(false);
+      expect(reader.calls).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+      viewport.scale = 1;
+      viewport.fire("resize");
+      expect(wheel(element).defaultPrevented).toBe(true);
+      expect(reader.calls).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("settles once, after the wheel has been still", () => {
+    vi.useFakeTimers();
+    try {
+      const { element, reader } = setup();
+      wheel(element);
+      vi.advanceTimersByTime(100);
+      wheel(element);
+      vi.advanceTimersByTime(100);
+      expect(reader.calls).not.toContain("settle");
+      vi.advanceTimersByTime(60);
+      expect(reader.calls.filter((c) => c === "settle")).toHaveLength(1);
+      vi.advanceTimersByTime(1000);
+      expect(reader.calls.filter((c) => c === "settle")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels the pending settle and the listener on detach", () => {
+    vi.useFakeTimers();
+    try {
+      const { element, reader, detach } = setup();
+      wheel(element);
+      detach();
+      vi.advanceTimersByTime(1000);
+      expect(reader.calls.filter((c) => c === "settle")).toHaveLength(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(element.count()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("pinch and drag cleanup", () => {
+  it("detach drops a pinch in progress", () => {
+    const { element, document, reader, detach } = setup();
+    down(element, 1, 250, 300);
+    down(element, 2, 350, 300);
+    reader.calls.length = 0;
+    detach();
+    move(document, 2, 450, 300);
+    up(document, 2, 450, 300);
+    up(document, 1, 250, 300);
+    expect(reader.calls).toEqual([]);
+    expect(document.count()).toBe(0);
   });
 });
