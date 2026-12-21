@@ -760,6 +760,8 @@ describe("undo and redo", () => {
     store.getState().undo();
     expect(store.getState().future).toHaveLength(1);
     const page = (file: string) => ({ file, width: 100, height: 200 });
+    store.getState().openPreview();
+    expect(store.getState().previewOpen).toBe(true);
     store.getState().importJson(
       JSON.stringify({
         format: FORMAT_ID,
@@ -769,7 +771,49 @@ describe("undo and redo", () => {
       }),
     );
     expect(store.getState().walkthrough?.views.map((v) => v.id)).toEqual(["x"]);
+    expect(store.getState().previewOpen).toBe(false);
     expect(store.getState().past).toEqual([]);
     expect(store.getState().future).toEqual([]);
+  });
+});
+
+describe("preview and help flags", () => {
+  it("opens and closes the preview", async () => {
+    const { store } = await readyStore();
+    expect(store.getState().previewOpen).toBe(false);
+    store.getState().openPreview();
+    expect(store.getState().previewOpen).toBe(true);
+    store.getState().closePreview();
+    expect(store.getState().previewOpen).toBe(false);
+  });
+
+  it("does not open the preview without a book or without views", async () => {
+    const empty = createEditorStore({ loadBook: () => Promise.reject() });
+    empty.getState().openPreview();
+    expect(empty.getState().previewOpen).toBe(false);
+
+    const { store } = await readyStore(0);
+    store.getState().openPreview();
+    expect(store.getState().previewOpen).toBe(false);
+  });
+
+  it("is reset when another book opens", async () => {
+    const { store, pending, file } = controlledStore();
+    const first = store.getState().open(file("a.cbz"));
+    pending[0]!.resolve(fakeBook("a.cbz"));
+    await first;
+    store.getState().openPreview();
+    const second = store.getState().open(file("b.cbz"));
+    pending[1]!.resolve(fakeBook("b.cbz"));
+    await second;
+    expect(store.getState().previewOpen).toBe(false);
+  });
+
+  it("opens and closes help", () => {
+    const store = createEditorStore({ loadBook: () => Promise.reject() });
+    store.getState().openHelp();
+    expect(store.getState().helpOpen).toBe(true);
+    store.getState().closeHelp();
+    expect(store.getState().helpOpen).toBe(false);
   });
 });

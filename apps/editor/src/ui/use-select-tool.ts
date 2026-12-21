@@ -17,6 +17,7 @@ import type { RectHandle } from "../canvas/shape-edit.js";
 import { MIN_BOX_PX, viewUnits } from "../canvas/tools.js";
 import { updateCellShape } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
+import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
@@ -109,8 +110,12 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
 
   const cancel = useCallback(() => {
     gesture.current = null;
+    setGestureActive(false);
     setPreview(null);
   }, []);
+
+  // Unmounting mid-drag must not leave the shortcuts blocked.
+  useEffect(() => () => setGestureActive(false), []);
 
   // Escape cancels a drag; with none, it clears the selection.
   useEffect(() => {
@@ -194,6 +199,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
         startClient: [event.clientX, event.clientY],
         active: false,
       };
+      setGestureActive(true);
     },
     [viewPoint],
   );

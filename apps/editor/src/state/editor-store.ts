@@ -67,6 +67,10 @@ export interface EditorState {
   past: HistoryEntry[];
   /** Redo stack, next redo last. Cleared by any new edit. */
   future: HistoryEntry[];
+  /** True while the preview overlay is open. Reset when a document is replaced. */
+  previewOpen: boolean;
+  /** True while the shortcut help dialog is open. */
+  helpOpen: boolean;
 }
 
 /** True when `undo` would do something (a book is open and `past` is not empty). */
@@ -98,6 +102,11 @@ export interface EditorActions {
   /** Selects a view; the cell selection is cleared if the view changes. */
   selectView(index: number): void;
   setTool(tool: Tool): void;
+  /** Opens the preview. Does nothing without a book or without views. */
+  openPreview(): void;
+  closePreview(): void;
+  openHelp(): void;
+  closeHelp(): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
   selectCell(index: number | null): void;
   /**
@@ -269,6 +278,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       pendingDraft: null,
       past: [],
       future: [],
+      previewOpen: false,
+      helpOpen: false,
 
       async open(file) {
         const mine = ++latest;
@@ -315,6 +326,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pendingDraft: null,
           past: [],
           future: [],
+          previewOpen: false,
           notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         void startAutosave(loaded);
@@ -401,6 +413,24 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         set({ tool });
       },
 
+      openPreview() {
+        const { book, walkthrough } = get();
+        if (!book || !walkthrough || walkthrough.views.length === 0) return;
+        set({ previewOpen: true });
+      },
+
+      closePreview() {
+        set({ previewOpen: false });
+      },
+
+      openHelp() {
+        set({ helpOpen: true });
+      },
+
+      closeHelp() {
+        set({ helpOpen: false });
+      },
+
       selectCell(index) {
         const { walkthrough, selectedView } = get();
         set({ selectedCell: validCell(walkthrough, selectedView, index) });
@@ -477,6 +507,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pendingDraft: null,
           past: [],
           future: [],
+          previewOpen: false,
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
       },
@@ -494,6 +525,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pendingDraft: null,
           past: [],
           future: [],
+          previewOpen: false,
         });
       },
 

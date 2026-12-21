@@ -167,7 +167,9 @@ describe("autosave", () => {
       edit(store, 1);
       store.getState().undo();
       expect(store.getState().future).toHaveLength(1);
+      store.getState().openPreview();
       store.getState().restoreDraft();
+      expect(store.getState().previewOpen).toBe(false);
       expect(store.getState().past).toEqual([]);
       expect(store.getState().future).toEqual([]);
     });

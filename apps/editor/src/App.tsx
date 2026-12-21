@@ -9,6 +9,7 @@ import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
+import { useShortcuts } from "./ui/use-shortcuts.js";
 
 function openDropped(files: File[]) {
   const file = pickBookFile(files);
@@ -20,6 +21,7 @@ export function App() {
   const status = useEditor((s) => s.status);
   const hasBook = useEditor((s) => s.book !== null);
   const dragging = useFileDrop(openDropped);
+  useShortcuts();
 
   return (
     <div className="app">
