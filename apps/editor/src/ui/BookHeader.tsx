@@ -2,6 +2,7 @@ import { useEditor } from "../state/app-store.js";
 import { BookSettings } from "./BookSettings.js";
 import { ImportJsonButton } from "./ImportJsonButton.js";
 import { OpenButton } from "./OpenButton.js";
+import { PreviewButton } from "./PreviewButton.js";
 
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -32,6 +33,7 @@ export function BookHeader() {
       >
         {saving ? "Saving…" : "Save"}
       </button>
+      <PreviewButton />
       <BookSettings />
       <OpenButton />
       <ImportJsonButton />

@@ -822,3 +822,36 @@ h1 {
   white-space: nowrap;
   font-size: 0.85rem;
 }
+
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: #fff;
+}
+
+.preview-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.preview-canvas {
+  display: block;
+}
+
+.preview-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  border-color: rgb(255 255 255 / 50%);
+}
