@@ -274,6 +274,8 @@ How much padding the camera leaves around a cell, and the easing curve, are left
 | `shape`                      | object | yes      | A shape from [§6](#6-shapes).                   |
 | `background`, `transitionMs` |        | no       | Overrides; see [§8](#8-settings-and-overrides). |
 
+The reference editor fills in a missing cell `id` when it opens a book (and gives a new `id` to any later cell that repeats one), so files it saves carry cell ids. `id` stays optional in the format.
+
 ### 7.2 Transitions
 
 Moving from step A to step B:

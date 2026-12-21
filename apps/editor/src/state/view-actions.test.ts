@@ -284,6 +284,56 @@ describe("applyPlan", () => {
   });
 });
 
+describe("cell ids after edits", () => {
+  const allIds = (store: Awaited<ReturnType<typeof opened>>) =>
+    store
+      .getState()
+      .walkthrough!.views.flatMap((v) => v.cells)
+      .map((c) => c.id);
+  const expectUniqueIds = (ids: (string | undefined)[]) => {
+    expect(ids.every((id) => typeof id === "string" && id !== "")).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  };
+
+  it("pairing a view with cells and one without leaves every cell an id", async () => {
+    const doc = makeDoc(["a", "b", "c"].map(narrow), [
+      view(["a"], [rect(0, 0, 0.5, 0.5, { id: "x" })]),
+      view(["b"]),
+      view(["c"]),
+    ]);
+    const store = await opened(doc, 0);
+    const plan = planPair(store.getState().walkthrough!, 0)!;
+    expect(applyPlan(store, plan)).toBe("applied");
+    expect(
+      store.getState().walkthrough!.views[0]!.cells.length,
+    ).toBeGreaterThan(1);
+    expectUniqueIds(allIds(store));
+  });
+
+  it("splitting a pair with a full cell leaves every cell an id", async () => {
+    const doc = makeDoc(["a", "b", "c"].map(narrow), [
+      view(["a", "b"], [{ id: "f", shape: { type: "full" } }]),
+      view(["c"]),
+    ]);
+    const store = await opened(doc, 0);
+    const plan = planSplit(store.getState().walkthrough!, 0)!;
+    expect(applyPlan(store, plan)).toBe("applied");
+    expect(store.getState().walkthrough!.views[1]!.cells.length).toBe(1);
+    expectUniqueIds(allIds(store));
+  });
+
+  it("an edit whose cells all have ids keeps its walkthrough reference", async () => {
+    const store = await opened(four(), 0);
+    const next = makeDoc(["a"].map(narrow), [
+      view(["a"], [rect(0, 0, 1, 1, { id: "k" })]),
+    ]);
+    store
+      .getState()
+      .applyEdit({ walkthrough: next, removedCells: 0, droppedSettings: 0 });
+    expect(store.getState().walkthrough).toBe(next);
+  });
+});
+
 describe("pairAvailability", () => {
   const doc = makeDoc(["a", "b", "c", "d", "e"].map(narrow), [
     view(["a"]),

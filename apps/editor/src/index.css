@@ -346,6 +346,28 @@ h1 {
   cursor: pointer;
 }
 
+.cell-badge {
+  pointer-events: none;
+}
+
+.cell-badge circle {
+  fill: rgb(0 0 0 / 0.8);
+  stroke: rgb(255 255 255 / 0.9);
+  stroke-width: 1.5;
+}
+
+.cell-badge text {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.cell-badge.is-selected circle {
+  fill: var(--accent);
+}
+
 .tool-handle {
   fill: Canvas;
   stroke: var(--accent);
@@ -617,4 +639,127 @@ h1 {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   font-size: 1.25rem;
   pointer-events: none;
+}
+
+.cell-list {
+  flex: none;
+  width: 14rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+
+.cell-list-header {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.cell-list-count {
+  margin-left: 0.25rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.cell-list-empty {
+  margin: 0;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.cell-rows {
+  flex: 1;
+  margin: 0;
+  padding: 0.5rem;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.cell-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: 0.375rem;
+}
+
+.cell-row:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.cell-row.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.cell-row.is-dragging {
+  opacity: 0.7;
+  z-index: 1;
+}
+
+.cell-row button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.cell-row-grip,
+.cell-row-delete {
+  flex: none;
+  padding: 0.35rem 0.4rem;
+  border-radius: 0.25rem;
+  opacity: 0.7;
+}
+
+.cell-row-grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cell-row-grip:hover,
+.cell-row-delete:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.cell-row-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.25rem;
+  text-align: left;
+}
+
+.cell-number {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.9);
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-row.is-selected .cell-number {
+  background: var(--accent);
+}
+
+.cell-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
 }

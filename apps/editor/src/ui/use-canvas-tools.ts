@@ -13,6 +13,7 @@ import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
 import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
+import { isInCellList } from "./cell-list-target.js";
 
 export interface CanvasToolsInput {
   /** Total view width W. */
@@ -85,6 +86,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
   // Escape cancels a drag in progress.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isInCellList(event.target)) return;
       if (event.key === "Escape" && gesture.current) cancel();
     };
     window.addEventListener("keydown", onKeyDown);

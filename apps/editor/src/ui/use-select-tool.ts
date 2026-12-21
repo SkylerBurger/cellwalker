@@ -19,6 +19,7 @@ import { updateCellShape } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
+import { isInCellList } from "./cell-list-target.js";
 
 /** Screen pixels the pointer must move before a press becomes a drag. */
 const DRAG_THRESHOLD_PX = 3;
@@ -114,7 +115,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   // Escape cancels a drag; with none, it clears the selection.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || isInCellList(event.target)) return;
       if (gesture.current) return cancel();
       const state = editorStore.getState();
       if (state.tool !== "select" || state.selectedCell === null) return;

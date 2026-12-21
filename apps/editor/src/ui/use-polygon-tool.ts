@@ -12,6 +12,7 @@ import { viewUnits } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
+import { isInCellList } from "./cell-list-target.js";
 
 interface Draft {
   /** The view the points were placed in. */
@@ -84,6 +85,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   // Escape cancels the draft.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isInCellList(event.target)) return;
       if (event.key === "Escape" && draftRef.current) setStored(null);
     };
     window.addEventListener("keydown", onKeyDown);
