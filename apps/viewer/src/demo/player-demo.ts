@@ -67,6 +67,8 @@ const timingOut = $<HTMLOutputElement>("timing");
 const zoneOverlay = $("zone-overlay");
 const zonePicker = $<HTMLSelectElement>("tap-zones");
 const showZonesBox = $<HTMLInputElement>("show-zones");
+const doubleTapBox = $<HTMLInputElement>("double-tap");
+const doubleTapDelayInput = $<HTMLInputElement>("double-tap-delay");
 const positionOut = $<HTMLOutputElement>("position");
 const settingsToggle = $<HTMLButtonElement>("settings-toggle");
 const settings = $("settings");
@@ -508,6 +510,11 @@ const inputTarget: InputTarget = {
     reader.panBy(dx, dy);
   },
   settleZoom: () => reader.settleZoom(),
+  doubleTapTarget: (x, y) => reader.doubleTapTarget(x, y),
+  doubleTapAt: (x, y) => {
+    stopAuto();
+    return reader.doubleTapAt(x, y);
+  },
 };
 
 function onMenu(): void {
@@ -520,6 +527,10 @@ function attachZones(): void {
   detachInput = attachInput(stage, inputTarget, {
     tapZones: findPreset(presetId).zones,
     onMenu,
+    doubleTap: {
+      enabled: doubleTapBox.checked,
+      delay: Math.max(0, Number(doubleTapDelayInput.value) || 0),
+    },
   });
 }
 
@@ -584,6 +595,12 @@ zonePicker.addEventListener("change", () => {
   refreshZoneOverlay();
 });
 showZonesBox.addEventListener("change", refreshZoneOverlay);
+function onDoubleTapChange(): void {
+  doubleTapDelayInput.disabled = !doubleTapBox.checked;
+  attachZones();
+}
+doubleTapBox.addEventListener("change", onDoubleTapChange);
+doubleTapDelayInput.addEventListener("change", attachZones);
 
 // --- mode ------------------------------------------------------------------------------
 
