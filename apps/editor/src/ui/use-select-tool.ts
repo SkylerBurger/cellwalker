@@ -31,6 +31,8 @@ export interface SelectPreview {
 export interface SelectTool {
   /** The dragged cell's shape while a drag is active, or null. */
   preview: SelectPreview | null;
+  /** Whether a press on a cell or handle is in progress (read at key time). */
+  isDragging(): boolean;
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onPointerMove(event: PointerEvent<HTMLElement>): void;
   onPointerUp(event: PointerEvent<HTMLElement>): void;
@@ -240,8 +242,11 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
     [cancel],
   );
 
+  const isDragging = useCallback(() => gesture.current !== null, []);
+
   return {
     preview,
+    isDragging,
     onPointerDown,
     onPointerMove,
     onPointerUp,

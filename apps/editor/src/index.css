@@ -401,7 +401,7 @@ h1 {
   stroke-width: 1;
 }
 
-.canvas-toolbar-tools {
+.canvas-toolbar.canvas-toolbar-tools {
   right: auto;
   left: 0.75rem;
 }

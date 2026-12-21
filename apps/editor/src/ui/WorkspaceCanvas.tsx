@@ -29,7 +29,7 @@ import {
 } from "../canvas/fit.js";
 import { removeCell } from "../model/cells.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
-import { toolForKey } from "../canvas/tools.js";
+import { deleteKeyAction, toolForKey } from "../canvas/tools.js";
 import { useEditor } from "../state/app-store.js";
 import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
@@ -352,15 +352,29 @@ function CanvasStage({
     if (keyTool) return handled(() => setTool(keyTool));
     switch (event.key) {
       case "Delete":
-      case "Backspace":
-        // Backspace first steps back through a polygon being drawn.
-        if (event.key === "Backspace" && tools.hasPolygonDraft) {
+      case "Backspace": {
+        const action = deleteKeyAction({
+          key: event.key,
+          repeat: event.repeat,
+          tool,
+          hasPolygonDraft: tools.hasPolygonDraft,
+          dragging: tools.isDragging(),
+          selectedCell,
+        });
+        if (action === "undo-point") {
           return handled(() => tools.undoPolygonPoint());
         }
-        if (selectedCell === null) return;
-        return handled(() =>
-          applyEdit(removeCell(walkthrough, viewIndex, selectedCell)),
-        );
+        if (action === "delete-cell" && selectedCell !== null) {
+          return handled(() =>
+            applyEdit(removeCell(walkthrough, viewIndex, selectedCell)),
+          );
+        }
+        // No browser back-navigation from Backspace while drawing.
+        if (event.key === "Backspace" && tool === "polygon") {
+          event.preventDefault();
+        }
+        return;
+      }
       case "+":
       case "=":
         return handled(() => zoomBy(STEP_ZOOM));

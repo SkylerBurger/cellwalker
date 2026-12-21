@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MIN_BOX_PX,
+  deleteKeyAction,
   draftRect,
   finalRect,
   toolForKey,
@@ -73,5 +74,67 @@ describe("finalRect", () => {
   it("uses a bigger view threshold when zoomed out", () => {
     expect(finalRect([0.1, 0.1], [0.12, 0.5], 1, 100)).toBeNull();
     expect(finalRect([0.1, 0.1], [0.12, 0.5], 1, 1000)).not.toBeNull();
+  });
+});
+
+describe("deleteKeyAction", () => {
+  const base = {
+    key: "Delete",
+    repeat: false,
+    tool: "select" as const,
+    hasPolygonDraft: false,
+    dragging: false,
+    selectedCell: 2 as number | null,
+  };
+
+  it("deletes the selected cell with Delete or Backspace", () => {
+    expect(deleteKeyAction(base)).toBe("delete-cell");
+    expect(deleteKeyAction({ ...base, key: "Backspace" })).toBe("delete-cell");
+    expect(deleteKeyAction({ ...base, tool: "box" })).toBe("delete-cell");
+  });
+
+  it("does nothing without a selection or for other keys", () => {
+    expect(deleteKeyAction({ ...base, selectedCell: null })).toBe("none");
+    expect(deleteKeyAction({ ...base, key: "x" })).toBe("none");
+  });
+
+  it("never deletes on key repeat", () => {
+    expect(deleteKeyAction({ ...base, repeat: true })).toBe("none");
+  });
+
+  it("does nothing during a drag", () => {
+    expect(deleteKeyAction({ ...base, dragging: true })).toBe("none");
+    expect(
+      deleteKeyAction({
+        ...base,
+        key: "Backspace",
+        tool: "polygon",
+        hasPolygonDraft: true,
+        dragging: true,
+      }),
+    ).toBe("none");
+  });
+
+  it("uses Backspace to undo polygon points, even on repeat", () => {
+    const poly = { ...base, key: "Backspace", tool: "polygon" as const };
+    expect(deleteKeyAction({ ...poly, hasPolygonDraft: true })).toBe(
+      "undo-point",
+    );
+    expect(
+      deleteKeyAction({ ...poly, hasPolygonDraft: true, repeat: true }),
+    ).toBe("undo-point");
+  });
+
+  it("never deletes a cell with Backspace in the polygon tool", () => {
+    const poly = { ...base, key: "Backspace", tool: "polygon" as const };
+    expect(deleteKeyAction(poly)).toBe("none");
+    expect(deleteKeyAction({ ...poly, repeat: true })).toBe("none");
+  });
+
+  it("still deletes with Delete in the polygon tool", () => {
+    expect(deleteKeyAction({ ...base, tool: "polygon" })).toBe("delete-cell");
+    expect(
+      deleteKeyAction({ ...base, tool: "polygon", hasPolygonDraft: true }),
+    ).toBe("delete-cell");
   });
 });

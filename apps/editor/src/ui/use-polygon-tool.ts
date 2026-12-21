@@ -39,19 +39,31 @@ export interface PolygonTool {
 /**
  * The polygon tool: each click adds a point, a click on the first point
  * closes the shape. The draft is local state; the walkthrough changes once,
- * on close. A draft from another view, or while another tool is active, is
- * treated as empty.
+ * on close. The draft is dropped when the tool, view, view contents or book change.
  */
 export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   const tool = useEditor((s) => s.tool);
   const selectedView = useEditor((s) => s.selectedView);
-  const [stored, setStored] = useState<Draft | null>(null);
+  const book = useEditor((s) => s.book);
+  const viewObject = useEditor((s) => s.walkthrough?.views[s.selectedView]);
+  const [storedDraft, setStored] = useState<Draft | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
 
-  const draft =
-    stored && tool === "polygon" && stored.view === selectedView
-      ? stored
-      : null;
+  // Drop the draft when the tool, view, view contents or book change
+  // (adjusting state during render, not in an effect).
+  const [keys, setKeys] = useState({ tool, selectedView, viewObject, book });
+  let stored = storedDraft;
+  if (
+    keys.tool !== tool ||
+    keys.selectedView !== selectedView ||
+    keys.viewObject !== viewObject ||
+    keys.book !== book
+  ) {
+    setKeys({ tool, selectedView, viewObject, book });
+    setStored(null);
+    stored = null;
+  }
+  const draft = stored;
 
   const latest = useRef(input);
   const draftRef = useRef(draft);

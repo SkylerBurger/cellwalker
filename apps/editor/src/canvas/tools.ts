@@ -45,3 +45,28 @@ export function finalRect(
 ): RectShape | null {
   return rectFromDrag(start, end, W, viewUnits(MIN_BOX_PX, zoom));
 }
+
+export type DeleteKeyAction = "undo-point" | "delete-cell" | "none";
+
+/**
+ * What Delete or Backspace does on the canvas. Backspace in the polygon tool
+ * only steps back through the draft, never deleting a cell. Nothing is
+ * deleted during a drag (indices would shift under it) or on key repeat.
+ */
+export function deleteKeyAction(input: {
+  key: string;
+  repeat: boolean;
+  tool: Tool;
+  hasPolygonDraft: boolean;
+  dragging: boolean;
+  selectedCell: number | null;
+}): DeleteKeyAction {
+  const { key, repeat, tool, hasPolygonDraft, dragging, selectedCell } = input;
+  if (key !== "Delete" && key !== "Backspace") return "none";
+  if (dragging) return "none";
+  if (key === "Backspace" && tool === "polygon") {
+    return hasPolygonDraft ? "undo-point" : "none";
+  }
+  if (repeat || selectedCell === null) return "none";
+  return "delete-cell";
+}

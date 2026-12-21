@@ -35,6 +35,8 @@ export interface CanvasTools {
   hasPolygonDraft: boolean;
   /** Removes the polygon draft's last point; true if there was a draft. */
   undoPolygonPoint(): boolean;
+  /** Whether a box or select drag is in progress (read at key time). */
+  isDragging(): boolean;
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onPointerMove(event: PointerEvent<HTMLElement>): void;
   onPointerUp(event: PointerEvent<HTMLElement>): void;
@@ -157,6 +159,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     polygon: polygon.draft,
     hasPolygonDraft: polygon.hasDraft,
     undoPolygonPoint: polygon.undoPoint,
+    isDragging: () => gesture.current !== null || select.isDragging(),
     onPointerDown(event) {
       onPointerDown(event);
       select.onPointerDown(event);
