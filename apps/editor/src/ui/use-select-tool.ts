@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { Shape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
+import { cellsAt, nextCellDown } from "../canvas/stack.js";
 import { screenToView } from "../canvas/camera.js";
 import {
   dragShape,
@@ -50,6 +51,8 @@ interface Gesture {
   start: Point;
   startClient: Point;
   active: boolean;
+  /** A move press on a cell that was already selected (CW-43 cycling). */
+  wasSelected: boolean;
 }
 
 const cellShape = (view: number, cell: number): Shape | undefined =>
@@ -198,6 +201,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
         start: viewPoint(event),
         startClient: [event.clientX, event.clientY],
         active: false,
+        wasSelected: drag.kind === "move" && cell === selected,
       };
       setGestureActive(true);
     },
@@ -227,7 +231,6 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       if (!g || g.id !== event.pointerId) return;
       const shape = g.active ? shapeFor(g, event) : g.original;
       cancel();
-      if (shape === g.original) return;
       const state = editorStore.getState();
       const { walkthrough } = state;
       // Switching tool or view, or an edit elsewhere, drops the drag.
@@ -235,6 +238,22 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
         state.tool !== "select" ||
         state.selectedView !== g.view ||
         cellShape(g.view, g.cell) !== g.original;
+      if (shape === g.original) {
+        // CW-43: a click on the already-selected cell cycles down the
+        // stack of overlapping cells under the pointer.
+        if (!stale && !g.active && g.wasSelected && g.drag.kind === "move") {
+          const cells = walkthrough?.views[g.view]?.cells ?? [];
+          const next = nextCellDown(
+            cellsAt(
+              cells.map((c) => c.shape),
+              g.start,
+            ),
+            g.cell,
+          );
+          if (next !== null) state.selectCell(next);
+        }
+        return;
+      }
       if (stale || !walkthrough) return;
       state.applyEdit(updateCellShape(walkthrough, g.view, g.cell, shape), {
         selectCell: g.cell,
