@@ -353,6 +353,10 @@ function CanvasStage({
     switch (event.key) {
       case "Delete":
       case "Backspace":
+        // Backspace first steps back through a polygon being drawn.
+        if (event.key === "Backspace" && tools.hasPolygonDraft) {
+          return handled(() => tools.undoPolygonPoint());
+        }
         if (selectedCell === null) return;
         return handled(() =>
           applyEdit(removeCell(walkthrough, viewIndex, selectedCell)),
@@ -383,7 +387,7 @@ function CanvasStage({
     ? "grabbing"
     : spaceDown
       ? "grab"
-      : tool === "box"
+      : tool === "box" || tool === "polygon"
         ? "crosshair"
         : undefined;
 
@@ -396,7 +400,7 @@ function CanvasStage({
         data-tool={panning || spaceDown ? "pan" : tool}
         tabIndex={0}
         role="group"
-        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools. Delete removes the selected cell."
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools. Polygon: click points, click the first to close, Esc cancels, Backspace undoes a point. Delete removes the selected cell."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -434,6 +438,7 @@ function CanvasStage({
                 selectedCell === null ? null : (shapes[selectedCell] ?? null)
               }
               preview={tools.preview?.shape ?? null}
+              polygon={tools.polygon}
             />
           </g>
         </svg>

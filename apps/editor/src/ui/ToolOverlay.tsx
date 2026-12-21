@@ -1,8 +1,11 @@
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
 import { shapeOutline } from "../canvas/outline.js";
+import { rubberBand, CLOSE_PX } from "../canvas/polygon-draft.js";
+import { viewUnits } from "../canvas/tools.js";
 import { handleCursor, rectHandlePoints } from "../canvas/select-gesture.js";
 import type { Tool } from "../state/editor-store.js";
 import { OutlineShape } from "./CanvasContent.js";
+import type { PolygonPreview } from "./use-polygon-tool.js";
 
 /** Handle sizes in screen pixels. */
 const HANDLE_PX = 8;
@@ -87,6 +90,73 @@ function Handles({ shape, zoom }: { shape: Shape; zoom: number }) {
   return null;
 }
 
+const DOT_PX = 3;
+const FIRST_DOT_PX = 5;
+
+/** The polygon being drawn: placed segments, vertex dots and the rubber band. */
+function PolygonDraft({
+  draft,
+  zoom,
+  viewWidth,
+}: {
+  draft: PolygonPreview;
+  zoom: number;
+  viewWidth: number;
+}) {
+  const { points, hover } = draft;
+  const band = hover
+    ? rubberBand(
+        points,
+        hover,
+        viewWidth,
+        viewUnits(CLOSE_PX, zoom),
+        viewUnits(1, zoom),
+      )
+    : null;
+  const last = points[points.length - 1];
+  const first = points[0];
+  if (!last || !first) return null;
+  const path = points.map(([x, y]) => `${x},${y}`).join(" ");
+  return (
+    <g className="tool-polygon">
+      {band?.closing && band.valid && (
+        <polygon
+          className="tool-polygon-fill"
+          points={path}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+      {points.length > 1 && (
+        <polyline
+          className="tool-polygon-line"
+          points={path}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+      {band && (
+        <line
+          className={`tool-polygon-band${band.valid ? "" : " is-invalid"}`}
+          x1={last[0]}
+          y1={last[1]}
+          x2={band.to[0]}
+          y2={band.to[1]}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+      {points.map(([x, y], i) => (
+        <circle
+          key={i}
+          className="tool-polygon-dot"
+          cx={x}
+          cy={y}
+          r={(i === 0 && band?.closing ? FIRST_DOT_PX : DOT_PX) / zoom}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </g>
+  );
+}
+
 /**
  * Tool state in view coordinates, drawn inside the camera transform: the box
  * draft, and in the select tool the handles of the selected cell (and its
@@ -99,6 +169,7 @@ export function ToolOverlay({
   draft,
   selected,
   preview,
+  polygon,
 }: {
   tool: Tool;
   zoom: number;
@@ -108,6 +179,8 @@ export function ToolOverlay({
   selected: Shape | null;
   /** The shape being dragged, or null. */
   preview: Shape | null;
+  /** The polygon being drawn, or null. */
+  polygon: PolygonPreview | null;
 }) {
   const shape = tool === "select" ? (preview ?? selected) : null;
   const outline = preview ? shapeOutline(preview, viewWidth) : null;
@@ -128,6 +201,9 @@ export function ToolOverlay({
           <OutlineShape outline={outline} className="cell-halo" />
           <OutlineShape outline={outline} className="cell-line" />
         </g>
+      )}
+      {polygon && (
+        <PolygonDraft draft={polygon} zoom={zoom} viewWidth={viewWidth} />
       )}
       {shape && <Handles shape={shape} zoom={zoom} />}
     </>

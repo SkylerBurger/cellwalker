@@ -369,6 +369,38 @@ h1 {
   pointer-events: none;
 }
 
+.tool-polygon,
+.tool-polygon * {
+  pointer-events: none;
+}
+
+.tool-polygon-fill {
+  fill: color-mix(in srgb, var(--accent) 15%, transparent);
+  stroke: none;
+}
+
+.tool-polygon-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.tool-polygon-band {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.tool-polygon-band.is-invalid {
+  stroke: #d33;
+}
+
+.tool-polygon-dot {
+  fill: var(--accent);
+  stroke: Canvas;
+  stroke-width: 1;
+}
+
 .canvas-toolbar-tools {
   right: auto;
   left: 0.75rem;

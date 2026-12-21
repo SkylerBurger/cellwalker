@@ -11,6 +11,7 @@ import { screenToView } from "../canvas/camera.js";
 import { draftRect, finalRect } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
 import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
 
 export interface CanvasToolsInput {
@@ -28,6 +29,12 @@ export interface CanvasTools {
   draft: RectShape | null;
   /** The select tool's dragged shape, or null. */
   preview: SelectPreview | null;
+  /** The polygon being drawn, or null. */
+  polygon: PolygonPreview | null;
+  /** Whether a polygon draft has points (Backspace belongs to it). */
+  hasPolygonDraft: boolean;
+  /** Removes the polygon draft's last point; true if there was a draft. */
+  undoPolygonPoint(): boolean;
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onPointerMove(event: PointerEvent<HTMLElement>): void;
   onPointerUp(event: PointerEvent<HTMLElement>): void;
@@ -52,6 +59,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
   const [draft, setDraft] = useState<RectShape | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const select = useSelectTool(input);
+  const polygon = usePolygonTool(input);
 
   const latest = useRef(input);
   useEffect(() => {
@@ -146,13 +154,18 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     // A gesture left over from a tool switch mid-drag is not shown.
     draft: tool === "box" ? draft : null,
     preview: tool === "select" ? select.preview : null,
+    polygon: polygon.draft,
+    hasPolygonDraft: polygon.hasDraft,
+    undoPolygonPoint: polygon.undoPoint,
     onPointerDown(event) {
       onPointerDown(event);
       select.onPointerDown(event);
+      polygon.onPointerDown(event);
     },
     onPointerMove(event) {
       onPointerMove(event);
       select.onPointerMove(event);
+      polygon.onPointerMove(event);
     },
     onPointerUp(event) {
       onPointerUp(event);
