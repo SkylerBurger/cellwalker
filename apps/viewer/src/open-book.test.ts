@@ -89,4 +89,29 @@ describe("createBookOpener", () => {
     expect(onLoaded).toHaveBeenCalledTimes(1);
     expect(onLoaded.mock.calls[0]?.[0]).toBe(fast);
   });
+
+  it("closes the new book and reports when the reader fails to load it", async () => {
+    const book = fakeBook();
+    const error = new Error("boom");
+    const onError = vi.fn();
+    const onLoaded = vi.fn();
+    const onLoading = vi.fn();
+    const open = createBookOpener({
+      openCbz: async () => book,
+      reader: {
+        load: async () => {
+          throw error;
+        },
+      },
+      onLoading,
+      onLoaded,
+      onError,
+    });
+    const f = file("a.cbz");
+    expect(await open(f)).toBe(false);
+    expect(onLoading).toHaveBeenCalledWith(book, f);
+    expect(book.close).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledWith(error, f);
+    expect(onLoaded).not.toHaveBeenCalled();
+  });
 });

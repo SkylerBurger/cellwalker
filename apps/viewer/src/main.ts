@@ -1,6 +1,12 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
 import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
 import { createBookOpener } from "./open-book.js";
+import { createPositionSaver } from "./position-saver.js";
+import {
+  browserStorage,
+  createPositionStore,
+  planRestore,
+} from "./position-store.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
@@ -62,6 +68,9 @@ function onEvent(event: ReaderEvent): void {
       break;
     case "position":
       position.textContent = formatPosition(event.index, event.stepCount);
+      if (reader.mode !== null) {
+        saver.record({ mode: reader.mode, index: event.index });
+      }
       break;
     case "error":
     case "page-skipped":
@@ -70,15 +79,43 @@ function onEvent(event: ReaderEvent): void {
   }
 }
 
+type Cbz = Awaited<ReturnType<typeof openCbz>>;
+const store = createPositionStore(browserStorage());
+const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
+let latestBook: object | null = null;
+
 const reader = new Reader({ canvas, onEvent });
 
-const open = createBookOpener({
+/** Puts the reader back at the book's saved position, then starts saving. */
+async function restorePosition(book: Cbz): Promise<void> {
+  let fingerprint: string;
+  try {
+    fingerprint = await book.fingerprint();
+  } catch {
+    return;
+  }
+  if (latestBook !== book) return;
+  const plan = planRestore(store.get(fingerprint), reader);
+  if (plan) {
+    if (plan.mode) await reader.setMode(plan.mode);
+    if (latestBook !== book) return;
+    reader.goTo(Math.min(plan.index, Math.max(reader.stepCount - 1, 0)));
+  }
+  saver.begin(fingerprint);
+}
+
+const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
   reader,
-  onLoaded: (_book, file) => {
+  onLoading: (book) => {
+    latestBook = book;
+    saver.suspend();
+  },
+  onLoaded: (book, file) => {
     bookName.textContent = file.name;
     document.title = `${file.name} - cellwalker`;
     updateToolbar();
+    void restorePosition(book);
   },
   onError: (error) => {
     if (!(error instanceof CbzError)) console.error(error);
@@ -124,4 +161,9 @@ document.addEventListener("drop", (e) => {
   document.body.classList.remove("dragging");
   const file = e.dataTransfer?.files[0];
   if (file) void open(file);
+});
+
+window.addEventListener("pagehide", () => saver.flush());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saver.flush();
 });
