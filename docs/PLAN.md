@@ -83,10 +83,11 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 - Tools: **box** (drag to draw) and **polygon** (click to add points; closes when you click the first point; Esc cancels, Backspace removes the last point). **Select** moves shapes, resizes boxes by their handles, and drags polygon vertices; Delete removes the selected cell. V, B and P switch tools, and a new cell is selected while its tool stays active. Shapes stay inside the view and may cross a spread's gutter. The walkthrough never holds a self-crossing polygon: a point that would cross can't be placed, and a dragged vertex stops at the last position that doesn't. Overlapping cells are allowed. `full` and unknown shapes can be selected and deleted but not moved. Each gesture is one edit, applied on release. An "insert full-page step" action adds a `full` cell.
 - **Cell order:** each cell shows its reading-order number in a badge at the top-left of its bounding box, at a constant screen size; the selected cell's badge is highlighted. A right-hand cell list shows the cells in reading order with number and shape label. Click a row to select the shape (and the selected shape highlights its row). Drag the grip to reorder, by pointer or keyboard (Space to pick up, arrows to move, Space/Enter to drop, Esc to cancel); a drop is one edit. × deletes a cell at once, with no confirmation; undo (CW-17) is the safety net. New cells go at the end.
 - **Cell ids:** every cell gets a stable `id` in the editor (`c-` plus 8 base36 characters). New cells get one when added; opening a book fills missing ids and re-ids later duplicates (not counted as an edit). Saved files therefore carry cell ids.
-- Settings: background color, full-page before/after, transition speed — book-wide with per-view overrides.
-- Preview from any cell using the shared player.
-- Save: writes `walkthrough.json` into the CBZ (download a new file on web; save in place on desktop later). Also import/export the JSON on its own.
-- Undo/redo, keyboard shortcuts, autosave of work in progress (IndexedDB).
+- **Settings** (CW-15): background color, full-page before/after, transition speed, book-wide with per-view overrides ("Inherit from book" clears an override).
+- **Preview** (CW-15): a full-window overlay with the shared player, starting at the selected cell.
+- **Save** (CW-15): writes `walkthrough.json` into the CBZ and downloads it under the original name (save in place on desktop later). Duplicate view ids, cell ids and page entries are repaired on open with a notice, so they don't block saving; listed pages missing from the CBZ are kept as they are. Import/Export JSON loads and downloads the walkthrough on its own; import follows the open path and asks first if there are unsaved edits.
+- **Autosave** (CW-15): drafts in IndexedDB keyed by a fingerprint of the CBZ's page list; a Restore/Discard banner appears on open and the draft is deleted after Save.
+- Still open: undo/redo (CW-17) and keyboard shortcuts.
 
 ## Milestones
 
@@ -103,7 +104,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 ## Open Questions
 
 - Decided in CW-6: zip.js (lazy `BlobReader`) for `cbz`.
-- Decided in CW-7: saving copies existing entries raw with zip.js `ZipWriter#appendZip` (no recompression, no hand-written ZIP writer), passing the archive comment to `close()` because `appendZip` does not copy it. The root entry is matched case-insensitively per spec 2.1 (the exact name is preferred if several exist), every root variant is replaced on save by one lowercase `walkthrough.json`, and nested entries are copied untouched byte for byte. `writeWalkthrough` returns a `Blob`; streaming output is deferred to the desktop save-in-place work. Save always recomputes `sha256` for every page in `walkthrough.pages`, one page at a time to bound memory; `fingerprints: false` writes the walkthrough as given.
+- Decided in CW-7: saving copies existing entries raw with zip.js `ZipWriter#appendZip` (no recompression, no hand-written ZIP writer), passing the archive comment to `close()` because `appendZip` does not copy it. The root entry is matched case-insensitively per spec 2.1 (the exact name is preferred if several exist), every root variant is replaced on save by one lowercase `walkthrough.json`, and nested entries are copied untouched byte for byte. `writeWalkthrough` returns a `Blob`; streaming output is deferred to the desktop save-in-place work. Save recomputes `sha256` for every listed page that is in the archive (a listed page missing from it is kept as it is, since CW-15), one page at a time to bound memory; `fingerprints: false` writes the walkthrough as given.
 - Native file access on mobile without loading the whole CBZ (investigate in the Capacitor spike, CW-18).
 
 ## License and Visibility

@@ -54,6 +54,8 @@ export function ensureCellIds(
   randomBytes: RandomBytes = cryptoRandomBytes,
 ): Walkthrough {
   const taken = collectCellIds(doc);
+  // View ids share the namespace; a new cell id must not collide with one.
+  for (const v of doc.views) if (v.id !== undefined) taken.add(v.id);
   const seen = new Set<string>();
   let changed = false;
 

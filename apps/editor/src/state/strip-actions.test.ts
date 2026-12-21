@@ -13,6 +13,7 @@ async function openedStore(
   const book: LoadedBook = {
     cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
     fileName: "b.cbz",
+    file: new Blob(),
     pages: pageNames.map((path, index) => ({
       path,
       index,

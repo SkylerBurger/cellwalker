@@ -4,6 +4,7 @@ import type {
   Page,
   ReadingDirection,
   Shape,
+  ShowFullPage,
   View,
   Walkthrough,
 } from "@cellwalker/format";
@@ -23,15 +24,15 @@ export const GUTTER_EPSILON = 0.002;
 
 // Spec defaults (docs/walkthrough-format.md, section 8). The player keeps its
 // own copies private, so they are repeated here.
-const DEFAULT_BACKGROUND = "#000000";
-const DEFAULT_TRANSITION_MS = 400;
-const DEFAULT_SHOW_FULL_PAGE = "none";
+export const DEFAULT_BACKGROUND = "#000000";
+export const DEFAULT_TRANSITION_MS = 400;
+export const DEFAULT_SHOW_FULL_PAGE: ShowFullPage = "none";
 
 /** A view's settings after the view, book and spec defaults are applied. */
 export interface EffectiveSettings {
   background: string;
   transitionMs: number;
-  showFullPage: string;
+  showFullPage: ShowFullPage;
 }
 
 export function effectiveSettings(

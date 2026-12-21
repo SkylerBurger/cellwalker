@@ -116,6 +116,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isInCellList(event.target)) return;
+      if (modalIsOpen()) return;
       if (gesture.current) return cancel();
       const state = editorStore.getState();
       if (state.tool !== "select" || state.selectedCell === null) return;

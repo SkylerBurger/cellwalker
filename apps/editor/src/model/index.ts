@@ -32,3 +32,22 @@ export {
   collectCellIds,
   type RandomBytes,
 } from "./cell-ids.js";
+export {
+  repairDuplicates,
+  type RepairCounts,
+  type RepairResult,
+} from "./repair.js";
+export {
+  DEFAULT_BACKGROUND,
+  DEFAULT_TRANSITION_MS,
+  DEFAULT_SHOW_FULL_PAGE,
+  effectiveSettings,
+  type EffectiveSettings,
+} from "./remap.js";
+export {
+  setBookSetting,
+  setViewSetting,
+  isValidSetting,
+  type SettingKey,
+  type SettingValues,
+} from "./settings.js";

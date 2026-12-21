@@ -1,5 +1,8 @@
 import { useEditor } from "../state/app-store.js";
+import { BookSettings } from "./BookSettings.js";
+import { ImportJsonButton } from "./ImportJsonButton.js";
 import { OpenButton } from "./OpenButton.js";
+import { PreviewButton } from "./PreviewButton.js";
 
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -7,6 +10,9 @@ const count = (n: number, one: string, many: string) =>
 export function BookHeader() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
+  const saving = useEditor((s) => s.saving);
+  const save = useEditor((s) => s.save);
+  const exportJson = useEditor((s) => s.exportJson);
   if (!book || !walkthrough) return null;
 
   return (
@@ -19,7 +25,21 @@ export function BookHeader() {
           ? "walkthrough found"
           : "no walkthrough found, started a new one"}
       </p>
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={saving}
+        onClick={() => void save()}
+      >
+        {saving ? "Saving…" : "Save"}
+      </button>
+      <PreviewButton />
+      <BookSettings />
       <OpenButton />
+      <ImportJsonButton />
+      <button type="button" className="button" onClick={exportJson}>
+        Export JSON
+      </button>
     </header>
   );
 }

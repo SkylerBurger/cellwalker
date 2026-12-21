@@ -236,7 +236,7 @@ describe("loadBook with a walkthrough", () => {
     expect(book.walkthrough.views).toHaveLength(2);
     expect(book.notices).toEqual([
       "1 part of the walkthrough in this file could not be used and was ignored. Saving will drop it.",
-      "The walkthrough in this file repeats 1 id or page, which may stop it from being saved.",
+      "The walkthrough in this file repeated 1 id or page. It was repaired.",
       "2 pages listed in the walkthrough are missing from this file. Views that use them cannot be shown correctly.",
       "1 page has a different size from the walkthrough, so cells may be misaligned.",
     ]);

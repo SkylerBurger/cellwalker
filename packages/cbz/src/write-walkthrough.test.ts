@@ -206,17 +206,36 @@ describe("writeWalkthrough", () => {
       await cbz.close();
     });
 
-    test("a missing referenced page rejects page-not-found", async () => {
+    test("a listed page missing from the CBZ is kept as it is", async () => {
       const cbz = await openCbz(await makeCbz([baseEntries[0]!]));
-      await expect(cbz.writeWalkthrough(walkthrough())).rejects.toMatchObject({
-        name: "CbzError",
-        code: "page-not-found",
-      } satisfies Partial<CbzError>);
-      // Without fingerprints the page need not exist.
-      await expect(
-        cbz.writeWalkthrough(walkthrough(), { fingerprints: false }),
-      ).resolves.toBeInstanceOf(Blob);
+      for (const prior of [undefined, sha("c")]) {
+        const input = walkthrough();
+        input.pages[1] = {
+          ...input.pages[1]!,
+          ...(prior && { sha256: prior }),
+        };
+        const snapshot = structuredClone(input);
+        const out = await cbz.writeWalkthrough(input);
+        expect(input).toEqual(snapshot);
+        const { cbz: back, result } = await readBack(out);
+        expect(result?.ok).toBe(true);
+        if (result?.ok) {
+          const [present, missing] = result.walkthrough.pages;
+          expect(present!.sha256).toBe(await cbz.hashPage("001.jpg"));
+          expect(missing).toEqual(input.pages[1]);
+          expect(missing!.sha256).toBe(prior);
+        }
+        await back.close();
+      }
       await cbz.close();
+    });
+
+    test("a present page that cannot be hashed still rejects", async () => {
+      const cbz = await openCbz(await makeCbz(baseEntries));
+      await cbz.close();
+      await expect(cbz.writeWalkthrough(walkthrough())).rejects.toMatchObject({
+        code: "closed",
+      } satisfies Partial<CbzError>);
     });
   });
 

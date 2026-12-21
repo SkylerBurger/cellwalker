@@ -1,8 +1,16 @@
-import type { Walkthrough } from "@cellwalker/format";
+import { CbzError } from "@cellwalker/cbz";
+import { serializeWalkthrough, type Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { LoadedBook } from "../book/load-book.js";
+import { createAutosave, type Autosave } from "../autosave/autosave.js";
+import type { Draft, DraftStore } from "../autosave/draft-store.js";
+import { downloadBlob } from "../book/download.js";
+import { walkthroughFromJson, type LoadedBook } from "../book/load-book.js";
 import { describeLoadError } from "../book/messages.js";
-import { ensureCellIds, type EditResult } from "../model/index.js";
+import {
+  ensureCellIds,
+  repairDuplicates,
+  type EditResult,
+} from "../model/index.js";
 
 export interface Notice {
   id: number;
@@ -22,11 +30,20 @@ export interface EditorState {
   selectedView: number;
   /** True once an edit changed the walkthrough since the book was opened. */
   edited: boolean;
+  /** True while Save is writing the CBZ. */
+  saving: boolean;
   notices: Notice[];
   /** The active canvas tool. Kept when a book is opened. */
   tool: Tool;
   /** Index into the selected view's cells, or null when no cell is selected. */
   selectedCell: number | null;
+  /** The open book's page fingerprint, once known; null until then. */
+  fingerprint: string | null;
+  /**
+   * Unsaved work found for the open book and not yet restored or discarded.
+   * Autosave is paused while it is set.
+   */
+  pendingDraft: Draft | null;
 }
 
 export interface EditorActions {
@@ -46,6 +63,30 @@ export interface EditorActions {
   setTool(tool: Tool): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
   selectCell(index: number | null): void;
+  /**
+   * Writes the walkthrough into the CBZ and downloads it under the original
+   * file name. Clears `edited` if nothing changed meanwhile; failures go to
+   * `showError`. Does nothing without a book or while already saving.
+   */
+  save(): Promise<void>;
+  /**
+   * Downloads the walkthrough as `walkthrough.json`. Does not change `edited`,
+   * since the CBZ is still unsaved. Failures go to the error state.
+   */
+  exportJson(): void;
+  /**
+   * Replaces the walkthrough with the one in `text`, read like an opened
+   * book's (lenient parse, repairs, notices). Marks the book edited and resets
+   * the selection. If the text cannot be used, the current walkthrough stays
+   * and an error is shown. Does not ask first; the caller should if `edited`.
+   */
+  importJson(text: string): void;
+  /** Replaces the working copy with `pendingDraft` and marks it edited. */
+  restoreDraft(): void;
+  /** Deletes the stored draft and clears `pendingDraft`. */
+  discardDraft(): void;
+  /** Writes a pending autosave now instead of after the debounce. */
+  flushDraft(): void;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
@@ -63,6 +104,14 @@ export type EditorStore = StoreApi<EditorState & EditorActions>;
 
 export interface EditorDeps {
   loadBook(file: File, signal: AbortSignal): Promise<LoadedBook>;
+  /** Hands the saved file to the user. Default: a browser download. */
+  download?(blob: Blob, fileName: string): void;
+  /** Where drafts are autosaved. Without it, autosave is off. */
+  drafts?: DraftStore | Promise<DraftStore>;
+  /** Clock for draft timestamps. Default `Date.now`. */
+  now?(): number;
+  /** Quiet time before a change is autosaved. Default 1000 ms. */
+  autosaveDelayMs?: number;
 }
 
 const clampIndex = (index: number, count: number) =>
@@ -79,116 +128,345 @@ function validCell(
   return cells && index >= 0 && index < cells.length ? index : null;
 }
 
+function describeSaveError(error: unknown): string {
+  if (error instanceof CbzError && error.code === "invalid-walkthrough") {
+    return "The walkthrough is not valid, so it could not be saved.";
+  }
+  return "The file could not be saved. Try again.";
+}
+
+function describeImportError(reason: string): string {
+  return `That file can't be imported (${reason}).`;
+}
+
 export function createEditorStore(deps: EditorDeps): EditorStore {
   let latest = 0;
   let inFlight: AbortController | undefined;
   let nextNoticeId = 1;
+  const autosave: Autosave | undefined = deps.drafts
+    ? createAutosave({ drafts: deps.drafts, delayMs: deps.autosaveDelayMs })
+    : undefined;
+  const now = deps.now ?? Date.now;
+  /** The book whose "autosave is unavailable" notice was already shown. */
+  let noticedBook: LoadedBook | null = null;
+  /** The Save in progress, if any, and the book it writes. */
+  let activeSave: { book: LoadedBook; done: Promise<void> } | undefined;
+  /** Books that were saved since they were opened. */
+  const savedBooks = new WeakSet<LoadedBook>();
 
-  return createStore<EditorState & EditorActions>()((set, get) => ({
-    status: "empty",
-    error: null,
-    book: null,
-    walkthrough: null,
-    selectedView: 0,
-    edited: false,
-    notices: [],
-    tool: "select",
-    selectedCell: null,
-
-    async open(file) {
-      const mine = ++latest;
-      inFlight?.abort();
-      const controller = new AbortController();
-      inFlight = controller;
-      set({ status: "loading", error: null });
-
-      let loaded: LoadedBook;
+  const store = createStore<EditorState & EditorActions>()((set, get) => {
+    /** Looks up the fingerprint and any draft for a book that just opened. */
+    async function startAutosave(book: LoadedBook) {
+      if (!autosave) return;
       try {
-        loaded = await deps.loadBook(file, controller.signal);
-      } catch (error) {
-        // The loader closes its own CBZ when it fails.
-        if (mine !== latest) return;
-        set({
-          status: get().book ? "ready" : "empty",
-          error: describeLoadError(error),
+        const fingerprint = await book.cbz.fingerprint();
+        if (get().book !== book) return;
+        const found = await autosave.run(async (drafts) => {
+          if (!drafts.available) throw new Error("IndexedDB is not available");
+          return drafts.get(fingerprint);
         });
-        return;
+        if (get().book !== book) return;
+        if (found && savedBooks.has(book)) {
+          // The book was saved while the lookup ran; the draft is older than the file.
+          void autosave.run((d) => d.delete(fingerprint)).catch(() => {});
+          set({ fingerprint, pendingDraft: null });
+          return;
+        }
+        const working = get().walkthrough;
+        const differs =
+          found !== undefined &&
+          working !== null &&
+          JSON.stringify(found.walkthrough) !== JSON.stringify(working);
+        if (found && !differs) {
+          void autosave.run((d) => d.delete(fingerprint)).catch(() => {});
+        }
+        set({ fingerprint, pendingDraft: differs ? found : null });
+      } catch (error) {
+        warnAutosaveFor(book, error);
       }
+    }
 
-      if (mine !== latest) {
-        await loaded.cbz.close().catch(() => undefined);
-        return;
-      }
-      inFlight = undefined;
-      const previous = get().book;
-      // Filling missing cell ids is not a user edit, so `edited` stays false.
-      // `book.walkthrough` stays the as-loaded document.
-      set({
-        status: "ready",
-        error: null,
-        book: loaded,
-        walkthrough: ensureCellIds(loaded.walkthrough),
-        selectedView: 0,
-        edited: false,
-        selectedCell: null,
-        notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
-      });
-      await previous?.cbz.close().catch(() => undefined);
-    },
+    return {
+      status: "empty",
+      error: null,
+      book: null,
+      walkthrough: null,
+      selectedView: 0,
+      edited: false,
+      saving: false,
+      notices: [],
+      tool: "select",
+      selectedCell: null,
+      fingerprint: null,
+      pendingDraft: null,
 
-    applyEdit(result, options) {
-      // Edits (pair, split, direction) can leave cells without ids; every
-      // stored cell has a stable one. Returns the same object if none missing.
-      const walkthrough = ensureCellIds(result.walkthrough);
-      const state = get();
-      // While a book loads, the screen is not editable; a late edit is dropped.
+      async open(file) {
+        const mine = ++latest;
+        inFlight?.abort();
+        const controller = new AbortController();
+        inFlight = controller;
+        set({ status: "loading", error: null });
+
+        let loaded: LoadedBook;
+        try {
+          loaded = await deps.loadBook(file, controller.signal);
+        } catch (error) {
+          // The loader closes its own CBZ when it fails.
+          if (mine !== latest) return;
+          set({
+            status: get().book ? "ready" : "empty",
+            error: describeLoadError(error),
+          });
+          return;
+        }
+
+        if (mine !== latest) {
+          await loaded.cbz.close().catch(() => undefined);
+          return;
+        }
+        inFlight = undefined;
+        const previous = get().book;
+        // Nothing for the old book may be written once the new one is shown.
+        autosave?.cancel();
+        // Repairing duplicates and filling missing cell ids is not a user edit, so `edited` stays false.
+        // `book.walkthrough` stays the as-loaded document.
+        set({
+          status: "ready",
+          error: null,
+          book: loaded,
+          walkthrough: ensureCellIds(
+            repairDuplicates(loaded.walkthrough).walkthrough,
+          ),
+          selectedView: 0,
+          edited: false,
+          saving: false,
+          selectedCell: null,
+          fingerprint: null,
+          pendingDraft: null,
+          notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
+        });
+        void startAutosave(loaded);
+        if (previous) {
+          // A Save still writing the old CBZ must finish before it is closed.
+          const writing =
+            activeSave?.book === previous ? activeSave.done : undefined;
+          void (writing ?? Promise.resolve())
+            .then(() => previous.cbz.close())
+            .catch(() => undefined);
+        }
+      },
+
+      applyEdit(result, options) {
+        // Edits (pair, split, direction) can leave cells without ids; every
+        // stored cell has a stable one. Returns the same object if none missing.
+        const walkthrough = ensureCellIds(result.walkthrough);
+        const state = get();
+        // While a book loads, the screen is not editable; a late edit is dropped.
+        if (
+          state.status === "loading" ||
+          !state.book ||
+          walkthrough === state.walkthrough
+        ) {
+          return;
+        }
+        const selectedView = clampIndex(
+          options?.select ?? state.selectedView,
+          walkthrough.views.length,
+        );
+        set({
+          walkthrough,
+          edited: true,
+          selectedView,
+          selectedCell: validCell(
+            walkthrough,
+            selectedView,
+            options?.selectCell,
+          ),
+        });
+      },
+
+      selectView(index) {
+        const count = get().walkthrough?.views.length ?? 0;
+        const selectedView = clampIndex(index, count);
+        set((s) => ({
+          selectedView,
+          selectedCell: selectedView === s.selectedView ? s.selectedCell : null,
+        }));
+      },
+
+      setTool(tool) {
+        set({ tool });
+      },
+
+      selectCell(index) {
+        const { walkthrough, selectedView } = get();
+        set({ selectedCell: validCell(walkthrough, selectedView, index) });
+      },
+
+      async save() {
+        const { book, walkthrough, saving } = get();
+        if (!book || !walkthrough || saving) return;
+        set({ saving: true });
+        const done = (async () => {
+          try {
+            const blob = await book.cbz.writeWalkthrough(walkthrough);
+            (deps.download ?? downloadBlob)(blob, book.fileName);
+            savedBooks.add(book);
+            // Another book may be open by now; only its own state is touched.
+            if (get().book !== book) return;
+            // Edits made while writing are not in the file, so they stay unsaved.
+            if (get().walkthrough === walkthrough) set({ edited: false });
+            const now = get();
+            // An undecided draft is the user's to restore or discard.
+            if (autosave && now.fingerprint && !now.pendingDraft) {
+              const fingerprint = now.fingerprint;
+              autosave.cancel();
+              autosave.run((d) => d.delete(fingerprint)).catch(() => {});
+              // Edits made while writing are still unsaved, so keep a draft of them.
+              if (now.edited) scheduleAutosave();
+            }
+          } catch (error) {
+            if (get().book === book) set({ error: describeSaveError(error) });
+          } finally {
+            if (get().book === book) set({ saving: false });
+          }
+        })();
+        activeSave = { book, done };
+        await done;
+      },
+
+      exportJson() {
+        const { walkthrough } = get();
+        if (!walkthrough) return;
+        try {
+          const text = serializeWalkthrough(walkthrough);
+          (deps.download ?? downloadBlob)(
+            new Blob([text], { type: "application/json" }),
+            "walkthrough.json",
+          );
+        } catch (error) {
+          set({
+            error:
+              error instanceof TypeError
+                ? "The walkthrough is not valid, so it could not be exported."
+                : "The walkthrough could not be exported. Try again.",
+          });
+        }
+      },
+
+      importJson(text) {
+        const { book, status } = get();
+        if (!book || status === "loading") return;
+        const read = walkthroughFromJson(text, book.pages, book.sizes);
+        if (!read.ok) {
+          set({ error: describeImportError(read.reason) });
+          return;
+        }
+        set({
+          error: null,
+          walkthrough: ensureCellIds(
+            repairDuplicates(read.walkthrough).walkthrough,
+          ),
+          selectedView: 0,
+          selectedCell: null,
+          edited: true,
+          // Importing replaces unsaved work found for this book; autosave resumes.
+          pendingDraft: null,
+          notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
+        });
+      },
+
+      restoreDraft() {
+        const { pendingDraft, book } = get();
+        if (!pendingDraft || !book) return;
+        set({
+          walkthrough: ensureCellIds(
+            repairDuplicates(pendingDraft.walkthrough).walkthrough,
+          ),
+          edited: true,
+          selectedView: 0,
+          selectedCell: null,
+          pendingDraft: null,
+        });
+      },
+
+      discardDraft() {
+        const { pendingDraft, fingerprint } = get();
+        if (!pendingDraft || !fingerprint) return;
+        set({ pendingDraft: null });
+        autosave?.run((d) => d.delete(fingerprint)).catch(() => {});
+      },
+
+      flushDraft() {
+        autosave?.flush();
+      },
+
+      dismissNotice(id) {
+        set((s) => ({ notices: s.notices.filter((n) => n.id !== id) }));
+      },
+
+      dismissError() {
+        set({ error: null });
+      },
+
+      showError(message) {
+        set({ error: message });
+      },
+    };
+  });
+
+  /** Debounced write of the working copy; re-checks everything when it fires. */
+  function scheduleAutosave() {
+    const { book, fingerprint } = store.getState();
+    if (!autosave || !book || !fingerprint) return;
+    autosave.schedule(
+      () => {
+        const s = store.getState();
+        if (
+          s.book !== book ||
+          s.fingerprint !== fingerprint ||
+          s.pendingDraft ||
+          !s.edited ||
+          !s.walkthrough
+        ) {
+          return undefined;
+        }
+        return {
+          fingerprint,
+          draft: {
+            walkthrough: s.walkthrough,
+            fileName: book.fileName,
+            savedAt: now(),
+          },
+        };
+      },
+      (error) => warnAutosaveFor(book, error),
+    );
+  }
+
+  function warnAutosaveFor(book: LoadedBook, error: unknown) {
+    if (noticedBook === book || store.getState().book !== book) return;
+    noticedBook = book;
+    const reason = error instanceof Error ? error.message : "unknown error";
+    store.setState((s) => ({
+      notices: [
+        ...s.notices,
+        { id: nextNoticeId++, text: `Autosave is unavailable: ${reason}` },
+      ],
+    }));
+  }
+
+  if (autosave) {
+    store.subscribe((s, prev) => {
       if (
-        state.status === "loading" ||
-        !state.book ||
-        walkthrough === state.walkthrough
+        s.walkthrough !== prev.walkthrough ||
+        s.pendingDraft !== prev.pendingDraft ||
+        s.fingerprint !== prev.fingerprint
       ) {
-        return;
+        if (s.edited && s.fingerprint && !s.pendingDraft) scheduleAutosave();
       }
-      const selectedView = clampIndex(
-        options?.select ?? state.selectedView,
-        walkthrough.views.length,
-      );
-      set({
-        walkthrough,
-        edited: true,
-        selectedView,
-        selectedCell: validCell(walkthrough, selectedView, options?.selectCell),
-      });
-    },
+    });
+  }
 
-    selectView(index) {
-      const count = get().walkthrough?.views.length ?? 0;
-      const selectedView = clampIndex(index, count);
-      set((s) => ({
-        selectedView,
-        selectedCell: selectedView === s.selectedView ? s.selectedCell : null,
-      }));
-    },
-
-    setTool(tool) {
-      set({ tool });
-    },
-
-    selectCell(index) {
-      const { walkthrough, selectedView } = get();
-      set({ selectedCell: validCell(walkthrough, selectedView, index) });
-    },
-
-    dismissNotice(id) {
-      set((s) => ({ notices: s.notices.filter((n) => n.id !== id) }));
-    },
-
-    dismissError() {
-      set({ error: null });
-    },
-
-    showError(message) {
-      set({ error: message });
-    },
-  }));
+  return store;
 }

@@ -57,7 +57,7 @@ export function walkthroughNotices(input: WalkthroughNoticeInput): string[] {
   }
   if (input.duplicates > 0) {
     notices.push(
-      `The walkthrough in this file repeats ${plural(input.duplicates, "id or page", "ids or pages")}, which may stop it from being saved.`,
+      `The walkthrough in this file repeated ${plural(input.duplicates, "id or page", "ids or pages")}. ${input.duplicates === 1 ? "It was" : "They were"} repaired.`,
     );
   }
   if (input.missingPages > 0) {

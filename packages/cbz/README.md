@@ -52,6 +52,13 @@ a readable ZIP.
 - `hashPage(page)`: resolves the lowercase hex SHA-256 of the page's
   uncompressed bytes, as used by the walkthrough `sha256` field. Reads the page
   like `readPage`, so it rejects with the same errors.
+- `fingerprint()`: resolves a lowercase hex SHA-256 identifying the book's
+  pages: it hashes `cbz-fp-1\n` plus one line per page (the entries in `pages`
+  only, so `walkthrough.json` and other files are left out), sorted by path, as
+  `path<TAB>uncompressed size<TAB>CRC-32 in 8 hex digits`. It reads only the
+  central directory, never page bytes, and stays the same when
+  `writeWalkthrough` changes `walkthrough.json`. An entry with no CRC-32 counts
+  as `-` in place of it. Rejects with `closed`.
 - `hasWalkthrough()`: `true` if the archive has a file entry at the root named
   `walkthrough.json`, matched case-insensitively (spec 2.1). Nested names do
   not count. Safe to call after `close()`.
@@ -82,12 +89,13 @@ a readable ZIP.
   be listed in `pages`, unique `pages[].file`, and unique ids across views and
   cells.
 - Unless `fingerprints` is `false`, it recomputes `sha256` for every page in
-  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; the
-  argument is not mutated. With `fingerprints: false` the walkthrough is
+  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; a page
+  whose file is not in the CBZ is kept as it is (its existing `sha256`, if any,
+  untouched). The argument is not mutated. With `fingerprints: false` the walkthrough is
   written as given.
 - Resolves a `Blob`; a streaming output is not offered yet.
-- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes (such as `page-not-found` for a
-  listed page missing from the CBZ), or `write-failed` if building the archive
+- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes for a present page (such as
+  `unsupported-page`), or `write-failed` if building the archive
   fails. Do not call `close()` while a write is in progress.
 
 `WriteWalkthroughOptions`:

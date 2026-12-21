@@ -1,4 +1,6 @@
 import { useStore } from "zustand";
+import { installLeaveHandlers } from "../autosave/lifecycle.js";
+import { openDraftStore } from "../autosave/draft-store.js";
 import { loadBook } from "../book/load-book.js";
 import {
   createEditorStore,
@@ -9,6 +11,7 @@ import {
 /** The one store the app uses. */
 export const editorStore = createEditorStore({
   loadBook: (file, signal) => loadBook(file, file.name, { signal }),
+  drafts: openDraftStore(),
 });
 
 export function useEditor<T>(
@@ -30,3 +33,19 @@ export function requestOpen(file: File): void {
   }
   void state.open(file);
 }
+
+/** Imports walkthrough JSON, asking first if unsaved work would be replaced. */
+export function requestImport(text: string): void {
+  const state = editorStore.getState();
+  if (
+    (state.edited || state.pendingDraft) &&
+    !window.confirm(
+      "Importing replaces your current walkthrough and any unsaved work found for this book. Continue?",
+    )
+  ) {
+    return;
+  }
+  state.importJson(text);
+}
+
+installLeaveHandlers(editorStore, document, window);

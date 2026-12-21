@@ -1,0 +1,40 @@
+# @cellwalker/editor
+
+The cellwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
+
+## Saving
+
+**Save** writes `walkthrough.json` into the CBZ and downloads the result under the original file name. The pages are copied as they are, so the comic stays a normal CBZ.
+
+- **Duplicates are repaired on open.** A view id, a cell id or a page entry that repeats an earlier one is fixed when the book opens (later duplicates get a new id; repeated page entries are dropped), and a notice says so. The strict format writers refuse duplicates, but because the editor repairs them first, its saves don't fail on them.
+- **Missing pages are kept.** If the walkthrough lists a page that is not in the CBZ, a notice says so on open. Save keeps that entry as it is (without a fresh hash) instead of failing.
+
+## Import and export JSON
+
+**Export JSON** downloads the walkthrough on its own. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
+
+## Settings
+
+Settings control how the player draws and animates a view:
+
+- **Background**: the color around the cell.
+- **Transition (ms)**: how long the move to the next cell takes.
+- **Show full page**: never, before the cells, after the cells, or before and after.
+
+Set them for the whole book in the book settings panel, or override them for one view in the view settings. A view setting set to **Inherit from book** follows the book value. A value that equals the built-in default is still stored, so it stays fixed if the default changes later.
+
+The player resolves each setting from the most specific level that has a value: cell, then view, then book, then the built-in default. The editor sets book and view values; cell values already in a file are kept.
+
+## Preview
+
+**Preview** opens a full-window overlay with the same player the viewer uses, starting at the selected cell. Press Esc or use the Close button to return to editing.
+
+## Autosave
+
+While you edit, the editor saves your work in progress as a draft about a second after your last change. When the tab is hidden or closing, a pending draft is written right away. This is best effort: a browser may still end the page before the write completes. While you have unsaved edits, the browser also asks before you leave the page.
+
+- **What is stored:** the walkthrough, the CBZ's file name and the time of the draft. The comic's pages are not copied.
+- **Where:** in your browser's IndexedDB (database `cellwalker-editor`), keyed by a fingerprint of the CBZ's page list. Saving a new `walkthrough.json` into the file doesn't change the fingerprint, so the draft still matches the saved file.
+- **On open:** if a draft exists for the book, a banner shows when it was saved, with **Restore** and **Discard**.
+- **When it is cleared:** after a successful Save, or when you choose Discard. Save leaves a draft you haven't decided on alone. Importing a walkthrough while the banner is showing replaces that draft with the import.
+- **Per browser:** drafts live in one browser profile on one machine. They don't follow you to another browser or device, and clearing site data removes them. If IndexedDB isn't available, autosave is off and nothing else changes.
