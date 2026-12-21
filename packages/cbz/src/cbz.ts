@@ -83,10 +83,11 @@ export interface Cbz {
    * `walkthrough.json`. The walkthrough is validated first (the schema plus the
    * write-side rules: view pages listed in `pages`, unique page files, unique
    * ids), before any page is read. Unless `options.fingerprints` is `false`, the `sha256` of every
-   * entry in `walkthrough.pages` is recomputed with `hashPage` on a copy; the
-   * argument is never mutated. Rejects with a `CbzError`: `closed`,
-   * `invalid-walkthrough` (nothing is read or written), the `hashPage` codes (`page-not-found` for a
-   * fingerprinted page missing from the CBZ, and so on), or `write-failed` if
+   * entry in `walkthrough.pages` is recomputed with `hashPage` on a copy, except
+   * entries whose file is not in the CBZ, which are kept as they are (any
+   * existing `sha256` untouched); the argument is never mutated. Rejects with a `CbzError`: `closed`,
+   * `invalid-walkthrough` (nothing is read or written), the `hashPage` codes for a present page
+   * (`unsupported-page`, `page-too-large`, and so on), or `write-failed` if
    * building the archive fails. Hashing reads through the open reader, so
    * `close()` during a write makes later page reads reject `closed`; calling
    * `close()` while a write is in progress is not supported.
@@ -204,12 +205,18 @@ export async function openCbz(
   function lookup(page: CbzPage | string): { path: string; entry: FileEntry } {
     if (closed) throw new CbzError("closed", "CBZ is closed");
     const path = typeof page === "string" ? page : page.path;
-    const entry = entriesByPath.get(path);
-    if (!entry || entry.directory) {
+    const entry = findPageEntry(path);
+    if (!entry) {
       throw new CbzError("page-not-found", `No page at "${path}"`);
     }
     ensureReadable(path, entry);
     return { path, entry };
+  }
+
+  /** The file entry for a page path, or undefined (missing or a directory). */
+  function findPageEntry(path: string): FileEntry | undefined {
+    const entry = entriesByPath.get(path);
+    return !entry || entry.directory ? undefined : entry;
   }
 
   function ensureReadable(path: string, entry: FileEntry): void {
@@ -327,6 +334,11 @@ export async function openCbz(
       // Sequential on purpose: hash one page at a time to bound memory.
       const pages: Walkthrough["pages"] = [];
       for (const page of walkthrough.pages) {
+        // A listed page the CBZ lacks is kept as it is (same lookup as hashPage).
+        if (!findPageEntry(page.file)) {
+          pages.push(page);
+          continue;
+        }
         pages.push({ ...page, sha256: await hashPage(page.file) });
       }
       output = { ...walkthrough, pages };

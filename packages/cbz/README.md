@@ -82,12 +82,13 @@ a readable ZIP.
   be listed in `pages`, unique `pages[].file`, and unique ids across views and
   cells.
 - Unless `fingerprints` is `false`, it recomputes `sha256` for every page in
-  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; the
-  argument is not mutated. With `fingerprints: false` the walkthrough is
+  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; a page
+  whose file is not in the CBZ is kept as it is (its existing `sha256`, if any,
+  untouched). The argument is not mutated. With `fingerprints: false` the walkthrough is
   written as given.
 - Resolves a `Blob`; a streaming output is not offered yet.
-- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes (such as `page-not-found` for a
-  listed page missing from the CBZ), or `write-failed` if building the archive
+- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes for a present page (such as
+  `unsupported-page`), or `write-failed` if building the archive
   fails. Do not call `close()` while a write is in progress.
 
 `WriteWalkthroughOptions`:

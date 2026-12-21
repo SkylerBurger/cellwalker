@@ -85,6 +85,42 @@ describe("open, repair, save", () => {
   });
 });
 
+describe("save with a missing page", () => {
+  it("keeps a listed page the CBZ lacks and round-trips", async () => {
+    const page = (file: string) => ({ file, width: 100, height: 200 });
+    const blob = makeZip([
+      png("1.png"),
+      {
+        path: "walkthrough.json",
+        data: JSON.stringify({
+          format: FORMAT_ID,
+          version: FORMAT_VERSION,
+          pages: [page("1.png"), page("gone.png")],
+          views: [{ id: "a", pages: ["1.png"], cells: [] }],
+        }),
+      },
+    ]);
+    const book = await loadBook(blob, "book.cbz", { decodeSize: noDecode });
+    const { store, download } = storeFor(book);
+    await open(store);
+    await store.getState().save();
+    expect(store.getState().error).toBeNull();
+    expect(download).toHaveBeenCalledTimes(1);
+    const [saved] = download.mock.calls[0]!;
+    const reopened = await loadBook(saved as Blob, "book.cbz", {
+      decodeSize: noDecode,
+    });
+    expect(reopened.walkthrough.pages.map((p) => p.file)).toEqual([
+      "1.png",
+      "gone.png",
+    ]);
+    expect(reopened.walkthrough.pages[0]!.sha256).toBeDefined();
+    expect(reopened.walkthrough.pages[1]!.sha256).toBeUndefined();
+    await reopened.cbz.close();
+    await book.cbz.close();
+  });
+});
+
 describe("save", () => {
   const fake = (write: () => Promise<Blob>) =>
     ({
