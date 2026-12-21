@@ -244,4 +244,126 @@ describe("autosave", () => {
       store.getState().notices.filter((n) => /quota/.test(n.text)),
     ).toHaveLength(1);
   });
+
+  it("does not delete an undecided draft when saving", async () => {
+    const stored: Draft = {
+      walkthrough: book("a.cbz", "x").walkthrough,
+      fileName: "a.cbz",
+      savedAt: 99,
+    };
+    stored.walkthrough = { ...stored.walkthrough, views: [] };
+    await drafts.put("fp-a", stored);
+    const del = vi.spyOn(drafts, "delete");
+    const put = vi.spyOn(drafts, "put");
+    const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+    await openBook(store, "a.cbz");
+    expect(store.getState().pendingDraft).toEqual(stored);
+    await store.getState().save();
+    await tick(5000);
+    expect(del).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    expect(store.getState().pendingDraft).toEqual(stored);
+    expect(await drafts.get("fp-a")).toEqual(stored);
+  });
+
+  it("autosaves an import made while the restore banner is up", async () => {
+    const w = book("a.cbz", "x").walkthrough;
+    await drafts.put("fp-a", {
+      walkthrough: { ...w, views: w.views.slice(0, 1) },
+      fileName: "a.cbz",
+      savedAt: 99,
+    });
+    const put = vi.spyOn(drafts, "put");
+    const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+    await openBook(store, "a.cbz");
+    expect(store.getState().pendingDraft).not.toBeNull();
+
+    const imported = JSON.stringify({
+      ...store.getState().walkthrough,
+      views: store.getState().walkthrough!.views.slice(1),
+    });
+    store.getState().importJson(imported);
+    expect(store.getState().pendingDraft).toBeNull();
+    await tick(1100);
+    expect(put).toHaveBeenCalledTimes(1);
+    const saved = await drafts.get("fp-a");
+    expect(saved?.walkthrough).toEqual(store.getState().walkthrough);
+  });
+
+  it("drops a draft found after the book was saved, with no banner", async () => {
+    const w = book("a.cbz", "x").walkthrough;
+    await drafts.put("fp-a", {
+      walkthrough: { ...w, views: w.views.slice(0, 1) },
+      fileName: "a.cbz",
+      savedAt: 99,
+    });
+    const a = book("a.cbz", "fp-a");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    a.cbz.fingerprint = () => gate.then(() => "fp-a");
+    const store = setup({ "a.cbz": a }, drafts);
+    await store.getState().open(file("a.cbz"));
+    await store.getState().save();
+    expect(store.getState().fingerprint).toBeNull();
+    release();
+    await flush();
+    expect(store.getState().fingerprint).toBe("fp-a");
+    expect(store.getState().pendingDraft).toBeNull();
+    expect(await drafts.get("fp-a")).toBeUndefined();
+  });
+
+  describe("flush", () => {
+    it("writes a pending draft immediately, once", async () => {
+      const put = vi.spyOn(drafts, "put");
+      const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+      await openBook(store, "a.cbz");
+      edit(store, 1);
+      await tick(100);
+      expect(put).not.toHaveBeenCalled();
+      store.getState().flushDraft();
+      await tick(0);
+      expect(put).toHaveBeenCalledTimes(1);
+      await tick(5000);
+      expect(put).toHaveBeenCalledTimes(1);
+    });
+
+    it("does nothing when nothing is pending", async () => {
+      const put = vi.spyOn(drafts, "put");
+      const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+      await openBook(store, "a.cbz");
+      store.getState().flushDraft();
+      await tick(0);
+      expect(put).not.toHaveBeenCalled();
+    });
+
+    it("still skips the write while a draft is undecided", async () => {
+      const w = book("a.cbz", "x").walkthrough;
+      await drafts.put("fp-a", {
+        walkthrough: { ...w, views: [] },
+        fileName: "a.cbz",
+        savedAt: 99,
+      });
+      const put = vi.spyOn(drafts, "put");
+      const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+      await openBook(store, "a.cbz");
+      edit(store, 1);
+      store.getState().flushDraft();
+      await tick(0);
+      expect(put).not.toHaveBeenCalled();
+    });
+
+    it("does not write for a book that is no longer open", async () => {
+      const put = vi.spyOn(drafts, "put");
+      const store = setup(
+        { "a.cbz": book("a.cbz", "fp-a"), "b.cbz": book("b.cbz", "fp-b") },
+        drafts,
+      );
+      await openBook(store, "a.cbz");
+      edit(store, 1);
+      await openBook(store, "b.cbz");
+      store.getState().flushDraft();
+      await tick(0);
+      expect(put).not.toHaveBeenCalled();
+    });
+  });
 });

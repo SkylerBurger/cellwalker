@@ -24,12 +24,18 @@ export interface Autosave {
   schedule(source: DraftSource, onError: (error: unknown) => void): void;
   /** Drops a pending debounce. A write already started still finishes. */
   cancel(): void;
+  /**
+   * If a debounce is pending, runs its write now, through the same queue and
+   * the same source check. Does nothing otherwise.
+   */
+  flush(): void;
 }
 
 export function createAutosave(options: AutosaveOptions): Autosave {
   const delayMs = options.delayMs ?? AUTOSAVE_DELAY_MS;
   let tail: Promise<unknown> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: (() => void) | undefined;
 
   const store = () => Promise.resolve(options.drafts);
 
@@ -42,17 +48,28 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   function cancel() {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
+    pending = undefined;
   }
 
   function schedule(source: DraftSource, onError: (error: unknown) => void) {
     cancel();
-    timer = setTimeout(() => {
+    const fire = () => {
       timer = undefined;
+      pending = undefined;
       const target = source();
       if (!target) return;
       run((s) => s.put(target.fingerprint, target.draft)).catch(onError);
-    }, delayMs);
+    };
+    pending = fire;
+    timer = setTimeout(fire, delayMs);
   }
 
-  return { store, run, schedule, cancel };
+  function flush() {
+    if (timer === undefined || !pending) return;
+    const fire = pending;
+    clearTimeout(timer);
+    fire();
+  }
+
+  return { store, run, schedule, cancel, flush };
 }

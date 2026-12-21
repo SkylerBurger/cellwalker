@@ -193,4 +193,52 @@ describe("save", () => {
     await saving;
     expect(store.getState().edited).toBe(true);
   });
+
+  it("keeps the old CBZ open until its save settles when another book opens", async () => {
+    let finish!: (b: Blob) => void;
+    const a = fake(() => new Promise<Blob>((r) => (finish = r)));
+    const b = fake(() => Promise.resolve(new Blob()));
+    const close = vi.fn(() => Promise.resolve());
+    (a.cbz as unknown as { close: () => Promise<void> }).close = close;
+    const books: Record<string, LoadedBook> = { a, b };
+    const download = vi.fn();
+    const store = createEditorStore({
+      loadBook: (f) => Promise.resolve(books[f.name]!),
+      download,
+    });
+    await store.getState().open({ name: "a" } as File);
+    const saving = store.getState().save();
+    expect(store.getState().saving).toBe(true);
+
+    await store.getState().open({ name: "b" } as File);
+    expect(store.getState().book).toBe(b);
+    expect(store.getState().saving).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+
+    finish(new Blob(["x"]));
+    await saving;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(store.getState().error).toBeNull();
+    expect(store.getState().saving).toBe(false);
+  });
+
+  it("does not show the old book's save error on the new book", async () => {
+    let fail!: (e: Error) => void;
+    const a = fake(() => new Promise<Blob>((_, r) => (fail = r)));
+    const b = fake(() => Promise.resolve(new Blob()));
+    const books: Record<string, LoadedBook> = { a, b };
+    const store = createEditorStore({
+      loadBook: (f) => Promise.resolve(books[f.name]!),
+      download: vi.fn(),
+    });
+    await store.getState().open({ name: "a" } as File);
+    const saving = store.getState().save();
+    await store.getState().open({ name: "b" } as File);
+    fail(new Error("boom"));
+    await saving;
+    expect(store.getState().error).toBeNull();
+    expect(store.getState().saving).toBe(false);
+  });
 });

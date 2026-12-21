@@ -85,6 +85,8 @@ export interface EditorActions {
   restoreDraft(): void;
   /** Deletes the stored draft and clears `pendingDraft`. */
   discardDraft(): void;
+  /** Writes a pending autosave now instead of after the debounce. */
+  flushDraft(): void;
   dismissNotice(id: number): void;
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
@@ -147,6 +149,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
   const now = deps.now ?? Date.now;
   /** The book whose "autosave is unavailable" notice was already shown. */
   let noticedBook: LoadedBook | null = null;
+  /** The Save in progress, if any, and the book it writes. */
+  let activeSave: { book: LoadedBook; done: Promise<void> } | undefined;
+  /** Books that were saved since they were opened. */
+  const savedBooks = new WeakSet<LoadedBook>();
 
   const store = createStore<EditorState & EditorActions>()((set, get) => {
     /** Looks up the fingerprint and any draft for a book that just opened. */
@@ -160,6 +166,12 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           return drafts.get(fingerprint);
         });
         if (get().book !== book) return;
+        if (found && savedBooks.has(book)) {
+          // The book was saved while the lookup ran; the draft is older than the file.
+          void autosave.run((d) => d.delete(fingerprint)).catch(() => {});
+          set({ fingerprint, pendingDraft: null });
+          return;
+        }
         const working = get().walkthrough;
         const differs =
           found !== undefined &&
@@ -227,13 +239,21 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           ),
           selectedView: 0,
           edited: false,
+          saving: false,
           selectedCell: null,
           fingerprint: null,
           pendingDraft: null,
           notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         void startAutosave(loaded);
-        await previous?.cbz.close().catch(() => undefined);
+        if (previous) {
+          // A Save still writing the old CBZ must finish before it is closed.
+          const writing =
+            activeSave?.book === previous ? activeSave.done : undefined;
+          void (writing ?? Promise.resolve())
+            .then(() => previous.cbz.close())
+            .catch(() => undefined);
+        }
       },
 
       applyEdit(result, options) {
@@ -287,26 +307,32 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const { book, walkthrough, saving } = get();
         if (!book || !walkthrough || saving) return;
         set({ saving: true });
-        try {
-          const blob = await book.cbz.writeWalkthrough(walkthrough);
-          (deps.download ?? downloadBlob)(blob, book.fileName);
-          // Edits made while writing are not in the file, so they stay unsaved.
-          const now = get();
-          if (now.book === book && now.walkthrough === walkthrough) {
-            set({ edited: false });
+        const done = (async () => {
+          try {
+            const blob = await book.cbz.writeWalkthrough(walkthrough);
+            (deps.download ?? downloadBlob)(blob, book.fileName);
+            savedBooks.add(book);
+            // Another book may be open by now; only its own state is touched.
+            if (get().book !== book) return;
+            // Edits made while writing are not in the file, so they stay unsaved.
+            if (get().walkthrough === walkthrough) set({ edited: false });
+            const now = get();
+            // An undecided draft is the user's to restore or discard.
+            if (autosave && now.fingerprint && !now.pendingDraft) {
+              const fingerprint = now.fingerprint;
+              autosave.cancel();
+              autosave.run((d) => d.delete(fingerprint)).catch(() => {});
+              // Edits made while writing are still unsaved, so keep a draft of them.
+              if (now.edited) scheduleAutosave();
+            }
+          } catch (error) {
+            if (get().book === book) set({ error: describeSaveError(error) });
+          } finally {
+            if (get().book === book) set({ saving: false });
           }
-          if (autosave && now.book === book && now.fingerprint) {
-            const fingerprint = now.fingerprint;
-            autosave.cancel();
-            autosave.run((d) => d.delete(fingerprint)).catch(() => {});
-            // Edits made while writing are still unsaved, so keep a draft of them.
-            if (get().edited) scheduleAutosave();
-          }
-        } catch (error) {
-          set({ error: describeSaveError(error) });
-        } finally {
-          set({ saving: false });
-        }
+        })();
+        activeSave = { book, done };
+        await done;
       },
 
       exportJson() {
@@ -344,6 +370,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView: 0,
           selectedCell: null,
           edited: true,
+          // Importing replaces unsaved work found for this book; autosave resumes.
+          pendingDraft: null,
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
       },
@@ -367,6 +395,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (!pendingDraft || !fingerprint) return;
         set({ pendingDraft: null });
         autosave?.run((d) => d.delete(fingerprint)).catch(() => {});
+      },
+
+      flushDraft() {
+        autosave?.flush();
       },
 
       dismissNotice(id) {

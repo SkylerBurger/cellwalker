@@ -1,4 +1,5 @@
 import { useStore } from "zustand";
+import { installLeaveHandlers } from "../autosave/lifecycle.js";
 import { openDraftStore } from "../autosave/draft-store.js";
 import { loadBook } from "../book/load-book.js";
 import {
@@ -33,16 +34,18 @@ export function requestOpen(file: File): void {
   void state.open(file);
 }
 
-/** Imports walkthrough JSON, asking first if unsaved edits would be replaced. */
+/** Imports walkthrough JSON, asking first if unsaved work would be replaced. */
 export function requestImport(text: string): void {
   const state = editorStore.getState();
   if (
-    state.edited &&
+    (state.edited || state.pendingDraft) &&
     !window.confirm(
-      "You have unsaved edits to this book. Import a walkthrough and replace them?",
+      "Importing replaces your current walkthrough and any unsaved work found for this book. Continue?",
     )
   ) {
     return;
   }
   state.importJson(text);
 }
+
+installLeaveHandlers(editorStore, document, window);
