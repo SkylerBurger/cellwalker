@@ -19,6 +19,11 @@ export interface PlanPagesOptions {
   maxPixels?: number;
   /** Camera padding, as in `MotionOptions`. Default: the playback default. */
   padding?: number;
+  /**
+   * How far the reader has zoomed in on the current view, as a multiple of its
+   * fit. Multiplies the size requested for that view only. Default 1.
+   */
+  zoomFactor?: number;
 }
 
 /** The views around `index`, nearest first, alternating next and previous. */
@@ -81,6 +86,8 @@ export function planPages(
     ? DEFAULT_NEIGHBOURS
     : Math.max(0, requested);
   const maxPixels = options.maxPixels ?? DEFAULT_MAX_PIXELS;
+  const zoomed = options.zoomFactor ?? 1;
+  const zoomFactor = Number.isFinite(zoomed) && zoomed > 0 ? zoomed : 1;
   const motion: MotionOptions = { padding: options.padding };
 
   const views = nearbyViews(steps, index, neighbours);
@@ -93,7 +100,8 @@ export function planPages(
 
   const requests = new Map<string, PageRequest>();
   for (const view of views) {
-    const needed = zoom.get(view)! * pixelRatio;
+    const needed =
+      zoom.get(view)! * pixelRatio * (view === views[0] ? zoomFactor : 1);
     view.files.forEach((file, i) => {
       const page = view.layout.pages[i]!;
       let height = Math.min(needed, page.height);

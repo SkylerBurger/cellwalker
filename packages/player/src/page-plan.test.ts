@@ -199,3 +199,46 @@ describe("planPages shared files", () => {
     expect(plan[1]).toEqual({ file: "a.jpg", width: 1000, height: 2000 });
   });
 });
+
+describe("planPages zoomFactor", () => {
+  const steps = make([
+    single("a.jpg", [rect(0.5, 0.5)]),
+    single("b.jpg", [rect(0.5, 0.5)]),
+  ]);
+  // Fit zoom of each is 2000, so 2000 device px tall at ratio 1 hits the page.
+  const small = make([
+    single("a.jpg", [rect(1, 1)]),
+    single("b.jpg", [rect(1, 1)]),
+  ]);
+
+  it("multiplies the current view's request only", () => {
+    const base = planPages(small, 0, viewport, 0.25, options);
+    const zoomed = planPages(small, 0, viewport, 0.25, {
+      ...options,
+      zoomFactor: 2,
+    });
+    expect(zoomed[0]!.height).toBe(base[0]!.height * 2);
+    expect(zoomed[1]).toEqual(base[1]);
+  });
+
+  it("stays within the source height and maxPixels", () => {
+    const r = planPages(steps, 0, viewport, 1, { ...options, zoomFactor: 5 });
+    expect(r[0]!.height).toBe(2000);
+    expect(r[0]!.width).toBe(1000);
+    const capped = planPages(small, 0, viewport, 1, {
+      ...options,
+      zoomFactor: 5,
+      maxPixels: 100_000,
+    });
+    expect(capped[0]!.width * capped[0]!.height).toBeLessThanOrEqual(100_000);
+  });
+
+  it("ignores a bad factor", () => {
+    const base = planPages(small, 0, viewport, 0.25, options);
+    for (const zoomFactor of [NaN, 0, -2, Infinity]) {
+      expect(
+        planPages(small, 0, viewport, 0.25, { ...options, zoomFactor }),
+      ).toEqual(base);
+    }
+  });
+});

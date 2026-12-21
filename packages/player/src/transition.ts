@@ -53,6 +53,16 @@ export interface MotionOptions {
   padding?: number;
 }
 
+/** What `startTransition` accepts: motion options plus where to start. */
+export interface StartOptions extends MotionOptions {
+  /**
+   * The camera on screen when resting on `from` (a `Step`), if it differs from
+   * the step's fit camera, such as a reader's zoom. Ignored when `from` is a
+   * running transition.
+   */
+  fromCamera?: Camera;
+}
+
 /** A transition that is running, and how far it has got. */
 export interface InFlight {
   transition: Transition;
@@ -159,7 +169,7 @@ export function startTransition(
   from: Step | InFlight,
   to: Step,
   viewport: Viewport,
-  options: MotionOptions = {},
+  options: StartOptions = {},
 ): Transition {
   const padding = options.padding ?? DEFAULT_PADDING;
   const easing = options.easing ?? easeInOutCubic;
@@ -167,8 +177,13 @@ export function startTransition(
   let fromStep: Step | null = null;
   let start: Frame;
   if (!isInFlight(from)) {
-    fromStep = from;
     start = stepFrame(from, viewport, { padding });
+    if (options.fromCamera) {
+      // A custom camera is not refitted on resize.
+      start = { ...start, camera: options.fromCamera };
+    } else {
+      fromStep = from;
+    }
   } else {
     const { elapsedMs } = from;
     const { viewport: old } = from.transition;
