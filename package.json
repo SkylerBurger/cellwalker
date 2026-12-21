@@ -12,6 +12,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
+    "size": "pnpm --filter @cellwalker/viewer size",
     "generate:schema": "pnpm --filter @cellwalker/format generate:schema",
     "dev": "pnpm -r --parallel dev",
     "samples": "node apps/editor/samples/make-samples.mjs"

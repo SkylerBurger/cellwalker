@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "size": "node scripts/check-bundle-size.ts",
     "test": "vitest run",
     "pwa-assets": "pnpm dlx @vite-pwa/assets-generator --config pwa-assets.config.ts"
   },
