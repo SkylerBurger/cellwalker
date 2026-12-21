@@ -1,5 +1,6 @@
 import { memo } from "react";
 import type { PageImageState } from "../canvas/page-images.js";
+import type { Shape } from "@cellwalker/format";
 import type { Outline } from "../canvas/outline.js";
 import type { Scene, ScenePage } from "../canvas/scene.js";
 
@@ -78,7 +79,7 @@ function PageBox({
   );
 }
 
-function OutlineShape({
+export function OutlineShape({
   outline,
   className,
 }: {
@@ -110,11 +111,17 @@ function OutlineShape({
 export const CanvasContent = memo(function CanvasContent({
   scene,
   states,
+  shapes,
   selectedCell,
+  hiddenCell,
 }: {
   scene: Scene;
   states: ReadonlyMap<string, PageImageState>;
+  /** The view's cell shapes, by cell index. */
+  shapes: readonly Shape[];
   selectedCell: number | null;
+  /** A cell whose outline is drawn by the overlay while it is dragged. */
+  hiddenCell: number | null;
 }) {
   return (
     <>
@@ -125,19 +132,31 @@ export const CanvasContent = memo(function CanvasContent({
           state={states.get(page.file)}
         />
       ))}
-      {scene.outlines.map((outline) => (
-        <g
-          key={outline.cell}
-          className={
-            outline.cell === selectedCell
-              ? "cell-outline is-selected"
-              : "cell-outline"
-          }
-        >
-          <OutlineShape outline={outline} className="cell-halo" />
-          <OutlineShape outline={outline} className="cell-line" />
-        </g>
-      ))}
+      {scene.outlines.map((outline) => {
+        if (outline.cell === hiddenCell) return null;
+        const type = shapes[outline.cell]?.type;
+        const solid = type === "rect" || type === "polygon";
+        return (
+          <g
+            key={outline.cell}
+            data-cell={outline.cell}
+            className={
+              outline.cell === selectedCell
+                ? "cell-outline is-selected"
+                : "cell-outline"
+            }
+          >
+            <OutlineShape outline={outline} className="cell-halo" />
+            <OutlineShape outline={outline} className="cell-line" />
+            {/* Rects and polygons are clickable inside; `full` and unknown
+                shapes on their stroke only, so they never block other cells. */}
+            <OutlineShape
+              outline={outline}
+              className={solid ? "cell-hit" : "cell-hit-stroke"}
+            />
+          </g>
+        );
+      })}
     </>
   );
 });

@@ -11,6 +11,7 @@ import { screenToView } from "../canvas/camera.js";
 import { draftRect, finalRect } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
 
 export interface CanvasToolsInput {
   /** Total view width W. */
@@ -25,6 +26,8 @@ export interface CanvasToolsInput {
 export interface CanvasTools {
   /** The box being dragged, in view coordinates, or null. */
   draft: RectShape | null;
+  /** The select tool's dragged shape, or null. */
+  preview: SelectPreview | null;
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onPointerMove(event: PointerEvent<HTMLElement>): void;
   onPointerUp(event: PointerEvent<HTMLElement>): void;
@@ -48,6 +51,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
   const tool = useEditor((s) => s.tool);
   const [draft, setDraft] = useState<RectShape | null>(null);
   const gesture = useRef<Gesture | null>(null);
+  const select = useSelectTool(input);
 
   const latest = useRef(input);
   useEffect(() => {
@@ -136,5 +140,27 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     [cancel],
   );
 
-  return { draft, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  // Each gesture starts only under its own tool; moves and releases go to
+  // both, so a drag outlives a tool switch and then ends without an edit.
+  return {
+    // A gesture left over from a tool switch mid-drag is not shown.
+    draft: tool === "box" ? draft : null,
+    preview: tool === "select" ? select.preview : null,
+    onPointerDown(event) {
+      onPointerDown(event);
+      select.onPointerDown(event);
+    },
+    onPointerMove(event) {
+      onPointerMove(event);
+      select.onPointerMove(event);
+    },
+    onPointerUp(event) {
+      onPointerUp(event);
+      select.onPointerUp(event);
+    },
+    onPointerCancel(event) {
+      onPointerCancel(event);
+      select.onPointerCancel(event);
+    },
+  };
 }

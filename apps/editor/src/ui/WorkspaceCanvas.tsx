@@ -27,6 +27,7 @@ import {
   shouldRefit,
   type FitKey,
 } from "../canvas/fit.js";
+import { removeCell } from "../model/cells.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { toolForKey } from "../canvas/tools.js";
 import { useEditor } from "../state/app-store.js";
@@ -102,6 +103,7 @@ function CanvasStage({
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
+  const applyEdit = useEditor((s) => s.applyEdit);
   const archivePaths = useMemo(
     () => new Set(book.pages.map((p) => p.path)),
     [book],
@@ -115,6 +117,11 @@ function CanvasStage({
         sizes: book.sizes,
       }),
     [walkthrough, viewIndex, archivePaths, book.sizes],
+  );
+
+  const shapes = useMemo(
+    () => (walkthrough.views[viewIndex]?.cells ?? []).map((c) => c.shape),
+    [walkthrough, viewIndex],
   );
 
   // Page images: the selected view's pages first, then its neighbours'.
@@ -344,6 +351,12 @@ function CanvasStage({
     const keyTool = toolForKey(event.key);
     if (keyTool) return handled(() => setTool(keyTool));
     switch (event.key) {
+      case "Delete":
+      case "Backspace":
+        if (selectedCell === null) return;
+        return handled(() =>
+          applyEdit(removeCell(walkthrough, viewIndex, selectedCell)),
+        );
       case "+":
       case "=":
         return handled(() => zoomBy(STEP_ZOOM));
@@ -380,9 +393,10 @@ function CanvasStage({
         ref={surfaceRef}
         className="canvas-surface"
         style={{ cursor }}
+        data-tool={panning || spaceDown ? "pan" : tool}
         tabIndex={0}
         role="group"
-        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools."
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools. Delete removes the selected cell."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -406,10 +420,21 @@ function CanvasStage({
               <CanvasContent
                 scene={scene}
                 states={states}
+                shapes={shapes}
                 selectedCell={selectedCell}
+                hiddenCell={tools.preview?.cell ?? null}
               />
             )}
-            <ToolOverlay draft={tools.draft} />
+            <ToolOverlay
+              tool={tool}
+              zoom={camera.zoom}
+              viewWidth={sceneWidth}
+              draft={tools.draft}
+              selected={
+                selectedCell === null ? null : (shapes[selectedCell] ?? null)
+              }
+              preview={tools.preview?.shape ?? null}
+            />
           </g>
         </svg>
       </div>

@@ -332,6 +332,32 @@ h1 {
   stroke-width: 4;
 }
 
+/* Hit targets: only while the select tool is active. */
+.canvas-surface[data-tool="select"] .cell-outline .cell-hit {
+  fill: transparent;
+  pointer-events: fill;
+  cursor: move;
+}
+
+.canvas-surface[data-tool="select"] .cell-outline .cell-hit-stroke {
+  stroke: transparent;
+  stroke-width: 8;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.tool-handle {
+  fill: Canvas;
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.tool-handle-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+
 .tool-draft {
   fill: color-mix(in srgb, var(--accent) 20%, transparent);
   stroke: var(--accent);
