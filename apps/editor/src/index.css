@@ -355,7 +355,10 @@ h1 {
 
 .tool-handle-hit {
   fill: transparent;
-  pointer-events: all;
+  stroke: none;
+  /* Fill only: "all" would also hit-test the default 1-unit stroke, which
+     the camera scales to a page height and which covers the whole canvas. */
+  pointer-events: fill;
 }
 
 .tool-draft {
