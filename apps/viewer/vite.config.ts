@@ -1,4 +1,43 @@
 import { defaultClientConditions, defineConfig } from "vite";
+import { VitePWA, type ManifestOptions } from "vite-plugin-pwa";
+
+/** Manifest members the plugin's types do not know about yet. */
+type Manifest = Partial<ManifestOptions> & {
+  file_handlers: {
+    action: string;
+    accept: Record<string, string[]>;
+  }[];
+  launch_handler: { client_mode: string };
+};
+
+const manifest: Manifest = {
+  name: "cellwalker",
+  short_name: "cellwalker",
+  description: "Guided comic reader",
+  display: "standalone",
+  start_url: "./",
+  scope: "./",
+  theme_color: "#111111",
+  background_color: "#111111",
+  icons: [
+    { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+    { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+    {
+      src: "maskable-icon-512x512.png",
+      sizes: "512x512",
+      type: "image/png",
+      purpose: "maskable",
+    },
+    { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+  ],
+  file_handlers: [
+    {
+      action: "./",
+      accept: { "application/vnd.comicbook+zip": [".cbz"] },
+    },
+  ],
+  launch_handler: { client_mode: "focus-existing" },
+};
 
 export default defineConfig({
   resolve: {
@@ -7,4 +46,17 @@ export default defineConfig({
   },
   server: { port: 5174, strictPort: true },
   build: { outDir: "dist" },
+  plugins: [
+    VitePWA({
+      strategies: "generateSW",
+      registerType: "autoUpdate",
+      injectRegister: "inline",
+      manifest,
+      workbox: {
+        globPatterns: ["**/*.{html,js,css,svg,png,ico,webmanifest}"],
+        navigateFallback: "index.html",
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
 });

@@ -1,5 +1,6 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
 import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
+import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
 import {
@@ -122,6 +123,8 @@ const open = createBookOpener<Cbz>({
     showMessage(openErrorMessage(error), "error");
   },
 });
+
+listenForLaunchedFiles((file) => open(file));
 
 function resize(): void {
   reader.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);

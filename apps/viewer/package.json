@@ -8,10 +8,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pwa-assets": "pnpm dlx @vite-pwa/assets-generator --config pwa-assets.config.ts"
   },
   "devDependencies": {
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
     "@cellwalker/cbz": "workspace:*",
