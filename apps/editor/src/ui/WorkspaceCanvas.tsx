@@ -34,6 +34,7 @@ import { useEditor } from "../state/app-store.js";
 import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
+import { CellBadges } from "./CellBadges.js";
 import { ToolOverlay } from "./ToolOverlay.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -439,6 +440,14 @@ function CanvasStage({
                 scene={scene}
                 states={states}
                 shapes={shapes}
+                selectedCell={selectedCell}
+                hiddenCell={tools.preview?.cell ?? null}
+              />
+            )}
+            {scene && (
+              <CellBadges
+                outlines={scene.outlines}
+                zoom={camera.zoom}
                 selectedCell={selectedCell}
                 hiddenCell={tools.preview?.cell ?? null}
               />
