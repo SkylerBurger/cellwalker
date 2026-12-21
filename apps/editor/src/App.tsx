@@ -5,10 +5,12 @@ import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { CellList } from "./ui/CellList.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
+import { useShortcuts } from "./ui/use-shortcuts.js";
 
 function openDropped(files: File[]) {
   const file = pickBookFile(files);
@@ -20,6 +22,7 @@ export function App() {
   const status = useEditor((s) => s.status);
   const hasBook = useEditor((s) => s.book !== null);
   const dragging = useFileDrop(openDropped);
+  useShortcuts();
 
   return (
     <div className="app">
@@ -44,6 +47,7 @@ export function App() {
           Opening book…
         </div>
       )}
+      <ShortcutHelpDialog />
       {dragging && (
         <div className="drop-highlight" aria-hidden="true">
           Drop a CBZ to open it

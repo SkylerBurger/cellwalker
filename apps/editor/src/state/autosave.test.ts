@@ -99,6 +99,22 @@ describe("autosave", () => {
     expect(saved?.walkthrough).toEqual(store.getState().walkthrough);
   });
 
+  it("schedules a write after an undo", async () => {
+    const put = vi.spyOn(drafts, "put");
+    const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+    await openBook(store, "a.cbz");
+    edit(store, 1);
+    await tick(1100);
+    expect(put).toHaveBeenCalledTimes(1);
+    store.getState().undo();
+    await tick(500);
+    expect(put).toHaveBeenCalledTimes(1);
+    await tick(600);
+    expect(put).toHaveBeenCalledTimes(2);
+    const saved = await drafts.get("fp-a");
+    expect(saved?.walkthrough.views).toHaveLength(2);
+  });
+
   it("does not write an unedited book", async () => {
     const put = vi.spyOn(drafts, "put");
     const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
@@ -143,6 +159,19 @@ describe("autosave", () => {
       expect(s.edited).toBe(true);
       expect(s.walkthrough?.views).toHaveLength(1);
       expect(s.selectedView).toBe(0);
+    });
+
+    it("resets undo history when restoring", async () => {
+      const store = setup({ "a.cbz": book("a.cbz", "fp-a") }, drafts);
+      await openBook(store, "a.cbz");
+      edit(store, 1);
+      store.getState().undo();
+      expect(store.getState().future).toHaveLength(1);
+      store.getState().openPreview();
+      store.getState().restoreDraft();
+      expect(store.getState().previewOpen).toBe(false);
+      expect(store.getState().past).toEqual([]);
+      expect(store.getState().future).toEqual([]);
     });
 
     it("discards the draft", async () => {

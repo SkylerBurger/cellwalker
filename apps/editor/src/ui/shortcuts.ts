@@ -1,0 +1,239 @@
+// The global keyboard shortcuts as data, plus the pure rules for when one
+// fires. No React, no DOM, no store: the hook (use-shortcuts.ts) reads the
+// event's target and the store and passes plain values in. The table is also
+// what the help dialog lists.
+
+import { toolForKey } from "../canvas/tools.js";
+import type { Tool } from "../state/editor-store.js";
+
+export type ShortcutId =
+  | "undo"
+  | "redo"
+  | "tool-select"
+  | "tool-box"
+  | "tool-polygon"
+  | "view-previous"
+  | "view-next"
+  | "delete-cell"
+  | "preview"
+  | "help";
+
+export type ShortcutGroup = "Edit" | "Tools" | "Navigation" | "Help";
+
+/** The parts of a KeyboardEvent the keymap reads. */
+export interface ShortcutEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  repeat?: boolean;
+  /** A local handler already claimed this key. */
+  defaultPrevented: boolean;
+}
+
+/** What the event's target is, worked out by the caller from the DOM. */
+export interface ShortcutTarget {
+  /** A text field, textarea, select or contentEditable: keys belong to typing. */
+  typing: boolean;
+  /** A button, link, summary or similar: Enter belongs to it. */
+  interactive: boolean;
+  /** Inside the cell list, which has its own keyboard handling. */
+  inCellList: boolean;
+}
+
+export interface ShortcutContext {
+  /** A modal dialog (including the preview) is open. */
+  modalOpen: boolean;
+  /** A canvas pointer gesture (draw, move, resize, vertex drag) is under way. */
+  gestureActive: boolean;
+  /** A book is open and ready. */
+  hasBook: boolean;
+  tool: Tool;
+  selectedCell: number | null;
+  target: ShortcutTarget;
+}
+
+export interface Shortcut {
+  id: ShortcutId;
+  /** How the key is shown to the user, e.g. "Ctrl/⌘+Z". */
+  keys: string;
+  description: string;
+  group: ShortcutGroup;
+  /** Whether the key combination alone matches (no guards applied). */
+  match(event: ShortcutEvent): boolean;
+  /** Fires from inside the cell list too. Default: no. */
+  inCellList?: boolean;
+  /** Fires while focus is on a button, link or similar. Default: yes. */
+  onInteractive?: boolean;
+  /** Ignored on key auto-repeat. */
+  noRepeat?: boolean;
+}
+
+const noModifiers = (e: ShortcutEvent) => !e.ctrlKey && !e.metaKey && !e.altKey;
+const plain = (e: ShortcutEvent) => noModifiers(e) && !e.shiftKey;
+const isLetter = (e: ShortcutEvent, letter: string) =>
+  e.key.toLowerCase() === letter;
+const cmdOrCtrl = (e: ShortcutEvent) => e.ctrlKey || e.metaKey;
+
+function toolShortcut(
+  tool: Tool,
+  id: ShortcutId,
+  letter: string,
+  label: string,
+): Shortcut {
+  return {
+    id,
+    keys: letter.toUpperCase(),
+    description: `${label} tool`,
+    group: "Tools",
+    // Shift is tolerated so Caps Lock and Shift+letter still pick the tool.
+    match: (e) => noModifiers(e) && toolForKey(e.key) === tool,
+  };
+}
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  {
+    id: "undo",
+    keys: "Ctrl/⌘+Z",
+    description: "Undo",
+    group: "Edit",
+    inCellList: true,
+    match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "z"),
+  },
+  {
+    id: "redo",
+    keys: "Ctrl/⌘+Shift+Z or Ctrl+Y",
+    description: "Redo",
+    group: "Edit",
+    inCellList: true,
+    match: (e) =>
+      !e.altKey &&
+      ((cmdOrCtrl(e) && e.shiftKey && isLetter(e, "z")) ||
+        (e.ctrlKey && !e.metaKey && !e.shiftKey && isLetter(e, "y"))),
+  },
+  {
+    id: "delete-cell",
+    keys: "Delete or Backspace",
+    description: "Delete the selected cell",
+    group: "Edit",
+    noRepeat: true,
+    match: (e) => plain(e) && (e.key === "Delete" || e.key === "Backspace"),
+  },
+  toolShortcut("select", "tool-select", "v", "Select"),
+  toolShortcut("box", "tool-box", "b", "Box"),
+  toolShortcut("polygon", "tool-polygon", "p", "Polygon"),
+  {
+    id: "view-previous",
+    keys: "PageUp",
+    description: "Previous page",
+    group: "Navigation",
+    match: (e) => plain(e) && e.key === "PageUp",
+  },
+  {
+    id: "view-next",
+    keys: "PageDown",
+    description: "Next page",
+    group: "Navigation",
+    match: (e) => plain(e) && e.key === "PageDown",
+  },
+  {
+    id: "preview",
+    keys: "Enter",
+    description: "Open the preview",
+    group: "Navigation",
+    onInteractive: false,
+    noRepeat: true,
+    match: (e) => plain(e) && e.key === "Enter",
+  },
+  {
+    id: "help",
+    keys: "?",
+    description: "Show keyboard shortcuts",
+    group: "Help",
+    // "?" needs Shift on most layouts, so Shift is allowed.
+    match: (e) => noModifiers(e) && e.key === "?",
+  },
+];
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  "checkbox",
+  "radio",
+  "range",
+  "color",
+  "file",
+  "button",
+  "submit",
+  "reset",
+  "image",
+  "hidden",
+]);
+
+/** Whether an `<input type>` takes typed text (unknown and empty types do). */
+export function isTextEntryInputType(type: string): boolean {
+  return !NON_TEXT_INPUT_TYPES.has(type.trim().toLowerCase());
+}
+
+/**
+ * The shortcut an event triggers, or null. Applies every guard: modals,
+ * typing targets, keys a local handler already claimed, the cell list, and
+ * interactive elements for Enter.
+ */
+export function matchShortcut(
+  event: ShortcutEvent,
+  context: ShortcutContext,
+): ShortcutId | null {
+  if (context.modalOpen || context.gestureActive || !context.hasBook) {
+    return null;
+  }
+  if (event.defaultPrevented || context.target.typing) return null;
+  const shortcut = SHORTCUTS.find((s) => s.match(event));
+  if (!shortcut) return null;
+  if (context.target.inCellList && !shortcut.inCellList) return null;
+  if (context.target.interactive && shortcut.onInteractive === false) {
+    return null;
+  }
+  if (event.repeat && shortcut.noRepeat) return null;
+  if (shortcut.id === "delete-cell") {
+    if (context.selectedCell === null) return null;
+    // In the polygon tool Backspace steps back through the draft, never
+    // deleting a cell, even when the canvas is not focused.
+    if (event.key === "Backspace" && context.tool === "polygon") return null;
+  }
+  return shortcut.id;
+}
+
+/** Group order in the help dialog. */
+export const SHORTCUT_GROUP_ORDER: readonly ShortcutGroup[] = [
+  "Edit",
+  "Tools",
+  "Navigation",
+  "Help",
+];
+
+export interface ShortcutSection {
+  group: ShortcutGroup;
+  shortcuts: Shortcut[];
+}
+
+/** Shortcuts grouped in display order. Empty groups are left out. */
+export function groupShortcuts(
+  shortcuts: readonly Shortcut[],
+): ShortcutSection[] {
+  return SHORTCUT_GROUP_ORDER.map((group) => ({
+    group,
+    shortcuts: shortcuts.filter((s) => s.group === group),
+  })).filter((section) => section.shortcuts.length > 0);
+}
+
+/** The display label for a shortcut, e.g. "Ctrl/⌘+Z". */
+export function shortcutKeys(id: ShortcutId): string {
+  const shortcut = SHORTCUTS.find((s) => s.id === id);
+  if (!shortcut) throw new Error(`Unknown shortcut: ${id}`);
+  return shortcut.keys;
+}
+
+/** A tooltip such as "Undo (Ctrl/⌘+Z)". */
+export function shortcutTitle(label: string, id: ShortcutId): string {
+  return `${label} (${shortcutKeys(id)})`;
+}

@@ -27,9 +27,8 @@ import {
   shouldRefit,
   type FitKey,
 } from "../canvas/fit.js";
-import { removeCell } from "../model/cells.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
-import { deleteKeyAction, toolForKey } from "../canvas/tools.js";
+import { polygonBackspaceAction } from "../canvas/tools.js";
 import { useEditor } from "../state/app-store.js";
 import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
@@ -104,7 +103,6 @@ function CanvasStage({
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
-  const applyEdit = useEditor((s) => s.applyEdit);
   const archivePaths = useMemo(
     () => new Set(book.pages.map((p) => p.path)),
     [book],
@@ -349,33 +347,22 @@ function CanvasStage({
       event.preventDefault();
       action();
     };
-    const keyTool = toolForKey(event.key);
-    if (keyTool) return handled(() => setTool(keyTool));
+    // V/B/P, Delete and the other global keys live in use-shortcuts.ts. The
+    // React root listener runs before the window one, so a key claimed here
+    // with preventDefault is skipped there.
+    if (event.key === "Backspace") {
+      const action = polygonBackspaceAction({
+        key: event.key,
+        tool,
+        hasPolygonDraft: tools.hasPolygonDraft,
+        dragging: tools.isDragging(),
+      });
+      if (action === "undo-point")
+        return handled(() => tools.undoPolygonPoint());
+      if (action === "swallow") return event.preventDefault();
+      return;
+    }
     switch (event.key) {
-      case "Delete":
-      case "Backspace": {
-        const action = deleteKeyAction({
-          key: event.key,
-          repeat: event.repeat,
-          tool,
-          hasPolygonDraft: tools.hasPolygonDraft,
-          dragging: tools.isDragging(),
-          selectedCell,
-        });
-        if (action === "undo-point") {
-          return handled(() => tools.undoPolygonPoint());
-        }
-        if (action === "delete-cell" && selectedCell !== null) {
-          return handled(() =>
-            applyEdit(removeCell(walkthrough, viewIndex, selectedCell)),
-          );
-        }
-        // No browser back-navigation from Backspace while drawing.
-        if (event.key === "Backspace" && tool === "polygon") {
-          event.preventDefault();
-        }
-        return;
-      }
       case "+":
       case "=":
         return handled(() => zoomBy(STEP_ZOOM));
@@ -415,7 +402,7 @@ function CanvasStage({
         data-tool={panning || spaceDown ? "pan" : tool}
         tabIndex={0}
         role="group"
-        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. V, B and P pick the select, box and polygon tools. Polygon: click points, click the first to close, Esc cancels, Backspace undoes a point. Delete removes the selected cell."
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first to close, Esc cancels, Backspace undoes a point."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

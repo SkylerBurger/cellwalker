@@ -71,6 +71,48 @@ export function reorderCell(
   });
 }
 
+/** What a reorder drag grabbed: the view it started in and the cell's id. */
+export interface CellDrag {
+  viewIndex: number;
+  /** The view's id, when it has one, to tell views apart if indices shift. */
+  viewId: string | undefined;
+  cellId: string;
+}
+
+/** Notes the selected view and the dragged cell; null if the cell is not there. */
+export function beginCellDrag(
+  store: EditorStore,
+  cellId: string,
+): CellDrag | null {
+  const { walkthrough, selectedView } = store.getState();
+  const view = walkthrough?.views[selectedView];
+  if (!view?.cells.some((c) => c.id === cellId)) return null;
+  return { viewIndex: selectedView, viewId: view.id, cellId };
+}
+
+/**
+ * Finishes a drag by moving the dragged cell to index `to`. The source index
+ * is looked up by id in the current walkthrough, since an undo or redo during
+ * the drag may have moved it. Ignored (returns false) if the selected view is
+ * no longer the one the drag began in, or the cell is gone.
+ */
+export function dropCell(
+  store: EditorStore,
+  drag: CellDrag,
+  to: number,
+): boolean {
+  const { walkthrough, selectedView } = store.getState();
+  const view = walkthrough?.views[selectedView];
+  if (!view || selectedView !== drag.viewIndex || view.id !== drag.viewId) {
+    return false;
+  }
+  const from = view.cells.findIndex((c) => c.id === drag.cellId);
+  if (from < 0) return false;
+  const target = Math.max(0, Math.min(to, view.cells.length - 1));
+  reorderCell(store, from, target);
+  return true;
+}
+
 /** Deletes a cell as one edit, keeping the selection on the same cell. */
 export function deleteCell(store: EditorStore, index: number): void {
   const { walkthrough, selectedView, selectedCell, applyEdit } =

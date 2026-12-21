@@ -1,0 +1,86 @@
+import { useEffect } from "react";
+import { removeCell } from "../model/cells.js";
+import { editorStore } from "../state/app-store.js";
+import { gestureIsActive } from "./gesture-state.js";
+import { isInCellList } from "./cell-list-target.js";
+import { modalIsOpen } from "./modal-state.js";
+import {
+  isTextEntryInputType,
+  matchShortcut,
+  type ShortcutId,
+  type ShortcutTarget,
+} from "./shortcuts.js";
+
+const TYPING =
+  "textarea, select, [contenteditable]:not([contenteditable=false])";
+const INTERACTIVE =
+  "button, a[href], summary, input, textarea, select, [role=button], [role=link], [role=menuitem], [role=tab], [role=checkbox], [role=switch]";
+
+/** Classifies an event target for the keymap's guards. */
+export function describeTarget(target: EventTarget | null): ShortcutTarget {
+  const el = target instanceof Element ? target : null;
+  const input = el?.closest("input") ?? null;
+  return {
+    typing:
+      el !== null &&
+      (el.closest(TYPING) !== null ||
+        (el instanceof HTMLElement && el.isContentEditable) ||
+        (input !== null && isTextEntryInputType(input.type))),
+    interactive: el !== null && el.closest(INTERACTIVE) !== null,
+    inCellList: isInCellList(target),
+  };
+}
+
+/** Runs a shortcut against the editor store. */
+export function runShortcut(id: ShortcutId) {
+  const state = editorStore.getState();
+  switch (id) {
+    case "undo":
+      return state.undo();
+    case "redo":
+      return state.redo();
+    case "tool-select":
+      return state.setTool("select");
+    case "tool-box":
+      return state.setTool("box");
+    case "tool-polygon":
+      return state.setTool("polygon");
+    case "view-previous":
+      return state.selectView(state.selectedView - 1);
+    case "view-next":
+      return state.selectView(state.selectedView + 1);
+    case "delete-cell": {
+      const { walkthrough, selectedCell, selectedView } = state;
+      if (!walkthrough || selectedCell === null) return;
+      return state.applyEdit(
+        removeCell(walkthrough, selectedView, selectedCell),
+      );
+    }
+    case "preview":
+      return state.openPreview();
+    case "help":
+      return state.openHelp();
+  }
+}
+
+/** One window keydown listener for the global shortcuts. Mount it once. */
+export function useShortcuts() {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const state = editorStore.getState();
+      const id = matchShortcut(event, {
+        modalOpen: modalIsOpen(),
+        gestureActive: gestureIsActive(),
+        hasBook: state.book !== null && state.status === "ready",
+        tool: state.tool,
+        selectedCell: state.selectedCell,
+        target: describeTarget(event.target),
+      });
+      if (!id) return;
+      event.preventDefault();
+      runShortcut(id);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}

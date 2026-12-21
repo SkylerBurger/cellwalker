@@ -6,7 +6,24 @@ import { PreviewOverlay, type PreviewRequest } from "./PreviewOverlay.js";
 export function PreviewButton() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
+  const previewOpen = useEditor((s) => s.previewOpen);
   const [request, setRequest] = useState<PreviewRequest | null>(null);
+
+  // Take the snapshot when the store opens the preview (button or shortcut),
+  // and drop it when the store closes it.
+  if (previewOpen && !request) {
+    const state = editorStore.getState();
+    if (state.book && state.walkthrough) {
+      setRequest({
+        book: state.book,
+        walkthrough: state.walkthrough,
+        view: state.selectedView,
+        cell: state.selectedCell,
+      });
+    }
+  } else if (!previewOpen && request) {
+    setRequest(null);
+  }
 
   const shown = request && request.book === book ? request : null;
   return (
@@ -16,16 +33,7 @@ export function PreviewButton() {
         className="button"
         disabled={!book || !walkthrough || walkthrough.views.length === 0}
         aria-haspopup="dialog"
-        onClick={() => {
-          const state = editorStore.getState();
-          if (!state.book || !state.walkthrough) return;
-          setRequest({
-            book: state.book,
-            walkthrough: state.walkthrough,
-            view: state.selectedView,
-            cell: state.selectedCell,
-          });
-        }}
+        onClick={() => editorStore.getState().openPreview()}
       >
         Preview
       </button>
@@ -34,6 +42,7 @@ export function PreviewButton() {
           request={shown}
           onClose={(selection) => {
             setRequest(null);
+            editorStore.getState().closePreview();
             const state = editorStore.getState();
             // Skip if another book or walkthrough replaced the snapshot's.
             if (

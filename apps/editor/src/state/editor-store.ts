@@ -21,6 +21,30 @@ export type Tool = "select" | "box" | "polygon";
 
 export type EditorStatus = "empty" | "loading" | "ready";
 
+/** The most undo steps kept; the oldest is dropped beyond this. */
+export const HISTORY_LIMIT = 100;
+
+/** A restorable point: the document and the selection that went with it. */
+export interface Snapshot {
+  walkthrough: Walkthrough;
+  selectedView: number;
+  selectedCell: number | null;
+}
+
+/**
+ * One edit, seen from both sides: undo returns to `before`, redo to `after`,
+ * so each lands on the change itself.
+ */
+export interface HistoryEntry {
+  before: Snapshot;
+  after: Snapshot;
+  /**
+   * Set while later edits with the same key may merge into this entry (see
+   * `ApplyEditOptions.coalesce`). Dropped when the entry is undone or redone.
+   */
+  coalesce?: string;
+}
+
 export interface EditorState {
   /** "loading" can also show while a book is still open (a replacement is loading). */
   status: EditorStatus;
@@ -44,7 +68,22 @@ export interface EditorState {
    * Autosave is paused while it is set.
    */
   pendingDraft: Draft | null;
+  /** Undo stack, oldest first. Emptied when a document is opened or replaced. */
+  past: HistoryEntry[];
+  /** Redo stack, next redo last. Cleared by any new edit. */
+  future: HistoryEntry[];
+  /** True while the preview overlay is open. Reset when a document is replaced. */
+  previewOpen: boolean;
+  /** True while the shortcut help dialog is open. */
+  helpOpen: boolean;
 }
+
+/** True when `undo` would do something (a book is open and `past` is not empty). */
+export const selectCanUndo = (s: Pick<EditorState, "past">) =>
+  s.past.length > 0;
+/** True when `redo` would do something. */
+export const selectCanRedo = (s: Pick<EditorState, "future">) =>
+  s.future.length > 0;
 
 export interface EditorActions {
   /** Opens a book. The latest call wins: older, unfinished ones are discarded. */
@@ -58,9 +97,21 @@ export interface EditorActions {
    * set a selection. Does nothing while a book is loading.
    */
   applyEdit(result: EditResult, options?: ApplyEditOptions): void;
+  /**
+   * Steps back one applied edit, restoring its document and selection (which
+   * may jump to another view). Does nothing with no history or while loading.
+   */
+  undo(): void;
+  /** Re-applies the edit last undone. Same guards as `undo`. */
+  redo(): void;
   /** Selects a view; the cell selection is cleared if the view changes. */
   selectView(index: number): void;
   setTool(tool: Tool): void;
+  /** Opens the preview. Does nothing without a book or without views. */
+  openPreview(): void;
+  closePreview(): void;
+  openHelp(): void;
+  closeHelp(): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
   selectCell(index: number | null): void;
   /**
@@ -98,6 +149,12 @@ export interface ApplyEditOptions {
   select?: number;
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
+  /**
+   * Merges a run of rapid edits into one undo step: when the previous applied
+   * edit has the same key and nothing was undone since, its entry is extended
+   * instead of a new one added. For controls that fire on every input event.
+   */
+  coalesce?: string;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -126,6 +183,37 @@ function validCell(
   if (index == null || !Number.isInteger(index)) return null;
   const cells = walkthrough?.views[view]?.cells;
   return cells && index >= 0 && index < cells.length ? index : null;
+}
+
+/** The current document and selection (null without a document). */
+function snapshot(
+  s: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+): Snapshot | null {
+  return s.walkthrough
+    ? {
+        walkthrough: s.walkthrough,
+        selectedView: s.selectedView,
+        selectedCell: s.selectedCell,
+      }
+    : null;
+}
+
+/** State fields for returning to a snapshot; the view and cell are re-checked. */
+function restore(point: Snapshot) {
+  const selectedView = clampIndex(
+    point.selectedView,
+    point.walkthrough.views.length,
+  );
+  return {
+    walkthrough: point.walkthrough,
+    edited: true,
+    selectedView,
+    selectedCell: validCell(
+      point.walkthrough,
+      selectedView,
+      point.selectedCell,
+    ),
+  };
 }
 
 function describeSaveError(error: unknown): string {
@@ -199,6 +287,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       selectedCell: null,
       fingerprint: null,
       pendingDraft: null,
+      past: [],
+      future: [],
+      previewOpen: false,
+      helpOpen: false,
 
       async open(file) {
         const mine = ++latest;
@@ -243,6 +335,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedCell: null,
           fingerprint: null,
           pendingDraft: null,
+          past: [],
+          future: [],
+          previewOpen: false,
           notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         void startAutosave(loaded);
@@ -269,19 +364,63 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         ) {
           return;
         }
+        const before = snapshot(state);
         const selectedView = clampIndex(
           options?.select ?? state.selectedView,
           walkthrough.views.length,
         );
+        const selectedCell = validCell(
+          walkthrough,
+          selectedView,
+          options?.selectCell,
+        );
+        const after = { walkthrough, selectedView, selectedCell };
+        const key = options?.coalesce;
+        const last = state.past[state.past.length - 1];
+        let past = state.past;
+        if (
+          key !== undefined &&
+          last?.coalesce === key &&
+          state.future.length === 0
+        ) {
+          // Same run: keep where it started, move where it ends.
+          past = [...state.past.slice(0, -1), { ...last, after }];
+        } else if (before) {
+          const entry: HistoryEntry = { before, after };
+          if (key !== undefined) entry.coalesce = key;
+          past = [...state.past, entry].slice(-HISTORY_LIMIT);
+        }
         set({
           walkthrough,
           edited: true,
           selectedView,
-          selectedCell: validCell(
-            walkthrough,
-            selectedView,
-            options?.selectCell,
+          selectedCell,
+          past,
+          future: [],
+        });
+      },
+
+      undo() {
+        const state = get();
+        const entry = state.past[state.past.length - 1];
+        if (!entry || state.status === "loading" || !state.book) return;
+        set({
+          ...restore(entry.before),
+          past: state.past.slice(0, -1),
+          future: [...state.future, { ...entry, coalesce: undefined }],
+        });
+      },
+
+      redo() {
+        const state = get();
+        const entry = state.future[state.future.length - 1];
+        if (!entry || state.status === "loading" || !state.book) return;
+        set({
+          ...restore(entry.after),
+          past: [...state.past, { ...entry, coalesce: undefined }].slice(
+            -HISTORY_LIMIT,
           ),
+          future: state.future.slice(0, -1),
         });
       },
 
@@ -296,6 +435,24 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       setTool(tool) {
         set({ tool });
+      },
+
+      openPreview() {
+        const { book, walkthrough } = get();
+        if (!book || !walkthrough || walkthrough.views.length === 0) return;
+        set({ previewOpen: true });
+      },
+
+      closePreview() {
+        set({ previewOpen: false });
+      },
+
+      openHelp() {
+        set({ helpOpen: true });
+      },
+
+      closeHelp() {
+        set({ helpOpen: false });
       },
 
       selectCell(index) {
@@ -372,6 +529,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           edited: true,
           // Importing replaces unsaved work found for this book; autosave resumes.
           pendingDraft: null,
+          past: [],
+          future: [],
+          previewOpen: false,
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
       },
@@ -387,6 +547,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView: 0,
           selectedCell: null,
           pendingDraft: null,
+          past: [],
+          future: [],
+          previewOpen: false,
         });
       },
 

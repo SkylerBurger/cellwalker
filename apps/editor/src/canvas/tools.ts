@@ -46,27 +46,20 @@ export function finalRect(
   return rectFromDrag(start, end, W, viewUnits(MIN_BOX_PX, zoom));
 }
 
-export type DeleteKeyAction = "undo-point" | "delete-cell" | "none";
+export type PolygonBackspaceAction = "undo-point" | "swallow" | "none";
 
 /**
- * What Delete or Backspace does on the canvas. Backspace in the polygon tool
- * only steps back through the draft, never deleting a cell. Nothing is
- * deleted during a drag (indices would shift under it) or on key repeat.
+ * What Backspace does on the canvas in the polygon tool: step back through
+ * the draft, or at least swallow the key (no browser back-navigation, and the
+ * global delete shortcut must not remove a cell). Nothing is undone during a
+ * drag. Outside the polygon tool the global shortcuts own the key.
  */
-export function deleteKeyAction(input: {
+export function polygonBackspaceAction(input: {
   key: string;
-  repeat: boolean;
   tool: Tool;
   hasPolygonDraft: boolean;
   dragging: boolean;
-  selectedCell: number | null;
-}): DeleteKeyAction {
-  const { key, repeat, tool, hasPolygonDraft, dragging, selectedCell } = input;
-  if (key !== "Delete" && key !== "Backspace") return "none";
-  if (dragging) return "none";
-  if (key === "Backspace" && tool === "polygon") {
-    return hasPolygonDraft ? "undo-point" : "none";
-  }
-  if (repeat || selectedCell === null) return "none";
-  return "delete-cell";
+}): PolygonBackspaceAction {
+  if (input.key !== "Backspace" || input.tool !== "polygon") return "none";
+  return input.hasPolygonDraft && !input.dragging ? "undo-point" : "swallow";
 }

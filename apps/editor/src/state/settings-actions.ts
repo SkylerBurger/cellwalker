@@ -18,7 +18,9 @@ export function changeBookSetting<K extends SettingKey>(
 ): void {
   const { walkthrough, applyEdit } = store.getState();
   if (!walkthrough) return;
-  applyEdit(setBookSetting(walkthrough, key, value));
+  applyEdit(setBookSetting(walkthrough, key, value), {
+    coalesce: `book:${key}`,
+  });
 }
 
 /** Sets or clears (`undefined`, inherit) a setting of one view. */
@@ -30,7 +32,11 @@ export function changeViewSetting<K extends SettingKey>(
 ): void {
   const { walkthrough, applyEdit } = store.getState();
   if (!walkthrough || viewIndex >= walkthrough.views.length) return;
-  applyEdit(setViewSetting(walkthrough, viewIndex, key, value));
+  // The view's id is stable; the index is only the fallback for an id-less view.
+  const viewId = walkthrough.views[viewIndex]!.id ?? `#${viewIndex}`;
+  applyEdit(setViewSetting(walkthrough, viewIndex, key, value), {
+    coalesce: `view:${viewId}:${key}`,
+  });
 }
 
 export type ParsedTransition =

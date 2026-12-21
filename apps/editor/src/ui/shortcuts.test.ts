@@ -1,0 +1,294 @@
+import { describe, expect, it } from "vitest";
+import {
+  SHORTCUTS,
+  groupShortcuts,
+  shortcutKeys,
+  shortcutTitle,
+  isTextEntryInputType,
+  matchShortcut,
+  type ShortcutContext,
+  type ShortcutEvent,
+} from "./shortcuts.js";
+
+const key = (k: string, mods: Partial<ShortcutEvent> = {}): ShortcutEvent => ({
+  key: k,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  repeat: false,
+  defaultPrevented: false,
+  ...mods,
+});
+
+const ctx = (over: Partial<ShortcutContext> = {}): ShortcutContext => ({
+  modalOpen: false,
+  gestureActive: false,
+  hasBook: true,
+  tool: "select",
+  selectedCell: 1,
+  target: { typing: false, interactive: false, inCellList: false },
+  ...over,
+});
+const target = (t: Partial<ShortcutContext["target"]>) =>
+  ctx({
+    target: { typing: false, interactive: false, inCellList: false, ...t },
+  });
+
+const match = (e: ShortcutEvent, c = ctx()) => matchShortcut(e, c);
+
+describe("bindings", () => {
+  it("undo is Ctrl+Z or Cmd+Z without Shift or Alt", () => {
+    expect(match(key("z", { ctrlKey: true }))).toBe("undo");
+    expect(match(key("z", { metaKey: true }))).toBe("undo");
+    expect(match(key("Z", { ctrlKey: true }))).toBe("undo");
+    expect(match(key("z"))).toBeNull();
+    expect(match(key("z", { ctrlKey: true, altKey: true }))).toBeNull();
+  });
+
+  it("redo is Ctrl/Cmd+Shift+Z or Ctrl+Y", () => {
+    expect(match(key("Z", { ctrlKey: true, shiftKey: true }))).toBe("redo");
+    expect(match(key("z", { metaKey: true, shiftKey: true }))).toBe("redo");
+    expect(match(key("y", { ctrlKey: true }))).toBe("redo");
+    expect(match(key("Y", { ctrlKey: true }))).toBe("redo");
+    expect(match(key("y", { metaKey: true }))).toBeNull();
+    expect(match(key("y", { ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(match(key("y"))).toBeNull();
+  });
+
+  it("tools are V, B and P in either case, without Ctrl/Cmd/Alt", () => {
+    expect(match(key("v"))).toBe("tool-select");
+    expect(match(key("B"))).toBe("tool-box");
+    expect(match(key("p"))).toBe("tool-polygon");
+    expect(match(key("P", { shiftKey: true }))).toBe("tool-polygon");
+    expect(match(key("v", { ctrlKey: true }))).toBeNull();
+    expect(match(key("b", { metaKey: true }))).toBeNull();
+    expect(match(key("p", { altKey: true }))).toBeNull();
+    expect(match(key("x"))).toBeNull();
+  });
+
+  it("PageUp and PageDown change the view", () => {
+    expect(match(key("PageUp"))).toBe("view-previous");
+    expect(match(key("PageDown"))).toBe("view-next");
+    expect(match(key("PageDown", { ctrlKey: true }))).toBeNull();
+    expect(match(key("PageDown", { shiftKey: true }))).toBeNull();
+  });
+
+  it("Delete and Backspace delete the selected cell", () => {
+    expect(match(key("Delete"))).toBe("delete-cell");
+    expect(match(key("Backspace"))).toBe("delete-cell");
+    expect(match(key("Delete", { ctrlKey: true }))).toBeNull();
+    expect(match(key("Delete", { shiftKey: true }))).toBeNull();
+  });
+
+  it("Enter opens the preview", () => {
+    expect(match(key("Enter"))).toBe("preview");
+    expect(match(key("Enter", { ctrlKey: true }))).toBeNull();
+    expect(match(key("Enter", { shiftKey: true }))).toBeNull();
+  });
+
+  it("? opens help, with Shift allowed", () => {
+    expect(match(key("?", { shiftKey: true }))).toBe("help");
+    expect(match(key("?"))).toBe("help");
+    expect(match(key("?", { ctrlKey: true, shiftKey: true }))).toBeNull();
+  });
+});
+
+describe("table", () => {
+  it("has unique ids and display data for every shortcut", () => {
+    const ids = SHORTCUTS.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const s of SHORTCUTS) {
+      expect(s.keys).not.toBe("");
+      expect(s.description).not.toBe("");
+    }
+    expect(new Set(SHORTCUTS.map((s) => s.group))).toEqual(
+      new Set(["Edit", "Tools", "Navigation", "Help"]),
+    );
+  });
+});
+
+describe("guards", () => {
+  it("ignores everything while a modal is open or without a book", () => {
+    for (const k of ["v", "PageDown", "Enter", "?", "Delete"]) {
+      expect(match(key(k), ctx({ modalOpen: true }))).toBeNull();
+      expect(match(key(k), ctx({ hasBook: false }))).toBeNull();
+    }
+    expect(
+      match(key("z", { ctrlKey: true }), ctx({ modalOpen: true })),
+    ).toBeNull();
+    expect(
+      match(key("z", { ctrlKey: true }), ctx({ hasBook: false })),
+    ).toBeNull();
+  });
+
+  it("ignores every shortcut from a typing target", () => {
+    const typing = target({ typing: true, interactive: true });
+    for (const e of [
+      key("z", { ctrlKey: true }),
+      key("y", { ctrlKey: true }),
+      key("v"),
+      key("PageDown"),
+      key("Backspace"),
+      key("Delete"),
+      key("Enter"),
+      key("?", { shiftKey: true }),
+    ]) {
+      expect(match(e, typing)).toBeNull();
+    }
+  });
+
+  it("ignores an event a local handler already claimed", () => {
+    expect(match(key("Backspace", { defaultPrevented: true }))).toBeNull();
+    expect(
+      match(key("z", { ctrlKey: true, defaultPrevented: true })),
+    ).toBeNull();
+  });
+
+  it("skips Enter on interactive elements but not other keys", () => {
+    const button = target({ interactive: true });
+    expect(match(key("Enter"), button)).toBeNull();
+    expect(match(key("PageDown"), button)).toBe("view-next");
+    expect(match(key("z", { ctrlKey: true }), button)).toBe("undo");
+  });
+
+  it("skips Enter on key repeat", () => {
+    expect(match(key("Enter", { repeat: true }))).toBeNull();
+    expect(match(key("PageDown", { repeat: true }))).toBe("view-next");
+  });
+
+  it("deletes only with a selected cell, and never on repeat", () => {
+    expect(match(key("Delete"), ctx({ selectedCell: null }))).toBeNull();
+    expect(match(key("Backspace"), ctx({ selectedCell: null }))).toBeNull();
+    expect(match(key("Delete", { repeat: true }))).toBeNull();
+  });
+
+  it("leaves Backspace to the polygon tool, but not Delete", () => {
+    const polygon = ctx({ tool: "polygon" });
+    expect(match(key("Backspace"), polygon)).toBeNull();
+    expect(match(key("Delete"), polygon)).toBe("delete-cell");
+  });
+
+  it("in the cell list, only undo and redo fire", () => {
+    const list = target({ inCellList: true, interactive: true });
+    expect(match(key("z", { ctrlKey: true }), list)).toBe("undo");
+    expect(match(key("y", { ctrlKey: true }), list)).toBe("redo");
+    for (const k of [
+      "v",
+      "b",
+      "p",
+      "PageUp",
+      "PageDown",
+      "Enter",
+      "?",
+      "Delete",
+      "Backspace",
+    ]) {
+      expect(match(key(k), list)).toBeNull();
+    }
+  });
+});
+
+describe("gesture guard", () => {
+  const samples: ShortcutEvent[] = [
+    key("z", { ctrlKey: true }),
+    key("Z", { ctrlKey: true, shiftKey: true }),
+    key("y", { ctrlKey: true }),
+    key("Delete"),
+    key("Backspace"),
+    key("v"),
+    key("b"),
+    key("p"),
+    key("PageUp"),
+    key("PageDown"),
+    key("Enter"),
+    key("?", { shiftKey: true }),
+  ];
+
+  it("every binding is quiet during a canvas gesture", () => {
+    for (const e of samples) {
+      expect(match(e)).not.toBeNull();
+      expect(match(e, ctx({ gestureActive: true }))).toBeNull();
+    }
+  });
+
+  it("covers every shortcut in the table", () => {
+    const ids = new Set(samples.map((e) => match(e)));
+    expect(ids).toEqual(new Set(SHORTCUTS.map((s) => s.id)));
+  });
+});
+
+describe("isTextEntryInputType", () => {
+  it.each([
+    "text",
+    "search",
+    "email",
+    "url",
+    "tel",
+    "password",
+    "number",
+    "date",
+    "time",
+    "datetime-local",
+    "month",
+    "week",
+    "",
+    "bogus",
+    "TEXT",
+    "Number",
+  ])("%j takes text", (t) => expect(isTextEntryInputType(t)).toBe(true));
+
+  it.each([
+    "checkbox",
+    "radio",
+    "range",
+    "color",
+    "file",
+    "button",
+    "submit",
+    "reset",
+    "CHECKBOX",
+    "Range",
+  ])("%j does not", (t) => expect(isTextEntryInputType(t)).toBe(false));
+});
+
+describe("groupShortcuts", () => {
+  const sections = groupShortcuts(SHORTCUTS);
+
+  it("lists every shortcut exactly once", () => {
+    const ids = sections.flatMap((s) => s.shortcuts.map((x) => x.id));
+    expect([...ids].sort()).toEqual(SHORTCUTS.map((s) => s.id).sort());
+  });
+
+  it("orders groups Edit, Tools, Navigation, Help", () => {
+    expect(sections.map((s) => s.group)).toEqual([
+      "Edit",
+      "Tools",
+      "Navigation",
+      "Help",
+    ]);
+  });
+
+  it("has no empty groups and puts each shortcut in its own group", () => {
+    for (const section of sections) {
+      expect(section.shortcuts.length).toBeGreaterThan(0);
+      for (const s of section.shortcuts) expect(s.group).toBe(section.group);
+    }
+  });
+
+  it("drops groups with no shortcuts", () => {
+    const onlyHelp = SHORTCUTS.filter((s) => s.group === "Help");
+    expect(groupShortcuts(onlyHelp).map((s) => s.group)).toEqual(["Help"]);
+  });
+});
+
+describe("shortcut labels", () => {
+  it("looks a label up by id", () => {
+    expect(shortcutKeys("undo")).toBe("Ctrl/⌘+Z");
+    expect(shortcutKeys("help")).toBe("?");
+  });
+
+  it("builds a tooltip", () => {
+    expect(shortcutTitle("Undo", "undo")).toBe("Undo (Ctrl/⌘+Z)");
+  });
+});

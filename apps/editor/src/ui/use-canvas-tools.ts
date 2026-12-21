@@ -14,6 +14,7 @@ import { editorStore, useEditor } from "../state/app-store.js";
 import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
 import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
 import { isInCellList } from "./cell-list-target.js";
+import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 
 export interface CanvasToolsInput {
@@ -81,8 +82,12 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
 
   const cancel = useCallback(() => {
     gesture.current = null;
+    setGestureActive(false);
     setDraft(null);
   }, []);
+
+  // Unmounting mid-drag must not leave the shortcuts blocked.
+  useEffect(() => () => setGestureActive(false), []);
 
   // Escape cancels a drag in progress.
   useEffect(() => {
@@ -106,6 +111,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
         start,
         view: editorStore.getState().selectedView,
       };
+      setGestureActive(true);
       setDraft(draftRect(start, start, latest.current.viewWidth));
     },
     [tool, viewPoint],
