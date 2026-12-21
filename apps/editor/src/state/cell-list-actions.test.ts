@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
 import { makeDoc, narrow, rect, view } from "../model/test-helpers.js";
 import {
+  beginCellDrag,
   cellRows,
   deleteCell,
+  dropCell,
   reorderCell,
   selectRow,
 } from "./cell-list-actions.js";
@@ -117,6 +119,72 @@ describe("reorderCell", () => {
     reorderCell(store, 1, 1);
     expect(store.getState().walkthrough).toBe(before);
     expect(store.getState().edited).toBe(false);
+  });
+});
+
+describe("beginCellDrag and dropCell", () => {
+  it("a normal drop moves the cell as one history step", async () => {
+    const store = await openedStore();
+    const drag = beginCellDrag(store, "a")!;
+    expect(dropCell(store, drag, 2)).toBe(true);
+    expect(order(store)).toEqual(["b", "c", "a", "d"]);
+    expect(store.getState().past).toHaveLength(1);
+  });
+
+  it("a drop onto the start position records nothing", async () => {
+    const store = await openedStore();
+    const drag = beginCellDrag(store, "b")!;
+    expect(dropCell(store, drag, 1)).toBe(true);
+    expect(store.getState().past).toHaveLength(0);
+  });
+
+  it("finds no drag for an unknown cell", async () => {
+    const store = await openedStore();
+    expect(beginCellDrag(store, "zzz")).toBeNull();
+  });
+
+  it("ignores a drop after the view changed", async () => {
+    const store = await openedStore();
+    const drag = beginCellDrag(store, "a")!;
+    store.getState().applyEdit(
+      {
+        walkthrough: {
+          ...store.getState().walkthrough!,
+          views: [
+            ...store.getState().walkthrough!.views,
+            view(["p1"], [rect(0, 0, 1, 1, { id: "other" })]),
+          ],
+        },
+        removedCells: 0,
+        droppedSettings: 0,
+      },
+      { select: 1 },
+    );
+    const walkthrough = store.getState().walkthrough;
+    const past = store.getState().past.length;
+    expect(dropCell(store, drag, 2)).toBe(false);
+    expect(store.getState().walkthrough).toBe(walkthrough);
+    expect(store.getState().past).toHaveLength(past);
+  });
+
+  it("ignores a drop after the cell was deleted", async () => {
+    const store = await openedStore();
+    const drag = beginCellDrag(store, "a")!;
+    deleteCell(store, 0);
+    const past = store.getState().past.length;
+    expect(dropCell(store, drag, 2)).toBe(false);
+    expect(order(store)).toEqual(["b", "c", "d"]);
+    expect(store.getState().past).toHaveLength(past);
+  });
+
+  it("uses the cell's current index after an undo moved it", async () => {
+    const store = await openedStore();
+    reorderCell(store, 3, 0); // d a b c
+    const drag = beginCellDrag(store, "a")!; // a is at 1
+    store.getState().undo(); // a b c d: a is at 0
+    expect(dropCell(store, drag, 2)).toBe(true);
+    expect(order(store)).toEqual(["b", "c", "a", "d"]);
+    expect(store.getState().future).toEqual([]);
   });
 });
 

@@ -2,13 +2,16 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { useEffect, useRef } from "react";
 import {
+  beginCellDrag,
   cellRows,
   deleteCell,
-  reorderCell,
+  dropCell,
   selectRow,
+  type CellDrag,
   type CellRow,
 } from "../state/cell-list-actions.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { setGestureActive } from "./gesture-state.js";
 
 function Row({ row, selected }: { row: CellRow; selected: boolean }) {
   const { ref, handleRef, isDragging } = useSortable({
@@ -57,6 +60,18 @@ export function CellList() {
   const selectedCell = useEditor((s) => s.selectedCell);
   const listRef = useRef<HTMLOListElement>(null);
   const rows = cellRows(walkthrough, viewIndex);
+  /** What the current drag grabbed; checked on drop, since undo may intervene. */
+  const dragRef = useRef<CellDrag | null>(null);
+
+  // A reorder drag is a gesture: shortcuts stand down until it ends. Never
+  // leave the flag set if the list goes away mid-drag.
+  useEffect(
+    () => () => {
+      dragRef.current = null;
+      setGestureActive(false);
+    },
+    [],
+  );
 
   // Keep the selected row visible when the selection changes elsewhere.
   useEffect(() => {
@@ -79,12 +94,21 @@ export function CellList() {
         </p>
       ) : (
         <DragDropProvider
+          onDragStart={(event) => {
+            const { source } = event.operation;
+            if (!isSortable(source)) return;
+            dragRef.current = beginCellDrag(editorStore, String(source.id));
+            setGestureActive(true);
+          }}
           onDragEnd={(event) => {
-            if (event.canceled) return;
+            const drag = dragRef.current;
+            dragRef.current = null;
+            setGestureActive(false);
+            if (event.canceled || !drag) return;
             const { source } = event.operation;
             if (!isSortable(source)) return;
             // One drop is one edit; the store's new order re-renders the rows.
-            reorderCell(editorStore, source.initialIndex, source.index);
+            dropCell(editorStore, drag, source.index);
           }}
         >
           <ol ref={listRef} className="cell-rows">
