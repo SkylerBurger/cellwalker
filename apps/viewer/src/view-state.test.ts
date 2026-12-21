@@ -3,6 +3,7 @@ import { CbzError } from "@cellwalker/cbz";
 import {
   fallbackNotice,
   formatPosition,
+  measuringLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
@@ -17,6 +18,16 @@ describe("formatPosition", () => {
   it("is empty without a step", () => {
     expect(formatPosition(null, 80)).toBe("");
     expect(formatPosition(0, 0)).toBe("");
+  });
+});
+
+describe("measuringLabel", () => {
+  it("counts measured pages", () => {
+    expect(measuringLabel(0, 80)).toBe("Measuring pages 0/80");
+    expect(measuringLabel(12, 80)).toBe("Measuring pages 12/80");
+  });
+  it("says opening when there are no pages to count", () => {
+    expect(measuringLabel(0, 0)).toBe("Opening...");
   });
 });
 

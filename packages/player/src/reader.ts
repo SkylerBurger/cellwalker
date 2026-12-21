@@ -50,8 +50,9 @@ export type ReaderFallback =
 /** What the reader tells its host. */
 export type ReaderEvent =
   /**
-   * A book is open. `stepCount` is 0 if nothing in it can be shown. `issues`
-   * are the walkthrough's parse issues, empty if there were none.
+   * A book is open, and its page sizes are read. `stepCount` is 0 if nothing
+   * in it can be shown. `issues` are the walkthrough's parse issues, empty if
+   * there were none.
    * `suggestPageMode` is true in guided mode when more than half of the
    * walkthrough's views have no step (spec section 9.1).
    *
@@ -87,6 +88,17 @@ export type ReaderEvent =
    * `cause` is the rejection, or undefined if there was no usable size.
    */
   | { type: "page-skipped"; file: string; cause: unknown }
+  /**
+   * `load` is reading the sizes of the book's pages and has not emitted
+   * `loaded` yet. Not emitted for a guided load with `measureAtLoad: false`
+   * (the first switch to page mode reads the sizes silently). `total` is the
+   * book's page count; `done` counts the pages settled so far, whether
+   * measured or skipped. Emitted with `done: 0` when
+   * reading starts, then once per settled page, so the last one has
+   * `done === total`. A book with no pages gets the single event
+   * `done: 0, total: 0`. Never emitted after `loaded`.
+   */
+  | { type: "measuring"; done: number; total: number }
   | Exclude<PlayerEvent, { type: "step" }>;
 
 /** What `decodeWhole` returns: an image whose size is read, then closed. */
@@ -114,6 +126,15 @@ export interface ReaderOptions extends Pick<
    * Default: `createImageBitmap`.
    */
   decodeWhole?: (blob: Blob) => Promise<MeasuredImage>;
+  /**
+   * Whether `load` reads the sizes of all pages before it emits `loaded`.
+   * Default: `true`. With `false`, a book that opens in guided mode emits
+   * `loaded` at once, with no `measuring` events, and the sizes are read by the
+   * first switch to page mode instead (silently, while the guided view stays
+   * usable). A book that opens in page mode needs the sizes to open, so it
+   * reads them first, with `measuring` events, whatever this is set to.
+   */
+  measureAtLoad?: boolean;
 }
 
 /** Page sizes read at once; headers are small, so a few in flight are enough. */
@@ -211,6 +232,7 @@ export class Reader {
   private readonly playerOptions: Omit<ReaderOptions, "onEvent" | "renderer">;
   private readonly rendererOption: Renderer | undefined;
   private readonly decodeWhole: (blob: Blob) => Promise<MeasuredImage>;
+  private readonly measureAtLoad: boolean;
   /** One renderer for all players, so a switch can keep the picture. */
   private heldRenderer: HoldingRenderer | undefined;
   private open: OpenBook | null = null;
@@ -227,9 +249,11 @@ export class Reader {
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
-    const { onEvent, renderer, decodeWhole, ...playerOptions } = options;
+    const { onEvent, renderer, decodeWhole, measureAtLoad, ...playerOptions } =
+      options;
     this.onEvent = onEvent;
     this.decodeWhole = decodeWhole ?? ((blob) => createImageBitmap(blob));
+    this.measureAtLoad = measureAtLoad ?? true;
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
@@ -258,10 +282,14 @@ export class Reader {
   }
 
   /**
-   * Opens a book, replacing the current one. Resolves when it is open (or
-   * superseded); it does not reject because of the book's contents: a bad
-   * walkthrough becomes page mode (`fallback` of the `loaded` event) and an
-   * unreadable page is left out (`page-skipped`).
+   * Opens a book, replacing the current one. Reads the sizes of all pages
+   * first, reporting `measuring` events; `loaded` follows once they are in.
+   * With `measureAtLoad: false` that applies only to a book that opens in page
+   * mode; a guided book emits `loaded` at once and the first switch to page
+   * mode reads the sizes. Resolves when it is open (or superseded); it does
+   * not reject because of the book's contents: a bad walkthrough becomes page
+   * mode (`fallback` of the `loaded` event) and an unreadable page is left
+   * out (`page-skipped`).
    *
    * If `onEvent` throws, the remaining events are still delivered, the book is
    * open as usual, and the first error is rethrown at the end, as `Player`
@@ -293,10 +321,11 @@ export class Reader {
 
   /**
    * Switches between guided and page mode, keeping the place: the step maps to
-   * its page and back. Going to page mode for the first time reads the page
-   * sizes; until they are in, the current player stays usable, and where the
-   * switch lands depends on where the reader is by then. If no page has a
-   * usable size, the reader stays in guided mode.
+   * its page and back. The page sizes were read by `load` unless it was
+   * `measureAtLoad: false` with a guided book; then the first switch reads them
+   * (without `measuring` events, the current mode staying usable meanwhile).
+   * The first switch to page mode emits the `page-skipped` events. If no page
+   * has a usable size, the reader stays in guided mode.
    *
    * Nothing happens with no book open, during a load, or for "guided" if the
    * book has no playable walkthrough. Asking for the current mode cancels a
@@ -484,6 +513,13 @@ export class Reader {
         });
         if (open.steps.length > 0) {
           open.walkthrough = walkthrough;
+          // Sizes are read now, so the first switch to page mode is instant.
+          // `page-skipped` still waits for that switch. Without
+          // `measureAtLoad`, that switch reads them instead.
+          if (this.measureAtLoad) {
+            await this.readSizes(open, out);
+            if (!this.isLive(open)) return;
+          }
           const player = this.enter(open, "guided", 0, false, out);
           out.emit({
             type: "loaded",
@@ -504,7 +540,7 @@ export class Reader {
     }
 
     const live = (): boolean => this.isLive(open);
-    const sizes = await this.readSizes(open);
+    const sizes = await this.readSizes(open, out);
     if (!live() || !this.emitSkipped(open, sizes, out, live)) return;
     const player = this.enter(open, "page", 0, false, out);
     out.emit({
@@ -554,9 +590,20 @@ export class Reader {
     this.finish(player, out);
   }
 
-  /** Reads the sizes of all pages, once per book. */
-  private readSizes(open: OpenBook): Promise<PageSizes> {
-    return (open.sizes ??= this.readAllSizes(open).then(
+  /**
+   * Reads the sizes of all pages, once per book. Progress goes to `out` as
+   * `measuring` events, only for the call that starts the read (`load`); later
+   * calls share the result silently.
+   */
+  private readSizes(open: OpenBook, out?: Delivery): Promise<PageSizes> {
+    if (open.sizes) return open.sizes;
+    const total = open.source.pages.length;
+    const report = (done: number): void => {
+      if (out && this.isLive(open))
+        out.emit({ type: "measuring", done, total });
+    };
+    report(0);
+    return (open.sizes = this.readAllSizes(open, report).then(
       (sizes) => (open.pageSizes = sizes),
     ));
   }
@@ -565,14 +612,20 @@ export class Reader {
    * Reads the size of every page, a few at a time. Both lists keep page order.
    * A page whose header gives no size is read and decoded for it, two at a
    * time; one whose header read fails is skipped. Stops starting reads once the
-   * book is replaced or the reader destroyed.
+   * book is replaced or the reader destroyed. `onProgress` gets the number of
+   * pages settled so far each time one settles (measured or failed).
    */
-  private async readAllSizes(open: OpenBook): Promise<PageSizes> {
+  private async readAllSizes(
+    open: OpenBook,
+    onProgress: (done: number) => void,
+  ): Promise<PageSizes> {
     const { pages } = open.source;
     const sizes: (SizedPage | null)[] = pages.map(() => null);
     const causes = new Map<number, unknown>();
     const measuring: Promise<void>[] = [];
     const slot = slots(MEASURE_CONCURRENCY);
+    let settled = 0;
+    const settle = (): void => onProgress(++settled);
 
     /** Never rejects; a failure becomes the page's cause. */
     const measure = async (i: number): Promise<void> => {
@@ -595,6 +648,7 @@ export class Reader {
         causes.set(i, cause);
       } finally {
         slot.release();
+        settle();
       }
     };
 
@@ -608,10 +662,12 @@ export class Reader {
           size = await open.source.readPageSize(path);
         } catch (cause) {
           causes.set(i, cause);
+          settle();
           continue;
         }
         if (size && isSize(size.width) && isSize(size.height)) {
           sizes[i] = { file: path, width: size.width, height: size.height };
+          settle();
         } else {
           measuring.push(measure(i));
         }

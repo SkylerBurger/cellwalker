@@ -23,6 +23,7 @@ import {
   formatElapsed,
 } from "./reader-status.js";
 import { buildSampleBook, SAMPLE_BOOK_NAMES } from "./sample-book.js";
+import { measuringLabel } from "../view-state.js";
 import { StatusMessage } from "./status-message.js";
 import {
   DEFAULT_PRESET_ID,
@@ -284,6 +285,9 @@ function handleEvent(event: ReaderEvent): void {
       refreshZoneOverlay();
       break;
     }
+    case "measuring":
+      setStatus(measuringLabel(event.done, event.total));
+      break;
     case "mode":
       generation++;
       switching = null;
