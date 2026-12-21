@@ -216,8 +216,6 @@ export class Reader {
   private open: OpenBook | null = null;
   private modeValue: ReaderMode | null = null;
   private stepCountValue = 0;
-  /** The zoom of the player `reset` dropped, until `enter` reports its loss. */
-  private droppedZoom = 1;
   private player: Player | null = null;
   /** The step the player was started at; where it is until it shows one. */
   private startIndex = 0;
@@ -272,7 +270,6 @@ export class Reader {
   async load(source: ReaderBook): Promise<void> {
     if (this.destroyed) return;
     if (this.player) this.clearCanvas();
-    this.reset();
     const open: OpenBook = {
       source,
       direction: "ltr",
@@ -285,8 +282,13 @@ export class Reader {
       skippedEmitted: 0,
       departure: undefined,
     };
-    this.open = open;
-    await this.delivering((out) => this.openBook(open, out));
+    await this.delivering((out) => {
+      // Inside `delivering`, so a throwing `onEvent` is handled like the rest.
+      // Still runs synchronously: a newer request supersedes this one at once.
+      this.reset(out);
+      this.open = open;
+      return this.openBook(open, out);
+    });
   }
 
   /**
@@ -371,7 +373,7 @@ export class Reader {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.reset();
+    this.reset(null);
   }
 
   /**
@@ -400,16 +402,32 @@ export class Reader {
     return !this.destroyed && this.open === open;
   }
 
-  /** Drops the open book, if any, and any switch in progress. */
-  private reset(): void {
-    this.droppedZoom = this.player?.zoom ?? 1;
-    this.player?.destroy();
+  /**
+   * Drops the open book, if any, and any switch in progress. A dropped player
+   * that was zoomed is reported as back at fit through `out`, right away, so
+   * overlapping or failing loads cannot lose it. `destroy` passes none.
+   */
+  private reset(out: Delivery | null): void {
+    this.dropPlayer(out);
     this.player = null;
     this.open = null;
     this.modeValue = null;
     this.stepCountValue = 0;
     this.switchCount++;
     this.heldRenderer?.release();
+  }
+
+  /**
+   * Destroys the current player. A new one starts at fit, so if this one was
+   * zoomed the host is told it is back at 1, once, as the player goes.
+   */
+  private dropPlayer(out: Delivery | null): void {
+    const { player } = this;
+    if (!player) return;
+    const zoomed = player.zoom !== 1;
+    player.destroy();
+    this.player = null;
+    if (zoomed) out?.emit({ type: "zoom", factor: 1 });
   }
 
   /**
@@ -648,12 +666,7 @@ export class Reader {
   ): Player | null {
     const guided = mode === "guided";
     const pages = open.pageSizes?.usable ?? [];
-    // A new player starts at fit: tell the host if the old one was zoomed.
-    const zoomed = this.player?.zoom ?? this.droppedZoom;
-    this.droppedZoom = 1;
-    if (zoomed !== 1) out.emit({ type: "zoom", factor: 1 });
-    this.player?.destroy();
-    this.player = null;
+    this.dropPlayer(out);
     this.modeValue = mode;
     this.startIndex = startIndex;
     this.stepCountValue = guided ? open.steps.length : pages.length;

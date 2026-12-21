@@ -1540,6 +1540,64 @@ describe("zoom", () => {
     expect(zoomEvents(h)).toEqual([2, 1]);
   });
 
+  it("reports the reset once for back-to-back loads", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 3);
+    const gateB = deferred<ParseResult | undefined>();
+    const gateC = deferred<ParseResult | undefined>();
+    const loadB = h.reader.load(
+      makeBook({ walkthrough: () => gateB.promise }).book,
+    );
+    const loadC = h.reader.load(
+      makeBook({ walkthrough: () => gateC.promise }).book,
+    );
+    // Reported as the player is dropped, before either load finishes.
+    expect(zoomEvents(h)).toEqual([3, 1]);
+    gateB.resolve(undefined);
+    gateC.resolve(undefined);
+    await Promise.all([loadB, loadC]);
+    await settle();
+    expect(zoomEvents(h)).toEqual([3, 1]);
+  });
+
+  it("reports the reset even if the new load never finishes or fails", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.zoomAt(200, 400, 3);
+    void h.reader.load(
+      makeBook({ walkthrough: () => new Promise(() => {}) }).book,
+    );
+    expect(zoomEvents(h)).toEqual([3, 1]);
+
+    let failNext = false;
+    const seen: ReaderEvent[] = [];
+    const failing = makeReader({
+      onEvent: (event) => {
+        seen.push(event);
+        if (failNext && event.type === "loaded") throw new Error("host failed");
+      },
+    });
+    await open(failing);
+    failing.reader.zoomAt(200, 400, 3);
+    failNext = true;
+    await expect(failing.reader.load(guidedBook().book)).rejects.toThrow(
+      "host failed",
+    );
+    await settle();
+    expect(
+      seen.flatMap((e) => (e.type === "zoom" ? [+e.factor.toFixed(6)] : [])),
+    ).toEqual([3, 1]);
+  });
+
+  it("reports nothing when the dropped player was at fit", async () => {
+    const h = makeReader();
+    await open(h);
+    await h.reader.load(guidedBook().book);
+    await settle();
+    expect(zoomEvents(h)).toEqual([]);
+  });
+
   it("resets on resize", async () => {
     const h = makeReader();
     await open(h);

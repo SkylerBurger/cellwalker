@@ -226,10 +226,12 @@ export function attachInput(
     if (transform === "pinch") {
       const rect = element.getBoundingClientRect();
       const { center, distance } = pinchState();
+      // Zoom about the previous midpoint, then follow the midpoint's move: the
+      // content that was under the fingers stays exactly under them.
       if (lastDistance > 0 && distance > 0) {
         reader.zoomAt(
-          center.x - rect.left,
-          center.y - rect.top,
+          lastCenter.x - rect.left,
+          lastCenter.y - rect.top,
           distance / lastDistance,
         );
       }
@@ -332,6 +334,8 @@ export function attachInput(
 
   const onWheel = (raw: Event): void => {
     const event = raw as WheelEvent;
+    // Browser-zoomed: leave the wheel to the browser, as for pinch.
+    if (zoomNow() > 1) return;
     event.preventDefault();
     const rect = element.getBoundingClientRect();
     reader.zoomAt(

@@ -786,7 +786,44 @@ describe("pinch", () => {
     reader.calls.length = 0;
     move(document, 2, 450, 300);
     // Distance 100 -> 200; midpoint (300,300) -> (350,300).
-    expect(reader.calls).toEqual(["zoomAt 250 250 2", "panBy 50 0"]);
+    // Zoom is about the previous midpoint (300,300), i.e. (200,250) in the element.
+    expect(reader.calls).toEqual(["zoomAt 200 250 2", "panBy 50 0"]);
+  });
+
+  it("keeps the content under the fingers under them while the midpoint drifts", () => {
+    const element = new FakeElement();
+    // A reader applying the camera math: screen = offset + scale * content.
+    class CameraReader extends FakeReader {
+      ox = 0;
+      oy = 0;
+      scale = 1;
+      override zoomAt(x: number, y: number, factor: number): void {
+        this.ox = x - factor * (x - this.ox);
+        this.oy = y - factor * (y - this.oy);
+        this.scale *= factor;
+      }
+      override panBy(dx: number, dy: number): void {
+        this.ox += dx;
+        this.oy += dy;
+      }
+    }
+    const reader = new CameraReader();
+    attachInput(element as unknown as HTMLElement, reader);
+    clock += 10_000;
+    down(element, 1, 250, 300);
+    down(element, 2, 350, 300);
+    // Content point under the midpoint (300,300), in element coordinates.
+    const px = (200 - reader.ox) / reader.scale;
+    const py = (250 - reader.oy) / reader.scale;
+    const doc = element.ownerDocument;
+    // Spread while the midpoint drifts, in several steps.
+    move(doc, 2, 400, 320);
+    move(doc, 1, 230, 330);
+    move(doc, 2, 470, 340);
+    const mid = { x: (230 + 470) / 2 - 100, y: (330 + 340) / 2 - 50 };
+    expect(reader.ox + reader.scale * px).toBeCloseTo(mid.x, 6);
+    expect(reader.oy + reader.scale * py).toBeCloseTo(mid.y, 6);
+    expect(reader.scale).toBeGreaterThan(1);
   });
 
   it("never taps or swipes, and settles once", () => {
@@ -948,6 +985,25 @@ describe("wheel", () => {
       expect(reader.calls[0]).toMatch(/^zoomAt 100 100 1\.\d+/);
       wheel(element, { ctrlKey: true });
       expect(reader.calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the wheel to the browser when the page is browser-zoomed", () => {
+    vi.useFakeTimers();
+    try {
+      const viewport = new FakeViewport();
+      viewport.scale = 2;
+      const { element, reader } = setup({}, viewport);
+      const event = wheel(element);
+      expect(event.defaultPrevented).toBe(false);
+      expect(reader.calls).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+      viewport.scale = 1;
+      viewport.fire("resize");
+      expect(wheel(element).defaultPrevented).toBe(true);
+      expect(reader.calls).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
