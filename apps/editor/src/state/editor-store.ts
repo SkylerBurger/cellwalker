@@ -2,7 +2,7 @@ import type { Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { LoadedBook } from "../book/load-book.js";
 import { describeLoadError } from "../book/messages.js";
-import type { EditResult } from "../model/index.js";
+import { ensureCellIds, type EditResult } from "../model/index.js";
 
 export interface Notice {
   id: number;
@@ -121,11 +121,13 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       }
       inFlight = undefined;
       const previous = get().book;
+      // Filling missing cell ids is not a user edit, so `edited` stays false.
+      // `book.walkthrough` stays the as-loaded document.
       set({
         status: "ready",
         error: null,
         book: loaded,
-        walkthrough: loaded.walkthrough,
+        walkthrough: ensureCellIds(loaded.walkthrough),
         selectedView: 0,
         edited: false,
         selectedCell: null,

@@ -224,6 +224,33 @@ describe("latest open wins", () => {
   });
 });
 
+describe("open ids", () => {
+  it("fills cell ids without marking the walkthrough edited", async () => {
+    const { store, pending, file } = controlledStore();
+    const opening = store.getState().open(file("a.cbz"));
+    const book = fakeBook("a.cbz", 2);
+    book.walkthrough = {
+      ...book.walkthrough,
+      views: book.walkthrough.views.map((v) => ({
+        ...v,
+        cells: [
+          { shape: { type: "rect" as const, x: 0, y: 0, w: 1, h: 1 } },
+          { id: "keep", shape: { type: "full" as const } },
+        ],
+      })),
+    };
+    pending[0]!.resolve(book);
+    await opening;
+    const s = store.getState();
+    expect(s.edited).toBe(false);
+    const ids = s.walkthrough!.views.flatMap((v) => v.cells.map((c) => c.id));
+    expect(ids).toHaveLength(4);
+    expect(ids.every((id) => typeof id === "string")).toBe(true);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).toContain("keep");
+  });
+});
+
 async function readyStore(viewCount = 3) {
   const { store, pending, file } = controlledStore();
   const opening = store.getState().open(file("a.cbz"));

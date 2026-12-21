@@ -1,5 +1,6 @@
 import type { Cell, Shape, View, Walkthrough } from "@cellwalker/format";
 import { withFreshBounds } from "../canvas/shape-edit.js";
+import { collectCellIds, newCellId } from "./cell-ids.js";
 import type { EditResult } from "./types.js";
 
 // Pure, immutable cell edits. Views other than the edited one keep identity.
@@ -36,14 +37,19 @@ function withCells(
   };
 }
 
-/** Appends a cell with `shape` to the view. */
+/** Appends a cell with `shape` and a new unique id to the view. */
 export function addCell(
   doc: Walkthrough,
   viewIndex: number,
   shape: Shape,
 ): EditResult {
   const view = viewAt(doc, viewIndex);
-  return withCells(doc, viewIndex, [...view.cells, { shape }], 0);
+  return withCells(
+    doc,
+    viewIndex,
+    [...view.cells, { shape, id: newCellId(collectCellIds(doc)) }],
+    0,
+  );
 }
 
 /** Replaces a cell's shape, keeping its other fields; refreshes `bounds`. */

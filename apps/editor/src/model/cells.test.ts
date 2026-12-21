@@ -29,11 +29,31 @@ const doc = () =>
 const newShape: RectShape = { type: "rect", x: 0.2, y: 0.2, w: 0.1, h: 0.1 };
 
 describe("addCell", () => {
+  it("assigns an id unique across all views", () => {
+    const withIds = deepFreeze(
+      makeDoc(
+        [narrow("a.png"), narrow("b.png")],
+        [
+          view(["a.png"], [rect(0, 0, 1, 1, { id: "x" })]),
+          view(["b.png"], [rect(0, 0, 1, 1, { id: "y" })]),
+        ],
+      ),
+    );
+    const r = addCell(withIds, 1, newShape);
+    const cells = r.walkthrough.views.flatMap((v) => v.cells);
+    expect(cells.map((c) => c.id).slice(0, 2)).toEqual(["x", "y"]);
+    expect(new Set(cells.map((c) => c.id)).size).toBe(3);
+    expect(r.walkthrough.views[1]!.cells[1]!.shape).toEqual(newShape);
+  });
+
   it("appends a cell and keeps other views", () => {
     const d = doc();
     const r = addCell(d, 0, newShape);
     expect(r.walkthrough.views[0]!.cells).toHaveLength(3);
-    expect(r.walkthrough.views[0]!.cells[2]).toEqual({ shape: newShape });
+    expect(r.walkthrough.views[0]!.cells[2]).toEqual({
+      shape: newShape,
+      id: expect.stringMatching(/^c-[0-9a-z]{8}$/) as string,
+    });
     expect(r.walkthrough.views[1]).toBe(d.views[1]);
     expect(r.walkthrough.views[0]!.cells[0]).toBe(d.views[0]!.cells[0]);
     expect(r.removedCells).toBe(0);

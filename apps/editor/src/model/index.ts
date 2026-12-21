@@ -26,3 +26,9 @@ export {
   type StripUnusedItem,
   type StripViewItem,
 } from "./strip.js";
+export {
+  ensureCellIds,
+  newCellId,
+  collectCellIds,
+  type RandomBytes,
+} from "./cell-ids.js";
