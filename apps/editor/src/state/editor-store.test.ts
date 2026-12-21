@@ -2,8 +2,22 @@ import type { Cbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import { BookLoadError } from "../book/messages.js";
 import type { LoadedBook } from "../book/load-book.js";
-import { createWalkthrough } from "../model/index.js";
-import { createEditorStore } from "./editor-store.js";
+import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
+import { loadBook } from "../book/load-book.js";
+import { makeZip, pngHeader } from "../book/test-cbz.js";
+import {
+  addCell,
+  createWalkthrough,
+  moveCell,
+  removeCell,
+  updateCellShape,
+} from "../model/index.js";
+import {
+  createEditorStore,
+  HISTORY_LIMIT,
+  selectCanRedo,
+  selectCanUndo,
+} from "./editor-store.js";
 
 // Fake Cbz objects: the store only calls `close`.
 function fakeBook(
@@ -503,5 +517,259 @@ describe("tool and cell selection", () => {
     await second;
     expect(store.getState().selectedCell).toBeNull();
     expect(store.getState().tool).toBe("box");
+  });
+});
+
+describe("undo and redo", () => {
+  const rectShape = (x: number) =>
+    ({ type: "rect", x, y: 0, w: 0.2, h: 0.2 }) as const;
+
+  /** A ready store whose view 0 has three cells (one undo step each to set up). */
+  async function withCells() {
+    const { store, book } = await readyStore(3);
+    const edit = (r: ReturnType<typeof addCell>) =>
+      store.getState().applyEdit(r);
+    for (const x of [0, 0.3, 0.6]) {
+      edit(addCell(store.getState().walkthrough!, 0, rectShape(x)));
+    }
+    return { store, book, edit };
+  }
+  const cells = (store: Awaited<ReturnType<typeof readyStore>>["store"]) =>
+    store.getState().walkthrough!.views[0]!.cells;
+
+  it("restores a deleted cell with its id, shape and place", async () => {
+    const { store, edit } = await withCells();
+    const before = cells(store);
+    edit(removeCell(store.getState().walkthrough!, 0, 1));
+    expect(cells(store)).toHaveLength(2);
+    store.getState().undo();
+    expect(cells(store)).toEqual(before);
+    expect(cells(store)[1]!.id).toBe(before[1]!.id);
+    expect(cells(store)[1]!.shape).toEqual(before[1]!.shape);
+  });
+
+  it("treats a reorder as one step", async () => {
+    const { store, edit } = await withCells();
+    const before = store.getState().walkthrough;
+    edit(moveCell(store.getState().walkthrough!, 0, 0, 2));
+    store.getState().undo();
+    expect(store.getState().walkthrough).toBe(before);
+  });
+
+  it("treats a shape update as one step", async () => {
+    const { store, edit } = await withCells();
+    const before = store.getState().walkthrough;
+    edit(updateCellShape(store.getState().walkthrough!, 0, 0, rectShape(0.5)));
+    expect(store.getState().past).toHaveLength(4);
+    store.getState().undo();
+    expect(store.getState().walkthrough).toBe(before);
+    expect(store.getState().past).toHaveLength(3);
+  });
+
+  it("round-trips undo then redo", async () => {
+    const { store, edit } = await withCells();
+    const before = store.getState().walkthrough;
+    edit(removeCell(before!, 0, 0));
+    const after = store.getState().walkthrough;
+    store.getState().undo();
+    expect(store.getState().walkthrough).toBe(before);
+    expect(store.getState().edited).toBe(true);
+    store.getState().redo();
+    expect(store.getState().walkthrough).toBe(after);
+    expect(selectCanUndo(store.getState())).toBe(true);
+    expect(selectCanRedo(store.getState())).toBe(false);
+  });
+
+  it("clears redo on a new edit", async () => {
+    const { store, edit } = await withCells();
+    edit(removeCell(store.getState().walkthrough!, 0, 0));
+    store.getState().undo();
+    expect(selectCanRedo(store.getState())).toBe(true);
+    edit(removeCell(store.getState().walkthrough!, 0, 1));
+    expect(selectCanRedo(store.getState())).toBe(false);
+    expect(store.getState().future).toEqual([]);
+  });
+
+  it("records nothing for a dropped edit", async () => {
+    const { store, book } = await readyStore();
+    store.getState().applyEdit({
+      walkthrough: book.walkthrough,
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    expect(store.getState().past).toEqual([]);
+    expect(selectCanUndo(store.getState())).toBe(false);
+  });
+
+  it("keeps at most HISTORY_LIMIT steps, dropping the oldest", async () => {
+    const { store, book } = await readyStore();
+    const total = HISTORY_LIMIT + 5;
+    for (let i = 1; i <= total; i++) {
+      store.getState().applyEdit({
+        walkthrough: { ...book.walkthrough, title: `t${i}` },
+        removedCells: 0,
+        droppedSettings: 0,
+      } as never);
+    }
+    expect(store.getState().past).toHaveLength(HISTORY_LIMIT);
+    for (let i = 0; i < HISTORY_LIMIT; i++) store.getState().undo();
+    expect(selectCanUndo(store.getState())).toBe(false);
+    expect(store.getState().walkthrough).toMatchObject({ title: "t5" });
+    expect(store.getState().future).toHaveLength(HISTORY_LIMIT);
+  });
+
+  it("lands on the edited view for both undo and redo", async () => {
+    const { store, edit } = await withCells();
+    // Edit view 2 with its first cell selected, then look at view 0.
+    store.getState().selectView(2);
+    edit(addCell(store.getState().walkthrough!, 2, rectShape(0)));
+    store.getState().selectCell(0);
+    store
+      .getState()
+      .applyEdit(
+        updateCellShape(store.getState().walkthrough!, 2, 0, rectShape(0.5)),
+        { selectCell: 0 },
+      );
+    store.getState().selectView(0);
+    store.getState().undo();
+    expect(store.getState().selectedView).toBe(2);
+    expect(store.getState().selectedCell).toBe(0);
+    expect(store.getState().walkthrough!.views[2]!.cells[0]!.shape).toEqual(
+      rectShape(0),
+    );
+    // Redo lands on the edit too, not on where undo was pressed.
+    store.getState().selectView(0);
+    store.getState().redo();
+    expect(store.getState().selectedView).toBe(2);
+    expect(store.getState().selectedCell).toBe(0);
+    expect(store.getState().walkthrough!.views[2]!.cells[0]!.shape).toEqual(
+      rectShape(0.5),
+    );
+  });
+
+  it("redo selects the cell the edit left selected", async () => {
+    const { store } = await withCells();
+    store.getState().selectView(2);
+    store
+      .getState()
+      .applyEdit(addCell(store.getState().walkthrough!, 2, rectShape(0.1)), {
+        selectCell: 0,
+      });
+    store.getState().selectView(0);
+    store.getState().undo();
+    expect(store.getState().selectedView).toBe(2);
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().selectView(0);
+    store.getState().redo();
+    expect(store.getState().selectedView).toBe(2);
+    expect(store.getState().selectedCell).toBe(0);
+  });
+
+  it("undoing a delete restores the deleted cell's selection", async () => {
+    const { store, edit } = await withCells();
+    store.getState().selectCell(1);
+    edit(removeCell(store.getState().walkthrough!, 0, 1));
+    expect(store.getState().selectedCell).toBeNull();
+    store.getState().undo();
+    expect(store.getState().selectedView).toBe(0);
+    expect(store.getState().selectedCell).toBe(1);
+  });
+
+  it("is stable across undo, redo, undo", async () => {
+    const { store, edit } = await withCells();
+    const before = store.getState().walkthrough;
+    edit(removeCell(before!, 0, 0));
+    const after = store.getState().walkthrough;
+    store.getState().undo();
+    store.getState().redo();
+    store.getState().undo();
+    expect(store.getState().walkthrough).toBe(before);
+    store.getState().redo();
+    expect(store.getState().walkthrough).toBe(after);
+    expect(store.getState().past).toHaveLength(4);
+    expect(store.getState().future).toHaveLength(0);
+  });
+
+  it("does nothing with empty stacks, while loading or without a book", async () => {
+    const { store: empty } = controlledStore();
+    empty.getState().undo();
+    empty.getState().redo();
+    expect(empty.getState().walkthrough).toBeNull();
+
+    const { store, book } = await readyStore();
+    const before = store.getState().walkthrough;
+    store.getState().undo();
+    store.getState().redo();
+    expect(store.getState().walkthrough).toBe(before);
+    expect(store.getState().edited).toBe(false);
+
+    store.getState().applyEdit({
+      walkthrough: { ...book.walkthrough, title: "x" },
+      removedCells: 0,
+      droppedSettings: 0,
+    } as never);
+    void store.getState().open({ name: "b.cbz" } as File);
+    expect(store.getState().status).toBe("loading");
+    store.getState().undo();
+    expect(store.getState().past).toHaveLength(1);
+  });
+
+  it("is reset by open", async () => {
+    const { store, pending, file } = controlledStore();
+    const opening = store.getState().open(file("a.cbz"));
+    const a = fakeBook("a.cbz");
+    pending[0]!.resolve(a);
+    await opening;
+    store.getState().applyEdit({
+      walkthrough: { ...a.walkthrough, title: "x" },
+      removedCells: 0,
+      droppedSettings: 0,
+    } as never);
+    store.getState().undo();
+    expect(store.getState().future).toHaveLength(1);
+    const again = store.getState().open(file("b.cbz"));
+    pending[1]!.resolve(fakeBook("b.cbz"));
+    await again;
+    expect(store.getState().past).toEqual([]);
+    expect(store.getState().future).toEqual([]);
+  });
+
+  it("is reset by importJson", async () => {
+    const png = (path: string) => ({ path, data: pngHeader(100, 200) });
+    const loaded = await loadBook(
+      makeZip([png("1.png"), png("2.png")]),
+      "book.cbz",
+      { decodeSize: () => Promise.reject(new Error("no decoder")) },
+    );
+    const store = createEditorStore({
+      loadBook: () => Promise.resolve(loaded),
+    });
+    await store.getState().open({ name: "x.cbz" } as File);
+    const w = store.getState().walkthrough!;
+    store.getState().applyEdit({
+      walkthrough: { ...w, views: w.views.slice(0, 1) },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    store.getState().undo();
+    store.getState().applyEdit({
+      walkthrough: { ...w, views: w.views.slice(0, 1) },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    store.getState().undo();
+    expect(store.getState().future).toHaveLength(1);
+    const page = (file: string) => ({ file, width: 100, height: 200 });
+    store.getState().importJson(
+      JSON.stringify({
+        format: FORMAT_ID,
+        version: FORMAT_VERSION,
+        pages: [page("1.png"), page("2.png")],
+        views: [{ id: "x", pages: ["2.png"], cells: [] }],
+      }),
+    );
+    expect(store.getState().walkthrough?.views.map((v) => v.id)).toEqual(["x"]);
+    expect(store.getState().past).toEqual([]);
+    expect(store.getState().future).toEqual([]);
   });
 });

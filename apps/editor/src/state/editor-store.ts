@@ -21,6 +21,25 @@ export type Tool = "select" | "box" | "polygon";
 
 export type EditorStatus = "empty" | "loading" | "ready";
 
+/** The most undo steps kept; the oldest is dropped beyond this. */
+export const HISTORY_LIMIT = 100;
+
+/** A restorable point: the document and the selection that went with it. */
+export interface Snapshot {
+  walkthrough: Walkthrough;
+  selectedView: number;
+  selectedCell: number | null;
+}
+
+/**
+ * One edit, seen from both sides: undo returns to `before`, redo to `after`,
+ * so each lands on the change itself.
+ */
+export interface HistoryEntry {
+  before: Snapshot;
+  after: Snapshot;
+}
+
 export interface EditorState {
   /** "loading" can also show while a book is still open (a replacement is loading). */
   status: EditorStatus;
@@ -44,7 +63,18 @@ export interface EditorState {
    * Autosave is paused while it is set.
    */
   pendingDraft: Draft | null;
+  /** Undo stack, oldest first. Emptied when a document is opened or replaced. */
+  past: HistoryEntry[];
+  /** Redo stack, next redo last. Cleared by any new edit. */
+  future: HistoryEntry[];
 }
+
+/** True when `undo` would do something (a book is open and `past` is not empty). */
+export const selectCanUndo = (s: Pick<EditorState, "past">) =>
+  s.past.length > 0;
+/** True when `redo` would do something. */
+export const selectCanRedo = (s: Pick<EditorState, "future">) =>
+  s.future.length > 0;
 
 export interface EditorActions {
   /** Opens a book. The latest call wins: older, unfinished ones are discarded. */
@@ -58,6 +88,13 @@ export interface EditorActions {
    * set a selection. Does nothing while a book is loading.
    */
   applyEdit(result: EditResult, options?: ApplyEditOptions): void;
+  /**
+   * Steps back one applied edit, restoring its document and selection (which
+   * may jump to another view). Does nothing with no history or while loading.
+   */
+  undo(): void;
+  /** Re-applies the edit last undone. Same guards as `undo`. */
+  redo(): void;
   /** Selects a view; the cell selection is cleared if the view changes. */
   selectView(index: number): void;
   setTool(tool: Tool): void;
@@ -126,6 +163,37 @@ function validCell(
   if (index == null || !Number.isInteger(index)) return null;
   const cells = walkthrough?.views[view]?.cells;
   return cells && index >= 0 && index < cells.length ? index : null;
+}
+
+/** The current document and selection (null without a document). */
+function snapshot(
+  s: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+): Snapshot | null {
+  return s.walkthrough
+    ? {
+        walkthrough: s.walkthrough,
+        selectedView: s.selectedView,
+        selectedCell: s.selectedCell,
+      }
+    : null;
+}
+
+/** State fields for returning to a snapshot; the view and cell are re-checked. */
+function restore(point: Snapshot) {
+  const selectedView = clampIndex(
+    point.selectedView,
+    point.walkthrough.views.length,
+  );
+  return {
+    walkthrough: point.walkthrough,
+    edited: true,
+    selectedView,
+    selectedCell: validCell(
+      point.walkthrough,
+      selectedView,
+      point.selectedCell,
+    ),
+  };
 }
 
 function describeSaveError(error: unknown): string {
@@ -199,6 +267,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       selectedCell: null,
       fingerprint: null,
       pendingDraft: null,
+      past: [],
+      future: [],
 
       async open(file) {
         const mine = ++latest;
@@ -243,6 +313,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedCell: null,
           fingerprint: null,
           pendingDraft: null,
+          past: [],
+          future: [],
           notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         void startAutosave(loaded);
@@ -269,19 +341,50 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         ) {
           return;
         }
+        const before = snapshot(state);
         const selectedView = clampIndex(
           options?.select ?? state.selectedView,
           walkthrough.views.length,
+        );
+        const selectedCell = validCell(
+          walkthrough,
+          selectedView,
+          options?.selectCell,
         );
         set({
           walkthrough,
           edited: true,
           selectedView,
-          selectedCell: validCell(
-            walkthrough,
-            selectedView,
-            options?.selectCell,
-          ),
+          selectedCell,
+          past: before
+            ? [
+                ...state.past,
+                { before, after: { walkthrough, selectedView, selectedCell } },
+              ].slice(-HISTORY_LIMIT)
+            : state.past,
+          future: [],
+        });
+      },
+
+      undo() {
+        const state = get();
+        const entry = state.past[state.past.length - 1];
+        if (!entry || state.status === "loading" || !state.book) return;
+        set({
+          ...restore(entry.before),
+          past: state.past.slice(0, -1),
+          future: [...state.future, entry],
+        });
+      },
+
+      redo() {
+        const state = get();
+        const entry = state.future[state.future.length - 1];
+        if (!entry || state.status === "loading" || !state.book) return;
+        set({
+          ...restore(entry.after),
+          past: [...state.past, entry].slice(-HISTORY_LIMIT),
+          future: state.future.slice(0, -1),
         });
       },
 
@@ -372,6 +475,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           edited: true,
           // Importing replaces unsaved work found for this book; autosave resumes.
           pendingDraft: null,
+          past: [],
+          future: [],
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
       },
@@ -387,6 +492,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView: 0,
           selectedCell: null,
           pendingDraft: null,
+          past: [],
+          future: [],
         });
       },
 
