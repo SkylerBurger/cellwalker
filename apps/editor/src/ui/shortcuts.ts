@@ -202,3 +202,38 @@ export function matchShortcut(
   }
   return shortcut.id;
 }
+
+/** Group order in the help dialog. */
+export const SHORTCUT_GROUP_ORDER: readonly ShortcutGroup[] = [
+  "Edit",
+  "Tools",
+  "Navigation",
+  "Help",
+];
+
+export interface ShortcutSection {
+  group: ShortcutGroup;
+  shortcuts: Shortcut[];
+}
+
+/** Shortcuts grouped in display order. Empty groups are left out. */
+export function groupShortcuts(
+  shortcuts: readonly Shortcut[],
+): ShortcutSection[] {
+  return SHORTCUT_GROUP_ORDER.map((group) => ({
+    group,
+    shortcuts: shortcuts.filter((s) => s.group === group),
+  })).filter((section) => section.shortcuts.length > 0);
+}
+
+/** The display label for a shortcut, e.g. "Ctrl/⌘+Z". */
+export function shortcutKeys(id: ShortcutId): string {
+  const shortcut = SHORTCUTS.find((s) => s.id === id);
+  if (!shortcut) throw new Error(`Unknown shortcut: ${id}`);
+  return shortcut.keys;
+}
+
+/** A tooltip such as "Undo (Ctrl/⌘+Z)". */
+export function shortcutTitle(label: string, id: ShortcutId): string {
+  return `${label} (${shortcutKeys(id)})`;
+}

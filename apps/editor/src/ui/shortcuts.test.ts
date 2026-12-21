@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   SHORTCUTS,
+  groupShortcuts,
+  shortcutKeys,
+  shortcutTitle,
   isTextEntryInputType,
   matchShortcut,
   type ShortcutContext,
@@ -247,4 +250,45 @@ describe("isTextEntryInputType", () => {
     "CHECKBOX",
     "Range",
   ])("%j does not", (t) => expect(isTextEntryInputType(t)).toBe(false));
+});
+
+describe("groupShortcuts", () => {
+  const sections = groupShortcuts(SHORTCUTS);
+
+  it("lists every shortcut exactly once", () => {
+    const ids = sections.flatMap((s) => s.shortcuts.map((x) => x.id));
+    expect([...ids].sort()).toEqual(SHORTCUTS.map((s) => s.id).sort());
+  });
+
+  it("orders groups Edit, Tools, Navigation, Help", () => {
+    expect(sections.map((s) => s.group)).toEqual([
+      "Edit",
+      "Tools",
+      "Navigation",
+      "Help",
+    ]);
+  });
+
+  it("has no empty groups and puts each shortcut in its own group", () => {
+    for (const section of sections) {
+      expect(section.shortcuts.length).toBeGreaterThan(0);
+      for (const s of section.shortcuts) expect(s.group).toBe(section.group);
+    }
+  });
+
+  it("drops groups with no shortcuts", () => {
+    const onlyHelp = SHORTCUTS.filter((s) => s.group === "Help");
+    expect(groupShortcuts(onlyHelp).map((s) => s.group)).toEqual(["Help"]);
+  });
+});
+
+describe("shortcut labels", () => {
+  it("looks a label up by id", () => {
+    expect(shortcutKeys("undo")).toBe("Ctrl/⌘+Z");
+    expect(shortcutKeys("help")).toBe("?");
+  });
+
+  it("builds a tooltip", () => {
+    expect(shortcutTitle("Undo", "undo")).toBe("Undo (Ctrl/⌘+Z)");
+  });
 });

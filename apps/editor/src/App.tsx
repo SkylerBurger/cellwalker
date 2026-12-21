@@ -5,6 +5,7 @@ import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { CellList } from "./ui/CellList.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
@@ -46,6 +47,7 @@ export function App() {
           Opening book…
         </div>
       )}
+      <ShortcutHelpDialog />
       {dragging && (
         <div className="drop-highlight" aria-hidden="true">
           Drop a CBZ to open it
