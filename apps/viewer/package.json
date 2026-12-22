@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:mobile": "tsc --noEmit && vite build --mode mobile --outDir ../mobile/dist --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "size": "node scripts/check-bundle-size.ts",
