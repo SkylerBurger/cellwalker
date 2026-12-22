@@ -4,9 +4,8 @@ import type { Outline } from "./outline.js";
 
 /** Badge geometry in screen pixels, so it keeps its size at any zoom. */
 export const BADGE_INSET_PX = 4;
-export const BADGE_RADIUS_PX = 9;
-/** The square a badge occupies from its anchor: inset plus the circle. */
-export const BADGE_SIZE_PX = BADGE_INSET_PX + 2 * BADGE_RADIUS_PX;
+/** Added to a badge's painted diameter to give its layout footprint. */
+export const BADGE_GAP_PX = 2.5;
 
 export interface BadgeSlot {
   cell: number;
