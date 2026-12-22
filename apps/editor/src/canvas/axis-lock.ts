@@ -9,3 +9,37 @@ export function alignTo(from: Point, p: Point): Point {
     ? [p[0], from[1]]
     : [from[0], p[1]];
 }
+
+/** A corner held in place while Shift is down during a drag. */
+export interface CornerLock {
+  /** Where the corner was when Shift went down. */
+  readonly at: Point;
+  /** The direction that may still move; null until a movement picks it. */
+  readonly axis: "x" | "y" | null;
+}
+
+export const lockCorner = (at: Point): CornerLock => ({ at, axis: null });
+
+/**
+ * The lock after the pointer moves to `p`. The first movement of at least
+ * `threshold` picks the direction, which then stays for as long as the lock.
+ */
+export function moveLock(
+  lock: CornerLock,
+  p: Point,
+  threshold: number,
+): CornerLock {
+  if (lock.axis) return lock;
+  const dx = Math.abs(p[0] - lock.at[0]);
+  const dy = Math.abs(p[1] - lock.at[1]);
+  if (Math.max(dx, dy) < threshold) return lock;
+  return { at: lock.at, axis: dx >= dy ? "x" : "y" };
+}
+
+/** The dragged corner for a pointer at `p`; without a lock, `p` itself. */
+export function lockedCorner(lock: CornerLock | null, p: Point): Point {
+  if (!lock) return p;
+  if (lock.axis === "x") return [p[0], lock.at[1]];
+  if (lock.axis === "y") return [lock.at[0], p[1]];
+  return lock.at;
+}
