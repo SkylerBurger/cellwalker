@@ -186,12 +186,15 @@ function updatePosition(): void {
 
 function updateModeControls(): void {
   const mode = reader.mode;
-  const busy = benchmarkRun !== null || switching !== null;
+  // A switch can be reversed while it runs, so only a benchmark locks the
+  // buttons; the pressed one is where the reader is heading.
+  const target = reader.targetMode;
+  const busy = benchmarkRun !== null;
   modeGroup.dataset.mode = mode ?? "";
   modeGroup.dataset.switching = switching ?? "";
   modeGroup.setAttribute("aria-busy", String(switching !== null));
-  guidedButton.setAttribute("aria-pressed", String(mode === "guided"));
-  pageButton.setAttribute("aria-pressed", String(mode === "page"));
+  guidedButton.setAttribute("aria-pressed", String(target === "guided"));
+  pageButton.setAttribute("aria-pressed", String(target === "page"));
   guidedButton.disabled = mode === null || !reader.canGuide || busy;
   pageButton.disabled = mode === null || busy;
   guidedButton.textContent =
@@ -614,7 +617,8 @@ doubleTapDelayInput.addEventListener("change", attachZones);
 // --- mode ------------------------------------------------------------------------------
 
 async function switchMode(mode: ReaderMode): Promise<void> {
-  if (benchmarkRun || reader.mode === null || reader.mode === mode) return;
+  if (benchmarkRun || reader.mode === null || reader.targetMode === mode)
+    return;
   clearSticky();
   stopAuto();
   const token = ++switchToken;
@@ -628,7 +632,10 @@ async function switchMode(mode: ReaderMode): Promise<void> {
       : "Switching to guided mode...",
   );
   try {
-    await reader.setMode(mode);
+    const done = reader.setMode(mode);
+    // targetMode already says where it heads.
+    updateModeControls();
+    await done;
   } catch (error) {
     setStatus(`Mode switch failed: ${errorText(error)}`, "error");
   }

@@ -2296,6 +2296,197 @@ describe("animated mode switch", () => {
       expect(h.pageReads).not.toContain("p0");
     });
 
+    it("reports targetMode page during the exit and mode otherwise", async () => {
+      const h = await animated();
+      expect(h.reader.targetMode).toBe("guided");
+      const p = h.reader.setMode("page");
+      await settle();
+      await h.run(100);
+      expect(h.reader.mode).toBe("guided");
+      expect(h.reader.targetMode).toBe("page");
+      await h.run(800);
+      await p;
+      expect(h.reader.targetMode).toBe("page");
+      expect(h.reader.mode).toBe("page");
+    });
+
+    /** A reader whose first switch to page mode waits on the page sizes. */
+    async function slowSizes() {
+      const m = manualClock();
+      let open!: () => void;
+      const gate = new Promise<void>((r) => (open = r));
+      const b = guidedBook({
+        size: () => gate.then(() => ({ width: 1000, height: 2000 })),
+      });
+      const h = makeReader({
+        clock: m.clock,
+        modeSwitchMs: 400,
+        measureAtLoad: false,
+      });
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(b.book);
+      await settle();
+      await m.run(1000);
+      return { ...h, run: m.run, open };
+    }
+
+    it("reports targetMode page synchronously, while sizes are read", async () => {
+      const h = await slowSizes();
+      const p = h.reader.setMode("page");
+      expect(h.reader.targetMode).toBe("page");
+      expect(h.reader.mode).toBe("guided");
+      await settle();
+      expect(h.reader.targetMode).toBe("page");
+      // A second request in the window changes nothing.
+      const again = h.reader.setMode("page");
+      expect(h.reader.targetMode).toBe("page");
+      h.open();
+      await settle();
+      await h.run(1000);
+      await Promise.all([p, again]);
+      expect(h.reader.mode).toBe("page");
+      expect(h.reader.targetMode).toBe("page");
+      expect(modeEvents(h)).toHaveLength(1);
+    });
+
+    it("cancels a switch asked for while sizes are read", async () => {
+      const h = await slowSizes();
+      const p = h.reader.setMode("page");
+      expect(h.reader.targetMode).toBe("page");
+      const q = h.reader.setMode("guided");
+      expect(h.reader.targetMode).toBe("guided");
+      h.open();
+      await settle();
+      await h.run(1000);
+      await Promise.all([p, q]);
+      expect(h.reader.mode).toBe("guided");
+      expect(h.reader.targetMode).toBe("guided");
+      expect(modeEvents(h)).toHaveLength(0);
+    });
+
+    it("returns targetMode to mode after a load or destroy mid-switch", async () => {
+      const h = await slowSizes();
+      const p = h.reader.setMode("page");
+      expect(h.reader.targetMode).toBe("page");
+      await h.reader.load(guidedBook().book);
+      expect(h.reader.mode).toBe("guided");
+      expect(h.reader.targetMode).toBe("guided");
+      h.open();
+      await settle();
+      await h.run(1000);
+      await p;
+      expect(h.reader.targetMode).toBe("guided");
+      const q = h.reader.setMode("page");
+      expect(h.reader.targetMode).toBe("page");
+      h.reader.destroy();
+      expect(h.reader.targetMode).toBeNull();
+      await q;
+      expect(h.reader.targetMode).toBeNull();
+    });
+
+    it("has a null targetMode with no book", () => {
+      expect(makeReader().reader.targetMode).toBeNull();
+    });
+
+    it("does not restart on a second setMode(page) and keeps the moves", async () => {
+      const h = await animated();
+      const p = h.reader.setMode("page");
+      await settle();
+      await h.run(200);
+      h.reader.next();
+      // Would restart the animation from the start if not a no-op.
+      await h.reader.setMode("page");
+      await h.run(200);
+      // 400 ms from the first call, not from the second.
+      expect(h.reader.mode).toBe("page");
+      await p;
+      await h.run(800);
+      expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p2"] });
+      expect(modeEvents(h)).toHaveLength(1);
+    });
+
+    it("reverses on setMode(guided) after targetMode said page", async () => {
+      const h = await animated();
+      const p = h.reader.setMode("page");
+      await settle();
+      await h.run(100);
+      expect(h.reader.targetMode).toBe("page");
+      await h.reader.setMode("guided");
+      expect(h.reader.targetMode).toBe("guided");
+      await h.run(1000);
+      await p;
+      expect(h.reader.mode).toBe("guided");
+      expect(modeEvents(h)).toHaveLength(0);
+    });
+
+    it("applies every buffered move when a callback throws, then rethrows", async () => {
+      const error = new Error("boundary");
+      const m = manualClock();
+      const events: ReaderEvent[] = [];
+      const h = makeReader({
+        clock: m.clock,
+        modeSwitchMs: 400,
+        onEvent: (event) => {
+          events.push(event);
+          if (event.type === "boundary") throw error;
+        },
+      });
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(guidedBook().book);
+      await settle();
+      await m.run(1000);
+      const p = h.reader.setMode("page");
+      const outcome = p.then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      await settle();
+      await m.run(100);
+      // From page 1: four moves reach the last page, the fifth hits the end
+      // and throws, the last one must still apply.
+      for (let i = 0; i < 5; i++) h.reader.next();
+      h.reader.prev();
+      await m.run(800);
+      expect(await outcome).toBe(error);
+      await m.run(800);
+      expect(h.reader.mode).toBe("page");
+      const last = events.filter((e) => e.type === "position").at(-1);
+      expect(last).toMatchObject({ mode: "page", files: ["p4"] });
+    });
+
+    it("cuts instead of fading to a view still loading", async () => {
+      const m = manualClock();
+      const b = guidedBook({ gatePages: true });
+      const h = makeReader({ clock: m.clock, modeSwitchMs: 400 });
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(b.book);
+      await settle();
+      await b.releasePages();
+      await m.run(1000);
+      expect(h.reader.index).toBe(0);
+      // Step 2 is in another view, whose pages are gated.
+      h.reader.goTo(2);
+      await settle();
+      expect(h.reader.index).toBe(0);
+      await h.reader.setMode("page");
+      await settle();
+      // Nothing to animate in the view on screen: swapped without a wait.
+      expect(h.reader.mode).toBe("page");
+      expect(modeEvents(h)).toHaveLength(1);
+    });
+
+    it("swaps at once when the guided player already rests on the page", async () => {
+      const h = await animated();
+      // Step 4 is p4 alone: a full step, the same as the page slice.
+      h.reader.goTo(4);
+      await settle();
+      await h.run(1000);
+      expect(h.reader.index).toBe(4);
+      await h.reader.setMode("page");
+      await settle();
+      expect(h.reader.mode).toBe("page");
+    });
+
     it("does nothing on load or destroy during the exit", async () => {
       const h = await animated();
       const p = h.reader.setMode("page");
@@ -2358,6 +2549,43 @@ describe("animated mode switch", () => {
       await h.run(800);
       await p;
       expect(h.reader.mode).toBe("page");
+    });
+
+    it("starts from the zoomed page camera, not the fit", async () => {
+      const h = await animated();
+      await toPage(h);
+      h.reader.zoomAt(100, 300, 3);
+      const zoomed = h.cameras.at(-1)!;
+      const before = mark(h);
+      await h.reader.setMode("guided");
+      await settle();
+      await h.run(16);
+      // p1 is at 0 in both views, so the camera carries over unchanged.
+      expect(h.cameras[before]!.zoom).toBeCloseTo(zoomed.zoom, 6);
+      expect(h.cameras[before]!.center[0]).toBeCloseTo(zoomed.center[0], 6);
+      expect(h.cameras[before]!.center[1]).toBeCloseTo(zoomed.center[1], 6);
+      await h.run(800);
+      expect(h.reader.restingTransform()).not.toBeNull();
+    });
+
+    it("maps the zoomed camera into a spread's space", async () => {
+      const h = await animated();
+      // Step 3 is the right cell of the spread p2 p3, on p3.
+      await go(h, 3);
+      await h.run(1000);
+      await toPage(h);
+      expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p3"] });
+      h.reader.zoomAt(100, 300, 3);
+      const zoomed = h.cameras.at(-1)!;
+      const before = mark(h);
+      await h.reader.setMode("guided");
+      await settle();
+      await h.run(16);
+      // p3 is the right half of the spread: shifted by its offset, 0.5.
+      const first = h.cameras[before]!;
+      expect(first.zoom).toBeCloseTo(zoomed.zoom, 6);
+      expect(first.center[0]).toBeCloseTo(zoomed.center[0] + 0.5, 6);
+      expect(first.center[1]).toBeCloseTo(zoomed.center[1], 6);
     });
 
     it("turns to page mode smoothly when asked mid-entry", async () => {

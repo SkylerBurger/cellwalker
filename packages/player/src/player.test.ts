@@ -1612,6 +1612,42 @@ describe("enterFrom and exitTo", () => {
     expect(h.violations).toEqual([]);
   });
 
+  it("starts from fromCamera instead of the from-step's fit", async () => {
+    const from = slice(1);
+    const fromCamera = {
+      center: [0.1, 0.3] as const,
+      zoom: fit(from).camera.zoom * 2,
+    };
+    const h = harness({
+      auto: true,
+      startIndex: 0,
+      enterFrom: { step: from, durationMs: 400, fromCamera },
+    });
+    h.player.resize(400, 800, 1);
+    await h.load();
+    await h.load();
+    await h.load();
+    expectClose(h.last().camera, fromCamera);
+    h.advance(400);
+    expectClose(h.last().camera, fit(h.player.steps[0]!).camera);
+  });
+
+  it("shows the first step at once if the walkthrough is replaced before it shows", async () => {
+    const h = harness({
+      auto: true,
+      startIndex: 0,
+      enterFrom: { step: slice(1), durationMs: 400 },
+    });
+    h.player.resize(400, 800, 1);
+    h.player.replaceWalkthrough(makeWalkthrough(), 0);
+    await h.load();
+    await h.load();
+    await h.load();
+    expect(h.steps()).toEqual([0]);
+    expect(h.scheduled.size).toBe(0);
+    expectClose(h.last().camera, fit(h.player.steps[0]!).camera);
+  });
+
   it("waits for the pages of the from-step too", async () => {
     const h = harness({
       startIndex: 0,

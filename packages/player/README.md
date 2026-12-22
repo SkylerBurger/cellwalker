@@ -106,7 +106,9 @@ The `modeSwitchMs` option sets the duration in ms (default 400). `0`, a negative
 
 - The `mode` event fires when page to guided starts, and at the swap, the end of the animation, for guided to page.
 - During guided to page, `next()`, `prev()` and `goTo()` are kept and applied in page mode afterwards; `goTo(n)` lands on the page of guided step `n`.
-- `setMode` back to the old mode during an animation reverses it from where it is.
+- `setMode` back to the old mode during an animation reverses it from where it is. `setMode("page")` while guided to page is already animating does nothing: it does not restart the animation and keeps the moves.
+- `reader.targetMode` is the mode the reader is heading for: the mode last asked of `setMode`, from the moment the call returns its promise (so before any await) until the switch ends or is stopped, else the same as `mode`; `null` with no book. Guided to page takes time (page sizes may be read first, then the animation), and `mode` still says `"guided"` until it ends. A host with a toggle should pick the mode to ask for from `targetMode`, so a second press reverses the switch; asking for `"page"` again while heading there does nothing.
+- Page to guided from a zoomed page starts from the zoomed camera, not the fit, unless a page turn is still moving.
 - Double-taps are ignored while anything moves.
 
 ### Moving

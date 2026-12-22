@@ -1,4 +1,9 @@
-import { clamp, rectToPolygon, viewToPage } from "@cellwalker/geometry";
+import {
+  clamp,
+  rectToPolygon,
+  viewToPage,
+  type Camera,
+} from "@cellwalker/geometry";
 import type { PlaybackView, Step } from "./steps.js";
 
 // Spec defaults (docs/walkthrough-format.md, section 8), as page mode gets
@@ -148,4 +153,25 @@ export function pageSliceStep(
     background: options.background ?? PAGE_MODE_BACKGROUND,
     transitionMs: options.transitionMs ?? PAGE_MODE_TRANSITION_MS,
   };
+}
+
+/**
+ * The camera of a zoomed page, expressed in the guided view's space. `from`
+ * and `to` are slices of the same page (from `pageSliceStep`), in page mode's
+ * view and in the guided view. The page has height 1 in both and the same
+ * width, so the zoom is unchanged and the centre shifts by the difference of
+ * the page's offsets. Null if the two slices differ in size, as the camera
+ * could not be carried over then.
+ */
+export function mapSliceCamera(
+  camera: Camera,
+  from: Step,
+  to: Step,
+): Camera | null {
+  const same =
+    Math.abs(from.bounds.w - to.bounds.w) < 1e-9 &&
+    Math.abs(from.bounds.h - to.bounds.h) < 1e-9;
+  if (!same) return null;
+  const [x, y] = camera.center;
+  return { center: [x + (to.bounds.x - from.bounds.x), y], zoom: camera.zoom };
 }

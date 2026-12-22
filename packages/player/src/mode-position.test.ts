@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseWalkthrough } from "@cellwalker/format";
 import {
+  mapSliceCamera,
   pageLanding,
   pageSliceStep,
   stepLanding,
@@ -216,5 +217,42 @@ describe("pageSliceStep", () => {
         expect(guided.background).toBe(alone.background);
       }
     }
+  });
+});
+
+describe("mapSliceCamera", () => {
+  const viewOf = (all: Step[], files: string[]) =>
+    all.find((s) => s.view.files.join() === files.join())!.view;
+
+  it("shifts the centre by the page's offset in the other view, keeping the zoom", () => {
+    const page = viewOf(steps(), ["p3"]);
+    const spread = viewOf(steps(), ["p1", "p2"]);
+    // p2 is at 0 in a view of its own, and at 0.5 in the spread.
+    const alone = pageSliceStep(page, "p3")!;
+    const right = pageSliceStep(spread, "p2")!;
+    const camera = { center: [0.2, 0.4] as const, zoom: 700 };
+    expect(mapSliceCamera(camera, alone, right)).toEqual({
+      center: [0.7, 0.4],
+      zoom: 700,
+    });
+    expect(mapSliceCamera(camera, right, alone)).toEqual({
+      center: [-0.3, 0.4],
+      zoom: 700,
+    });
+  });
+
+  it("is the same camera when the offsets are equal", () => {
+    const view = viewOf(steps(), ["p3"]);
+    const slice = pageSliceStep(view, "p3")!;
+    const camera = { center: [0.3, 0.6] as const, zoom: 2 };
+    expect(mapSliceCamera(camera, slice, slice)).toEqual(camera);
+  });
+
+  it("is null if the slices differ in size", () => {
+    const all = steps();
+    const a = pageSliceStep(viewOf(all, ["p3"]), "p3")!;
+    const wide = all.find((s) => s.view.files.length === 2)!;
+    const b = { ...a, bounds: { ...a.bounds, w: wide.bounds.w } };
+    expect(mapSliceCamera({ center: [0, 0], zoom: 1 }, a, b)).toBeNull();
   });
 });

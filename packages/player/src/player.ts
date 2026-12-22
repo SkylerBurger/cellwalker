@@ -98,9 +98,11 @@ export interface PlayerOptions {
    * loaded along with the start step's, and the first transition waits for
    * both. If the pages of `step` fail, the Player opens without a transition.
    * A `durationMs` of 0 (or less) is the same as leaving this out. Events are
-   * those of an ordinary start.
+   * those of an ordinary start. With `fromCamera` the transition starts from
+   * that camera (in the space of `step`'s view, a zoomed one for instance)
+   * instead of `step`'s fit, as a step change from a zoomed step does.
    */
-  enterFrom?: { step: Step; durationMs: number };
+  enterFrom?: { step: Step; durationMs: number; fromCamera?: Camera };
 }
 
 const browserClock: Clock = {
@@ -167,7 +169,11 @@ export class Player {
   /** What the host was last told about the camera: moving, or a settled key. */
   private cameraState: string | null = null;
   /** Until the first step starts: where it transitions in from. */
-  private enterFrom: { step: Step; durationMs: number } | null;
+  private enterFrom: {
+    step: Step;
+    durationMs: number;
+    fromCamera?: Camera;
+  } | null;
   /** A synthetic step being moved to, from `exitTo`. */
   private exit: {
     step: Step;
@@ -357,6 +363,9 @@ export class Player {
         this.pending = Math.min(this.pending, steps.length - 1);
       }
       this.anchor = Math.min(this.anchor, steps.length - 1);
+      // The entry slice belongs to the old walkthrough's views: show the first
+      // step at once.
+      this.enterFrom = null;
       this.planDirty = true;
       this.needsDraw = true;
       this.commit();
@@ -766,7 +775,9 @@ export class Player {
           }
         : (entry?.step ?? this.rest!);
       // Start from the camera on screen, which may be zoomed.
-      const fromCamera = motion ? undefined : (this.zoomCamera ?? undefined);
+      const fromCamera = motion
+        ? undefined
+        : (entry?.fromCamera ?? this.zoomCamera ?? undefined);
       const transition = startTransition(from, step, viewport, {
         ...this.motionOptions,
         fromCamera,

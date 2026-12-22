@@ -4,11 +4,12 @@ import type {
   ReadingDirection,
   Walkthrough,
 } from "@cellwalker/format";
-import { pointInPolygon, type Point } from "@cellwalker/geometry";
+import { pointInPolygon, type Camera, type Point } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { HoldingRenderer } from "./holding-renderer.js";
 import {
   pageLanding,
+  mapSliceCamera,
   pageSliceStep,
   stepLanding,
   stepPage,
@@ -322,6 +323,12 @@ export class Reader {
     null;
   /** Counts requests that supersede a switch in progress. */
   private switchCount = 0;
+  /**
+   * The switch in progress, by its `switchCount` token. It counts only while
+   * the token is current, so anything that supersedes or stops the switch
+   * (which all bump `switchCount`) ends it without a reset of its own.
+   */
+  private switching: { token: number; mode: ReaderMode } | null = null;
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
@@ -356,6 +363,22 @@ export class Reader {
 
   /** The mode of the open book; null when there is none. */
   get mode(): ReaderMode | null {
+    return this.modeValue;
+  }
+
+  /**
+   * The mode the reader is heading for: the one asked of `setMode`, from the
+   * moment it is called (so right after the call, before any await) until the
+   * switch ends, however it ends; else the same as `mode`. A switch to page
+   * mode takes time (`mode` is still "guided" until it ends). A host that
+   * toggles modes should decide from this, so a second toggle during a switch
+   * reverses it. Null when there is no book.
+   */
+  get targetMode(): ReaderMode | null {
+    const { switching } = this;
+    if (this.modeValue !== null && switching?.token === this.switchCount) {
+      return switching.mode;
+    }
     return this.modeValue;
   }
 
@@ -425,11 +448,16 @@ export class Reader {
    *
    * Nothing happens with no book open, during a load, or for "guided" if the
    * book has no playable walkthrough. Asking for the current mode cancels a
-   * switch in progress. Errors from `onEvent` are handled as in `load`.
+   * switch in progress; during an animated switch to page mode that reverses
+   * it. Asking for "page" while one is animating does nothing (see
+   * `targetMode`). Errors from `onEvent` are handled as in `load`.
    */
   async setMode(mode: ReaderMode): Promise<void> {
     const { open } = this;
     if (this.destroyed || !open || this.modeValue === null) return;
+    // Already on its way: restarting would drop the moves kept meanwhile (or,
+    // while the page sizes are read, only repeat the work).
+    if (mode === "page" && (this.exiting || this.targetMode === "page")) return;
     if (mode === this.modeValue) {
       this.switchCount++;
       this.reverseExit();
@@ -437,13 +465,20 @@ export class Reader {
     }
     if (mode === "guided" && open.steps.length === 0) return;
     const token = ++this.switchCount;
+    const switching = { token, mode };
+    this.switching = switching;
     const live = (): boolean =>
       !this.destroyed && this.open === open && this.switchCount === token;
-    await this.delivering((out) =>
-      mode === "page"
-        ? this.switchToPage(open, live, out)
-        : this.switchToGuided(open, out),
-    );
+    try {
+      await this.delivering((out) =>
+        mode === "page"
+          ? this.switchToPage(open, live, out)
+          : this.switchToGuided(open, out),
+      );
+    } finally {
+      // Ended without a swap (no usable page, stopped): back to `mode`.
+      if (this.switching === switching) this.switching = null;
+    }
   }
 
   /** How far the reader has zoomed in, as a multiple of the fit; 1 is fit. */
@@ -809,10 +844,13 @@ export class Reader {
     const player = this.enter(open, "page", index, true, out);
     out.emit({ type: "mode", mode: "page", stepCount: this.stepCountValue });
     this.finish(player, out);
-    if (exit && player && this.player === player) {
+    if (exit && player) {
       for (const move of exit.moves) {
-        if (move.type === "next") player.next();
-        else if (move.type === "prev") player.previous();
+        // A callback may have replaced the player.
+        if (this.player !== player) break;
+        // Each move on its own, so a throwing callback keeps the rest.
+        if (move.type === "next") out.run(() => player.next());
+        else if (move.type === "prev") out.run(() => player.previous());
         else {
           // The host still counted guided steps when this was asked, so it
           // lands on that step's page, as the switch itself does.
@@ -821,7 +859,7 @@ export class Reader {
             open.source.pages.map((p) => p.path),
             usable,
           );
-          if (to !== null) player.goTo(to);
+          if (to !== null) out.run(() => player.goTo(to));
         }
       }
     }
@@ -840,18 +878,32 @@ export class Reader {
   ): Promise<Exit | null | false> {
     const { player } = this;
     const ms = this.modeSwitchMsValue;
+    // The view on screen: `place` may be a target still loading in another
+    // view, which cannot be drawn yet.
     const view =
       player && this.modeValue === "guided"
-        ? open.steps[this.place]?.view
+        ? open.steps[player.index ?? this.place]?.view
         : undefined;
     const slice = ms > 0 && view ? pageSliceStep(view, file) : null;
     if (!player || !slice) return null;
+    if (this.restsOn(open, player, slice)) return null;
     // A switch that replaces one still animating keeps the moves it gathered.
     const exit: Exit = { moves: this.exiting?.moves ?? [] };
     this.exiting = exit;
     const reached = await player.exitTo(slice, ms);
     if (this.exiting === exit) this.exiting = null;
     return reached && live() ? exit : false;
+  }
+
+  /** Whether `player` is at rest, unzoomed, on a step equal to `slice`. */
+  private restsOn(open: OpenBook, player: Player, slice: Step): boolean {
+    const shown = player.index === null ? undefined : open.steps[player.index];
+    if (!shown || shown.view !== slice.view) return false;
+    if (player.restingTransform() === null || player.zoom !== 1) return false;
+    if (player.target !== player.index) return false;
+    const a = shown.bounds;
+    const b = slice.bounds;
+    return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
   }
 
   /**
@@ -900,16 +952,40 @@ export class Reader {
     const view = open.steps[step]?.view;
     const slice =
       ms > 0 && file !== undefined && view ? pageSliceStep(view, file) : null;
+    const fromCamera = slice ? this.zoomedPageCamera(file!, slice) : undefined;
     const player = this.enter(
       open,
       "guided",
       step,
       true,
       out,
-      slice ? { step: slice, durationMs: ms } : undefined,
+      slice ? { step: slice, durationMs: ms, fromCamera } : undefined,
     );
     out.emit({ type: "mode", mode: "guided", stepCount: this.stepCountValue });
     this.finish(player, out);
+  }
+
+  /**
+   * The camera of a zoomed page player, in the space of the guided view's
+   * slice `slice` of `file`, so the switch starts from what is on screen.
+   * Undefined (the entry starts from the slice's fit) unless the page player
+   * is zoomed and at rest on the page it shows: during a page turn it crosses
+   * page views, whose spaces have no relation to the guided view's.
+   */
+  private zoomedPageCamera(file: string, slice: Step): Camera | undefined {
+    const { player, size } = this;
+    if (this.modeValue !== "page" || !player || !size) return undefined;
+    const { index } = player;
+    if (index === null || player.target !== index || player.zoom <= 1) {
+      return undefined;
+    }
+    const view = player.steps[index]?.view;
+    const at = view ? pageSliceStep(view, file) : null;
+    const transform = player.restingTransform();
+    if (!at || !transform) return undefined;
+    const center = transform.screenToView([size.width / 2, size.height / 2]);
+    const camera = mapSliceCamera({ center, zoom: transform.zoom }, at, slice);
+    return camera ?? undefined;
   }
 
   /**
@@ -1041,7 +1117,7 @@ export class Reader {
     startIndex: number,
     hold: boolean,
     out: Delivery,
-    enterFrom?: { step: Step; durationMs: number },
+    enterFrom?: { step: Step; durationMs: number; fromCamera?: Camera },
   ): Player | null {
     const guided = mode === "guided";
     const pages = open.pageSizes?.usable ?? [];
