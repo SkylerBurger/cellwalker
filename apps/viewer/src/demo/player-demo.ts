@@ -122,6 +122,15 @@ const reader = new Reader({
   onEvent: (event) => handleEvent(event),
 });
 
+/** Mode switches animate unless the user prefers reduced motion (0 = a cut). */
+const modeSwitchDefaultMs = reader.modeSwitchMs;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const applyReducedMotion = (): void => {
+  reader.modeSwitchMs = reducedMotion.matches ? 0 : modeSwitchDefaultMs;
+};
+applyReducedMotion();
+reducedMotion.addEventListener("change", applyReducedMotion);
+
 function renderStatus(): void {
   const { text, tone } = status.view();
   statusLine.textContent = text;
