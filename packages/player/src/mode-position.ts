@@ -1,5 +1,17 @@
-import { clamp, viewToPage } from "@cellwalker/geometry";
-import type { Step } from "./steps.js";
+import { clamp, rectToPolygon, viewToPage } from "@cellwalker/geometry";
+import type { PlaybackView, Step } from "./steps.js";
+
+// Spec defaults (docs/walkthrough-format.md, section 8), as page mode gets
+// them: the reader's page walkthrough sets neither.
+const PAGE_MODE_BACKGROUND = "#000000";
+const PAGE_MODE_TRANSITION_MS = 400;
+
+export interface PageSliceOptions {
+  /** Background of the slice; defaults to the spec default page mode uses. */
+  background?: string;
+  /** Duration of the transition into the slice; defaults to the spec default. */
+  transitionMs?: number;
+}
 
 /** Where the reader left guided mode, and the page that switch landed on. */
 export interface GuidedDeparture {
@@ -110,4 +122,30 @@ export function stepLanding(
     if (containing >= 0) return containing;
   }
   return null;
+}
+
+/**
+ * A full-page step inside a guided view: the slice of `view` that `file`
+ * occupies, so fitting the camera to it frames the page as page mode does.
+ * The step keeps the guided view, so its pages draw. Null if `file` is not in
+ * the view.
+ */
+export function pageSliceStep(
+  view: PlaybackView,
+  file: string,
+  options: PageSliceOptions = {},
+): Step | null {
+  const page = view.layout.pages[view.files.indexOf(file)];
+  if (!page) return null;
+  // Pages are laid out side by side, each scaled to height 1.
+  const bounds = { x: page.offsetX, y: 0, w: page.scaledWidth, h: 1 };
+  return {
+    kind: "full",
+    view,
+    cellIndex: null,
+    bounds,
+    mask: rectToPolygon(bounds),
+    background: options.background ?? PAGE_MODE_BACKGROUND,
+    transitionMs: options.transitionMs ?? PAGE_MODE_TRANSITION_MS,
+  };
 }
