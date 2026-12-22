@@ -481,6 +481,8 @@ export async function openCbz(
     entry: FileEntry,
   ): Promise<string | undefined> {
     if (closed) throw new CbzError("closed", "CBZ is closed");
+    // Before ensureReadable: too large wins, even if it is also unreadable.
+    if (entry.uncompressedSize > maxPageBytes) return undefined;
     try {
       ensureReadable(path, entry);
       const chunks = await readChunks(path, entry);

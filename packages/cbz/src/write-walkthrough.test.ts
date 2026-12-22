@@ -373,6 +373,16 @@ describe("writeWalkthrough", () => {
         expect(hashes["scan.bmp"]).toBeUndefined();
       });
 
+      test("sha256 is left out when it is a page over maxPageBytes", async () => {
+        const data = new Uint8Array(101).fill(2);
+        const source = await damage(
+          await makeCbz([{ path: "001.jpg", data, store: true }]),
+          "001.jpg",
+        );
+        const { hashes } = await savedHashes(source, listing("001.jpg"), 100);
+        expect(hashes).toEqual({ "001.jpg": undefined });
+      });
+
       test("the save rejects when it is a page", async () => {
         const cbz = await openCbz(
           await damage(
