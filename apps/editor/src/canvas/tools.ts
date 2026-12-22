@@ -46,6 +46,21 @@ export function finalRect(
   return rectFromDrag(start, end, W, viewUnits(MIN_BOX_PX, zoom));
 }
 
+/**
+ * Whether a box drag is far enough along for Shift to hold its corner: at
+ * least `MIN_BOX_PX` in one direction. Any sooner, and the box would be stuck
+ * flat. One direction is enough, so a side can be set before the other starts.
+ */
+export function canLockBox(
+  start: Point,
+  corner: Point,
+  W: number,
+  zoom: number,
+): boolean {
+  const rect = draftRect(start, corner, W);
+  return !!rect && Math.max(rect.w, rect.h) >= viewUnits(MIN_BOX_PX, zoom);
+}
+
 export type PolygonBackspaceAction = "undo-point" | "swallow" | "none";
 
 /**

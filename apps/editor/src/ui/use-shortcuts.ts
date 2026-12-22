@@ -10,7 +10,7 @@ import {
   polygonDraftIsOpen,
 } from "./polygon-draft-state.js";
 import {
-  isHeldRepeat,
+  isClaimedOnly,
   isTextEntryInputType,
   matchShortcut,
   type ShortcutContext,
@@ -90,7 +90,7 @@ export function useShortcuts() {
         polygonDraft: polygonDraftIsOpen(),
         target: describeTarget(event.target),
       };
-      if (isHeldRepeat(event, context)) return event.preventDefault();
+      if (isClaimedOnly(event, context)) return event.preventDefault();
       const id = matchShortcut(event, context);
       if (!id) return;
       event.preventDefault();

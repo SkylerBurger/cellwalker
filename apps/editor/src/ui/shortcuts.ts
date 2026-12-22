@@ -68,6 +68,8 @@ export interface Shortcut {
   match(event: ShortcutEvent): boolean;
   /** The state the shortcut needs; without it, the key is free for others. */
   when?(context: ShortcutContext): boolean;
+  /** When true the key is claimed but does nothing. */
+  blocked?(context: ShortcutContext): boolean;
   /** Fires from inside the cell list too. Default: no. */
   inCellList?: boolean;
   /** Fires while focus is on a button, link or similar. Default: yes. */
@@ -127,6 +129,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     noRepeat: true,
     match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "d"),
     when: (c) => c.selectedCell !== null,
+    // The edit would drop the draft, and undo could not bring it back.
+    blocked: (c) => c.polygonDraft,
   },
   {
     id: "delete-cell",
@@ -238,21 +242,24 @@ export function matchShortcut(
   event: ShortcutEvent,
   context: ShortcutContext,
 ): ShortcutId | null {
-  if (isHeldRepeat(event, context)) return null;
+  if (isClaimedOnly(event, context)) return null;
   return findShortcut(event, context)?.id ?? null;
 }
 
 /**
- * Whether an event is the auto-repeat of a shortcut that fires once per press.
- * The caller claims it, so holding Ctrl+D does not reach the browser's own
- * bookmark shortcut.
+ * Whether an event belongs to a shortcut that must not act on it: the
+ * auto-repeat of one that fires once per press, or one that is blocked. The
+ * caller claims it, so Ctrl+D never falls through to the browser's bookmarks.
  */
-export function isHeldRepeat(
+export function isClaimedOnly(
   event: ShortcutEvent,
   context: ShortcutContext,
 ): boolean {
+  const shortcut = findShortcut(event, context);
+  if (!shortcut) return false;
   return (
-    event.repeat === true && findShortcut(event, context)?.noRepeat === true
+    (event.repeat === true && shortcut.noRepeat === true) ||
+    shortcut.blocked?.(context) === true
   );
 }
 

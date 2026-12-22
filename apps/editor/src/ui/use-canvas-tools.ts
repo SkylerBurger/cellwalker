@@ -14,7 +14,12 @@ import {
   type CornerLock,
 } from "../canvas/axis-lock.js";
 import { screenToView } from "../canvas/camera.js";
-import { draftRect, finalRect, viewUnits } from "../canvas/tools.js";
+import {
+  canLockBox,
+  draftRect,
+  finalRect,
+  viewUnits,
+} from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
@@ -129,16 +134,19 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
   }, [cancel]);
 
   // Pressing Shift mid-drag holds the corner where it is; releasing frees it.
-  // Shift already down when the drag starts is ignored: it would lock the
-  // corner to the start, and the box could never have an area.
+  // Shift pressed before the box has any size is ignored until pressed again:
+  // it would lock the corner to the start, and the box would stay flat.
   useEffect(
     () =>
       listenForShift((down) => {
         const g = gesture.current;
         if (!g || down === (g.lock !== null)) return;
+        const { viewWidth, cameraRef } = latest.current;
+        const zoom = cameraRef.current.zoom;
+        if (down && !canLockBox(g.start, g.pointer, viewWidth, zoom)) return;
         g.lock = down ? lockCorner(g.pointer) : null;
         const corner = lockedCorner(g.lock, g.pointer);
-        setDraft(draftRect(g.start, corner, latest.current.viewWidth));
+        setDraft(draftRect(g.start, corner, viewWidth));
       }),
     [],
   );

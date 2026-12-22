@@ -4,7 +4,7 @@ import {
   groupShortcuts,
   shortcutKeys,
   shortcutTitle,
-  isHeldRepeat,
+  isClaimedOnly,
   isTextEntryInputType,
   matchShortcut,
   type ShortcutContext,
@@ -112,7 +112,7 @@ describe("bindings", () => {
     for (const polygonDraft of [true, false]) {
       const c = ctx({ tool: "polygon", polygonDraft });
       expect(match(held, c)).toBeNull();
-      expect(isHeldRepeat(held, c)).toBe(true);
+      expect(isClaimedOnly(held, c)).toBe(true);
     }
   });
 
@@ -199,11 +199,19 @@ describe("guards", () => {
     const none = ctx({ selectedCell: null });
     expect(match(key("d", { ctrlKey: true }), none)).toBeNull();
     expect(match(held)).toBeNull();
-    expect(isHeldRepeat(held, ctx())).toBe(true);
-    expect(isHeldRepeat(held, none)).toBe(false);
-    expect(isHeldRepeat(held, ctx({ modalOpen: true }))).toBe(false);
-    expect(isHeldRepeat(key("d", { ctrlKey: true }), ctx())).toBe(false);
-    expect(isHeldRepeat(key("PageDown", { repeat: true }), ctx())).toBe(false);
+    expect(isClaimedOnly(held, ctx())).toBe(true);
+    expect(isClaimedOnly(held, none)).toBe(false);
+    expect(isClaimedOnly(held, ctx({ modalOpen: true }))).toBe(false);
+    expect(isClaimedOnly(key("d", { ctrlKey: true }), ctx())).toBe(false);
+    expect(isClaimedOnly(key("PageDown", { repeat: true }), ctx())).toBe(false);
+  });
+
+  it("claims Ctrl+D without duplicating while a polygon is being drawn", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    const e = key("d", { ctrlKey: true });
+    expect(match(e, drawing)).toBeNull();
+    expect(isClaimedOnly(e, drawing)).toBe(true);
+    expect(match(e, ctx({ tool: "polygon" }))).toBe("duplicate-cell");
   });
 
   it("deletes only with a selected cell, and never on repeat", () => {
