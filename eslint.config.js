@@ -7,7 +7,12 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/coverage/", "**/node_modules/"]),
+  globalIgnores([
+    "**/dist/",
+    "**/coverage/",
+    "**/node_modules/",
+    "apps/mobile/android/",
+  ]),
   eslint.configs.recommended,
   tseslint.configs.recommended,
   {

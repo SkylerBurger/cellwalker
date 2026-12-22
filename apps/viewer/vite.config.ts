@@ -39,7 +39,7 @@ const manifest: Manifest = {
   launch_handler: { client_mode: "focus-existing" },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   resolve: {
     // Resolve workspace packages to their TypeScript source (no build needed).
     conditions: ["source", ...defaultClientConditions],
@@ -48,6 +48,9 @@ export default defineConfig({
   build: { outDir: "dist" },
   plugins: [
     VitePWA({
+      // The Capacitor shell (`--mode mobile`) ships these files inside the app.
+      // A service worker there could only serve stale copies after an update.
+      disable: mode === "mobile",
       strategies: "generateSW",
       registerType: "autoUpdate",
       injectRegister: "inline",
@@ -59,4 +62,4 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-});
+}));
