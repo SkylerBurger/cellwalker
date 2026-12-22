@@ -1,12 +1,15 @@
 import { useEffect } from "react";
 import { removeCell } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
+import { duplicateCell } from "../state/cell-list-actions.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
 import {
+  isHeldRepeat,
   isTextEntryInputType,
   matchShortcut,
+  type ShortcutContext,
   type ShortcutId,
   type ShortcutTarget,
 } from "./shortcuts.js";
@@ -56,6 +59,10 @@ export function runShortcut(id: ShortcutId) {
         removeCell(walkthrough, selectedView, selectedCell),
       );
     }
+    case "duplicate-cell": {
+      if (state.selectedCell === null) return;
+      return duplicateCell(editorStore, state.selectedCell);
+    }
     case "preview":
       return state.openPreview();
     case "help":
@@ -68,14 +75,16 @@ export function useShortcuts() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const state = editorStore.getState();
-      const id = matchShortcut(event, {
+      const context: ShortcutContext = {
         modalOpen: modalIsOpen(),
         gestureActive: gestureIsActive(),
         hasBook: state.book !== null && state.status === "ready",
         tool: state.tool,
         selectedCell: state.selectedCell,
         target: describeTarget(event.target),
-      });
+      };
+      if (isHeldRepeat(event, context)) return event.preventDefault();
+      const id = matchShortcut(event, context);
       if (!id) return;
       event.preventDefault();
       runShortcut(id);

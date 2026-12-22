@@ -52,6 +52,26 @@ export function addCell(
   );
 }
 
+/**
+ * Copies a cell, with every field except its id, to the place right after it.
+ * The copy covers the original exactly.
+ */
+export function duplicateCell(
+  doc: Walkthrough,
+  viewIndex: number,
+  cellIndex: number,
+): EditResult {
+  const view = viewAt(doc, viewIndex);
+  const cell = cellAt(view, viewIndex, cellIndex);
+  const copy: Cell = { ...cell, id: newCellId(collectCellIds(doc)) };
+  return withCells(
+    doc,
+    viewIndex,
+    view.cells.toSpliced(cellIndex + 1, 0, copy),
+    0,
+  );
+}
+
 /** Replaces a cell's shape, keeping its other fields; refreshes `bounds`. */
 export function updateCellShape(
   doc: Walkthrough,

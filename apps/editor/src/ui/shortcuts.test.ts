@@ -4,6 +4,7 @@ import {
   groupShortcuts,
   shortcutKeys,
   shortcutTitle,
+  isHeldRepeat,
   isTextEntryInputType,
   matchShortcut,
   type ShortcutContext,
@@ -79,6 +80,14 @@ describe("bindings", () => {
     expect(match(key("Backspace"))).toBe("delete-cell");
     expect(match(key("Delete", { ctrlKey: true }))).toBeNull();
     expect(match(key("Delete", { shiftKey: true }))).toBeNull();
+  });
+
+  it("Ctrl+D or Cmd+D duplicates the selected cell", () => {
+    expect(match(key("d", { ctrlKey: true }))).toBe("duplicate-cell");
+    expect(match(key("D", { metaKey: true }))).toBe("duplicate-cell");
+    expect(match(key("d"))).toBeNull();
+    expect(match(key("d", { ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(match(key("d", { ctrlKey: true, altKey: true }))).toBeNull();
   });
 
   it("Enter opens the preview", () => {
@@ -157,6 +166,18 @@ describe("guards", () => {
     expect(match(key("PageDown", { repeat: true }))).toBe("view-next");
   });
 
+  it("duplicates only with a selected cell, and claims held repeats", () => {
+    const held = key("d", { ctrlKey: true, repeat: true });
+    const none = ctx({ selectedCell: null });
+    expect(match(key("d", { ctrlKey: true }), none)).toBeNull();
+    expect(match(held)).toBeNull();
+    expect(isHeldRepeat(held, ctx())).toBe(true);
+    expect(isHeldRepeat(held, none)).toBe(false);
+    expect(isHeldRepeat(held, ctx({ modalOpen: true }))).toBe(false);
+    expect(isHeldRepeat(key("d", { ctrlKey: true }), ctx())).toBe(false);
+    expect(isHeldRepeat(key("PageDown", { repeat: true }), ctx())).toBe(false);
+  });
+
   it("deletes only with a selected cell, and never on repeat", () => {
     expect(match(key("Delete"), ctx({ selectedCell: null }))).toBeNull();
     expect(match(key("Backspace"), ctx({ selectedCell: null }))).toBeNull();
@@ -169,10 +190,11 @@ describe("guards", () => {
     expect(match(key("Delete"), polygon)).toBe("delete-cell");
   });
 
-  it("in the cell list, only undo and redo fire", () => {
+  it("in the cell list, only undo, redo and duplicate fire", () => {
     const list = target({ inCellList: true, interactive: true });
     expect(match(key("z", { ctrlKey: true }), list)).toBe("undo");
     expect(match(key("y", { ctrlKey: true }), list)).toBe("redo");
+    expect(match(key("d", { ctrlKey: true }), list)).toBe("duplicate-cell");
     for (const k of [
       "v",
       "b",
@@ -194,6 +216,7 @@ describe("gesture guard", () => {
     key("z", { ctrlKey: true }),
     key("Z", { ctrlKey: true, shiftKey: true }),
     key("y", { ctrlKey: true }),
+    key("d", { ctrlKey: true }),
     key("Delete"),
     key("Backspace"),
     key("v"),

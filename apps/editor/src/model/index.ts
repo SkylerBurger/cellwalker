@@ -14,7 +14,13 @@ export {
   autoPair,
   type AutoPairOptions,
 } from "./edits.js";
-export { addCell, updateCellShape, removeCell, moveCell } from "./cells.js";
+export {
+  addCell,
+  duplicateCell,
+  updateCellShape,
+  removeCell,
+  moveCell,
+} from "./cells.js";
 export { isWidePage, layoutKind, type LayoutKind } from "./layout.js";
 export {
   buildStrip,

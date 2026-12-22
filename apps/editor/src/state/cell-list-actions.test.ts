@@ -7,6 +7,7 @@ import {
   cellRows,
   deleteCell,
   dropCell,
+  duplicateCell,
   reorderCell,
   selectRow,
 } from "./cell-list-actions.js";
@@ -217,6 +218,31 @@ describe("deleteCell", () => {
     deleteCell(store, 2);
     expect(order(store)).toEqual(["a", "b", "d"]);
     expect(store.getState().selectedCell).toBeNull();
+  });
+});
+
+describe("duplicateCell", () => {
+  it("selects the copy in the select tool, and one undo removes it", async () => {
+    const store = await openedStore();
+    store.getState().setTool("box");
+    store.getState().selectCell(1);
+    duplicateCell(store, 1);
+    const ids = order(store);
+    expect(ids).toHaveLength(5);
+    expect(ids.toSpliced(2, 1)).toEqual(["a", "b", "c", "d"]);
+    expect(store.getState().selectedCell).toBe(2);
+    expect(store.getState().tool).toBe("select");
+    store.getState().undo();
+    expect(order(store)).toEqual(["a", "b", "c", "d"]);
+    expect(store.getState().selectedCell).toBe(1);
+  });
+
+  it("duplicates a row that is not selected", async () => {
+    const store = await openedStore();
+    store.getState().selectCell(3);
+    duplicateCell(store, 0);
+    expect(store.getState().selectedCell).toBe(1);
+    expect(store.getState().past).toHaveLength(1);
   });
 });
 

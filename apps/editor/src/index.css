@@ -762,6 +762,7 @@ h1 {
 }
 
 .cell-row-grip,
+.cell-row-duplicate,
 .cell-row-delete {
   flex: none;
   padding: 0.35rem 0.4rem;
@@ -775,6 +776,7 @@ h1 {
 }
 
 .cell-row-grip:hover,
+.cell-row-duplicate:hover,
 .cell-row-delete:hover {
   opacity: 1;
   background: color-mix(in srgb, currentColor 12%, transparent);

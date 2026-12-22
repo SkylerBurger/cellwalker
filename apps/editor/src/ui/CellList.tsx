@@ -6,12 +6,14 @@ import {
   cellRows,
   deleteCell,
   dropCell,
+  duplicateCell,
   selectRow,
   type CellDrag,
   type CellRow,
 } from "../state/cell-list-actions.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { setGestureActive } from "./gesture-state.js";
+import { shortcutTitle } from "./shortcuts.js";
 
 function Row({ row, selected }: { row: CellRow; selected: boolean }) {
   const { ref, handleRef, isDragging } = useSortable({
@@ -40,6 +42,15 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
       >
         <span className="cell-number">{row.number}</span>
         <span className="cell-row-label">{row.label}</span>
+      </button>
+      <button
+        type="button"
+        className="cell-row-duplicate"
+        aria-label={`Duplicate cell ${row.number}`}
+        title={shortcutTitle("Duplicate", "duplicate-cell")}
+        onClick={() => duplicateCell(editorStore, row.index)}
+      >
+        <span aria-hidden="true">⧉</span>
       </button>
       <button
         type="button"
