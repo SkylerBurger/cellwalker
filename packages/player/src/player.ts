@@ -378,8 +378,37 @@ export class Player {
     this.commit();
   }
 
-  /** Returns to the fit camera. */
-  resetZoom(): void {
+  /**
+   * Returns to the fit camera. With a positive `durationMs` a zoomed camera
+   * eases back to the fit over that time (a camera move, with no step event);
+   * otherwise it jumps. Does nothing when not zoomed.
+   */
+  resetZoom(durationMs?: number): void {
+    const { viewport, zoomCamera, rest } = this;
+    if (
+      durationMs !== undefined &&
+      durationMs > 0 &&
+      zoomCamera &&
+      rest &&
+      viewport &&
+      !this.motion &&
+      !this.destroyed
+    ) {
+      const transition = startTransition(rest, rest, viewport, {
+        ...this.motionOptions,
+        fromCamera: zoomCamera,
+        durationMs,
+      });
+      if (!isDone(transition, 0)) {
+        this.dropZoom();
+        this.motion = { transition, startedAt: this.clock.now() };
+        this.needsDraw = true;
+        this.present();
+        this.syncCamera();
+        this.flush();
+        return;
+      }
+    }
     this.dropZoom();
     this.needsDraw = true;
     this.present();

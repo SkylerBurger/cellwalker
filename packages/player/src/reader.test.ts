@@ -2379,6 +2379,32 @@ describe("animated mode switch", () => {
   });
 
   describe("double-tap", () => {
+    it("animates the unzoom over modeSwitchMs without switching mode", async () => {
+      const h = await animated();
+      h.reader.zoomAt(100, 300, 3);
+      const zoomed = h.frames.length;
+      expect(h.reader.doubleTapAt(200, 400)).toBe(true);
+      expect(h.reader.zoom).toBe(1);
+      // Moving: further double-taps are ignored.
+      expect(h.reader.doubleTapAt(200, 400)).toBe(false);
+      await h.run(160);
+      expect(h.frames.length).toBeGreaterThan(zoomed + 3);
+      expect(h.reader.restingTransform()).toBeNull();
+      await h.run(500);
+      expect(h.reader.restingTransform()).not.toBeNull();
+      expect(h.reader.mode).toBe("guided");
+      expect(modeEvents(h)).toHaveLength(0);
+    });
+
+    it("unzooms at once with modeSwitchMs 0", async () => {
+      const h = await animated({ modeSwitchMs: 0 });
+      h.reader.zoomAt(100, 300, 3);
+      expect(h.reader.doubleTapAt(200, 400)).toBe(true);
+      expect(h.reader.restingTransform()).not.toBeNull();
+      expect(h.reader.zoom).toBe(1);
+      expect(h.reader.mode).toBe("guided");
+    });
+
     it("animates guided to page, and page to guided", async () => {
       const h = await animated();
       expect(h.reader.doubleTapAt(200, 400)).toBe(true);

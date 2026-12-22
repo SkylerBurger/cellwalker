@@ -494,7 +494,7 @@ export class Reader {
     if (!action) return false;
     const { open } = this;
     if (action.type === "unzoom") {
-      this.player!.resetZoom();
+      this.player!.resetZoom(this.modeSwitchMsValue);
     } else if (action.type === "page") {
       this.report(this.setMode("page"));
     } else {

@@ -1244,6 +1244,93 @@ describe("zoom", () => {
     expect(h.last().camera).toEqual(fitOf(h, 0));
   });
 
+  describe("resetZoom with a duration", () => {
+    const zoomedHarness = async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await flush();
+      h.player.zoomAt(100, 300, 3);
+      h.events.length = 0;
+      return h;
+    };
+
+    it("eases from the zoomed camera to the fit, with no step event", async () => {
+      const h = await zoomedHarness();
+      const zoomed = h.last().camera;
+      const fit = fitOf(h, 0);
+      h.player.resetZoom(300);
+      expect(h.player.zoom).toBe(1);
+      expect(h.types()).toEqual(["zoom", "camera-moving"]);
+      expect(h.last().camera.zoom).toBeCloseTo(zoomed.zoom, 4);
+      expect(h.last().camera.center[0]).toBeCloseTo(zoomed.center[0], 4);
+      h.advance(150);
+      const mid = h.last().camera;
+      expect(mid.zoom).toBeLessThan(zoomed.zoom);
+      expect(mid.zoom).toBeGreaterThan(fit.zoom);
+      h.runFrames();
+      expectClose(h.last().camera, fit);
+      expect(h.types()).toEqual(["zoom", "camera-moving", "camera-settled"]);
+      expect(h.steps()).toEqual([]);
+      expect(h.player.index).toBe(0);
+      expect(h.scheduled.size).toBe(0);
+    });
+
+    it("is instant with no duration or 0, and a no-op when not zoomed", async () => {
+      for (const reset of [
+        (p: Player) => p.resetZoom(),
+        (p: Player) => p.resetZoom(0),
+      ]) {
+        const h = await zoomedHarness();
+        reset(h.player);
+        expect(h.last().camera).toEqual(fitOf(h, 0));
+        expect(h.scheduled.size).toBe(0);
+        expect(h.types()).toEqual(["zoom", "camera-settled"]);
+      }
+      const h = await zoomedHarness();
+      h.player.resetZoom(0);
+      h.events.length = 0;
+      h.player.resetZoom(300);
+      expect(h.types()).toEqual([]);
+      expect(h.scheduled.size).toBe(0);
+    });
+
+    it("retargets from the frame in flight on next()", async () => {
+      const h = await zoomedHarness();
+      h.player.resetZoom(300);
+      h.advance(150);
+      const mid = h.last().camera;
+      h.player.next();
+      expect(h.steps()).toEqual([1]);
+      expectClose(h.last().camera, mid);
+      h.runFrames();
+      expectClose(h.last().camera, fitOf(h, 1));
+    });
+
+    it("eases to the fit of the slice when resting on an exitTo", async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await h.load();
+      const to = pageSliceStep(
+        buildSteps(makeWalkthrough())[0]!.view,
+        file(0),
+      )!;
+      await h.player.exitTo(to, 0);
+      h.player.zoomAt(100, 300, 3);
+      h.events.length = 0;
+      h.player.resetZoom(300);
+      h.advance(100);
+      expect(h.last().camera.zoom).toBeGreaterThan(
+        stepFrame(to, { width: 400, height: 800 }).camera.zoom,
+      );
+      h.runFrames();
+      expectClose(
+        h.last().camera,
+        stepFrame(to, { width: 400, height: 800 }).camera,
+      );
+      expect(h.steps()).toEqual([]);
+    });
+  });
+
   it("is reset on next, previous and goTo, and the transition starts from the zoomed camera", async () => {
     for (const move of [(p: Player) => p.next(), (p: Player) => p.goTo(2)]) {
       const h = harness({ auto: true });
