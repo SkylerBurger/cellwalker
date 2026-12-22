@@ -40,7 +40,7 @@ cellwalker/
 **App frameworks:**
 
 - **Editor: React.** The framework only drives the editor's chrome (toolbar, page strip, cell list, settings, overlays); playback and geometry stay in the framework-free packages. React was chosen because issues are meant to be handed to any developer or agent, and it is the most widely known, and because it has mature tools for the editor's needs (e.g. dnd-kit for reordering cells, well-known undo/redo state patterns). Svelte's main advantage, a smaller and faster bundle, matters least for a desktop authoring tool.
-- **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple. The viewer has an 85 KB gzip bundle budget (JS + CSS, checked by `pnpm size` in CI); [#48](https://github.com/SkylerBurger/cellwalker/issues/48) tracks slimming it further.
+- **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple. The viewer has an 87 KB gzip bundle budget (JS + CSS, checked by `pnpm size` in CI); [#48](https://github.com/SkylerBurger/cellwalker/issues/48) tracks slimming it further.
 
 **Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. Canvas 2D holds 60 fps with real comics on a desktop, a high-end phone and a 2022 phone (see `packages/player/README.md`). WebGL is only worth it for effects like feathered mask edges, or if a slower target device cannot keep up.
 

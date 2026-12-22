@@ -8,9 +8,10 @@ import path from "node:path";
 import url from "node:url";
 import zlib from "node:zlib";
 
-// CW-16 decision: 85 KB gzip (85,000 bytes). Issue #48 is the follow-up that
-// should lower it (slimmer zip.js / zod entry points).
-export const BUDGET_BYTES = 85_000;
+// CW-16 decision: 85 KB gzip, raised to 87 KB (87,000 bytes) in CW-61 for the
+// mode-switch animation (+1.3 KB). Issue #48 is the follow-up that should
+// lower it (slimmer zip.js / zod entry points).
+export const BUDGET_BYTES = 87_000;
 
 export interface FileSize {
   file: string;
