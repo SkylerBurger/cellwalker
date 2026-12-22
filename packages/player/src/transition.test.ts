@@ -169,6 +169,17 @@ describe("defaults and duration", () => {
     expect(isDone(t, 1000)).toBe(true);
   });
 
+  it("takes an explicit durationMs over the target's transitionMs", () => {
+    const t = run(a0, a1, { durationMs: 250 });
+    expect(t.durationMs).toBe(250);
+    expect(isDone(t, 249)).toBe(false);
+    expect(isDone(t, 250)).toBe(true);
+  });
+
+  it("is done at once with a durationMs of 0", () => {
+    expect(isDone(run(a0, a1, { durationMs: 0 }), 0)).toBe(true);
+  });
+
   it("treats times before the start as 0", () => {
     const t = run(a0, a1);
     expectFramesMatch(frameAt(t, -50), frameAt(t, 0));

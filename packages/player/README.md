@@ -85,7 +85,7 @@ A book opens in guided mode if it has a walkthrough with at least one playable s
 
 `fallback` is `null` when the book opened in guided mode. The parse `issues` are in the event either way.
 
-`setMode("page" | "guided")` switches. Nothing happens with no book open, during a load, or for `"guided"` if the book cannot be guided. Asking for the current mode cancels a switch in progress. The getters `mode`, `canGuide` (whether guided mode is possible), `index`, `stepCount` and `readingDirection` describe the open book. `mode` is `null` with no book.
+`setMode("page" | "guided")` switches. Nothing happens with no book open, during a load, or for `"guided"` if the book cannot be guided. Asking for the current mode cancels a switch in progress. The switch is animated; see "Mode switches" below. The getters `mode`, `canGuide` (whether guided mode is possible), `index`, `stepCount` and `readingDirection` describe the open book. `mode` is `null` with no book.
 
 By default `load` reads the size of every page, a few at a time, before it emits `loaded`, whichever mode the book opens in, so it can take a while on a large book and the first switch to page mode is instant. It reports its progress as `measuring` events. The `measureAtLoad` option (default `true`) can turn this off: with `measureAtLoad: false`, a book that opens in guided mode emits `loaded` at once with no `measuring` events, and the first `setMode("page")` reads the sizes instead, silently, with the guided view still usable meanwhile and the `page-skipped` events emitted then. A book that opens in page mode needs the sizes to open, so it reads them before `loaded`, with `measuring` events, either way. A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns). A page whose header read fails, or whose full decode fails, is left out of page mode and reported as `page-skipped` with that cause, when the reader first enters page mode (at `loaded` for a book that opens in page mode, not during a guided load). If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
 
@@ -97,6 +97,19 @@ A switch keeps the reader's place. "Where the reader is" is the step playback is
 - Page to guided: if the reader is on the page they left guided mode from, the same step again. Otherwise the first step on that page, else the first step whose view shows it. A page no step uses goes to the same search on the following pages, then the earlier ones.
 
 `suggestPageMode` on the `loaded` event is true when the book opened in guided mode and more than half of the walkthrough's views have no step, so a host can offer page mode.
+
+### Mode switches
+
+Every switch between page and guided mode, from `setMode` or a double-tap, animates instead of cutting. Page to guided zooms from the page shown into the landing cell while the mask morphs from the page's rectangle to the cell's shape. Guided to page is the reverse, and page mode takes over when it ends. Spreads work: the animation runs in the guided view's space.
+
+The `modeSwitchMs` option sets the duration in ms (default 400). `0`, a negative or a non-finite value makes the switch an instant cut. `reader.modeSwitchMs` reads and sets it at run time; a new value applies from the next switch. A host that honours `prefers-reduced-motion` should pass `0` when it matches: the package does not read the media query itself.
+
+- The `mode` event fires when page to guided starts, and at the swap, the end of the animation, for guided to page.
+- During guided to page, `next()`, `prev()` and `goTo()` are kept and applied in page mode afterwards; `goTo(n)` lands on the page of guided step `n`.
+- `setMode` back to the old mode during an animation reverses it from where it is. `setMode("page")` while guided to page is already animating does nothing: it does not restart the animation and keeps the moves.
+- `reader.targetMode` is the mode the reader is heading for: the mode last asked of `setMode`, from the moment the call returns its promise (so before any await) until the switch ends or is stopped, else the same as `mode`; `null` with no book. Guided to page takes time (page sizes may be read first, then the animation), and `mode` still says `"guided"` until it ends. A host with a toggle should pick the mode to ask for from `targetMode`, so a second press reverses the switch; asking for `"page"` again while heading there does nothing.
+- Page to guided from a zoomed page starts from the zoomed camera, not the fit, unless a page turn is still moving.
+- Double-taps are ignored while anything moves.
 
 ### Moving
 
@@ -146,9 +159,9 @@ The second argument needs only `next()`, `prev()` and `readingDirection` (`Input
 
 A double-tap switches between guided and page mode, or goes back to the fit when zoomed in. The second tap must come within `delay` ms (default `DOUBLE_TAP_DELAY`, 250) of the first and within `DOUBLE_TAP_MAX_DISTANCE` (30 CSS px) of it. `Reader.doubleTapAt(x, y)` does the action and returns whether it acted; `Reader.doubleTapTarget(x, y)` says, changing nothing, whether it would. Both take CSS px from the player element's top-left, as `zoomAt` does.
 
-- Zoomed in, in either mode: a double-tap anywhere goes back to the mode's fit (the page fit, or the current cell's fit). The mode does not change.
-- At fit in page mode: a double-tap on a cell starts guided mode at that cell. The point is mapped through the camera and tested against each cell's mask; where cells overlap, the first in reading order wins. Off every cell, nothing happens. A book that cannot be guided does nothing.
-- At fit in guided mode: a double-tap inside the current cell's mask switches to page mode on that cell's page, at the normal page fit. Outside it, nothing happens.
+- Zoomed in, in either mode: a double-tap anywhere eases back to the mode's fit (the page fit, or the current cell's fit) over `modeSwitchMs`. The mode does not change. `Reader.resetZoom()` stays instant.
+- At fit in page mode: a double-tap on a cell starts guided mode at that cell, animated (see "Mode switches" above). The point is mapped through the camera and tested against each cell's mask; where cells overlap, the first in reading order wins. Off every cell, nothing happens. A book that cannot be guided does nothing.
+- At fit in guided mode: a double-tap inside the current cell's mask switches to page mode on that cell's page, at the normal page fit, animated. Outside it, nothing happens.
 - While a transition runs, a double-tap is ignored.
 
 The cost is a delay: a tap where `doubleTapTarget` is true (anywhere over a cell, including the next and previous zones) is held for `delay` ms in case a second tap follows, then acts as a plain tap. Taps where it is false, such as off every cell, stay instant. Pass `doubleTap: { enabled: false }` or `{ delay: 0 }` to make every tap instant and turn double-tap off, or a shorter `delay` to trade reliability for speed. Like `tapZones`, the option is fixed while attached. Browser double-tap zoom is a separate thing: the element's `touch-action` already stops it, and the viewer's CSS sets `touch-action: manipulation` on the page.
@@ -261,7 +274,7 @@ The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a 
 
 Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. A cell that cannot be played is skipped, as the spec says for invalid cells (sections 6.2 and 9.2): a polygon with fewer than 3 distinct points, or a cell whose box has no width and no height. "Distinct" follows `alignPolygons`: points closer than 1e-9 of the outline's larger side count as one. A collinear polygon with 3 distinct points is kept. The `showFullPage` rules then apply to the cells that remain, `cellIndex` stays the index in the view's original `cells`, and a view whose cells are all skipped gives one full-view step. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
 
-The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms by default). There is no player option for it.
+The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms by default). Mode switches have their own duration, `Reader`'s `modeSwitchMs`, not this.
 
 ### Methods
 
@@ -370,7 +383,7 @@ pnpm --filter @cellwalker/viewer dev
 
 Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same network, start the server with `pnpm --filter @cellwalker/viewer dev --host` and use the computer's address.
 
-The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes; double-tap a cell to switch between guided and page mode, or to return to the fit when zoomed. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), draw the zones over the page, and turn double-tap off or change its delay. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
+The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes; double-tap a cell to switch between guided and page mode (animated, unless the system asks for reduced motion), or to return to the fit when zoomed. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), draw the zones over the page, and turn double-tap off or change its delay. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
 
 Run benchmark plays up to 60 transitions from the first step and then shows a text report: content, canvas size and pixel ratio, frame count, average fps, median, 95th percentile and worst frame time, the display refresh rate, dropped frames, and the user agent. Copy puts it on the clipboard. A frame counts as dropped when its interval is longer than 1.5 refresh intervals, and each such frame counts as the intervals it missed.
 

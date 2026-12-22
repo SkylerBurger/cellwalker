@@ -13,6 +13,8 @@ import {
   stepFrame,
   type ViewTransform,
 } from "./index.js";
+import { pageSliceStep } from "./mode-position.js";
+import { buildSteps } from "./steps.js";
 
 const rect = (i: number) => ({
   type: "rect",
@@ -1242,6 +1244,93 @@ describe("zoom", () => {
     expect(h.last().camera).toEqual(fitOf(h, 0));
   });
 
+  describe("resetZoom with a duration", () => {
+    const zoomedHarness = async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await flush();
+      h.player.zoomAt(100, 300, 3);
+      h.events.length = 0;
+      return h;
+    };
+
+    it("eases from the zoomed camera to the fit, with no step event", async () => {
+      const h = await zoomedHarness();
+      const zoomed = h.last().camera;
+      const fit = fitOf(h, 0);
+      h.player.resetZoom(300);
+      expect(h.player.zoom).toBe(1);
+      expect(h.types()).toEqual(["zoom", "camera-moving"]);
+      expect(h.last().camera.zoom).toBeCloseTo(zoomed.zoom, 4);
+      expect(h.last().camera.center[0]).toBeCloseTo(zoomed.center[0], 4);
+      h.advance(150);
+      const mid = h.last().camera;
+      expect(mid.zoom).toBeLessThan(zoomed.zoom);
+      expect(mid.zoom).toBeGreaterThan(fit.zoom);
+      h.runFrames();
+      expectClose(h.last().camera, fit);
+      expect(h.types()).toEqual(["zoom", "camera-moving", "camera-settled"]);
+      expect(h.steps()).toEqual([]);
+      expect(h.player.index).toBe(0);
+      expect(h.scheduled.size).toBe(0);
+    });
+
+    it("is instant with no duration or 0, and a no-op when not zoomed", async () => {
+      for (const reset of [
+        (p: Player) => p.resetZoom(),
+        (p: Player) => p.resetZoom(0),
+      ]) {
+        const h = await zoomedHarness();
+        reset(h.player);
+        expect(h.last().camera).toEqual(fitOf(h, 0));
+        expect(h.scheduled.size).toBe(0);
+        expect(h.types()).toEqual(["zoom", "camera-settled"]);
+      }
+      const h = await zoomedHarness();
+      h.player.resetZoom(0);
+      h.events.length = 0;
+      h.player.resetZoom(300);
+      expect(h.types()).toEqual([]);
+      expect(h.scheduled.size).toBe(0);
+    });
+
+    it("retargets from the frame in flight on next()", async () => {
+      const h = await zoomedHarness();
+      h.player.resetZoom(300);
+      h.advance(150);
+      const mid = h.last().camera;
+      h.player.next();
+      expect(h.steps()).toEqual([1]);
+      expectClose(h.last().camera, mid);
+      h.runFrames();
+      expectClose(h.last().camera, fitOf(h, 1));
+    });
+
+    it("eases to the fit of the slice when resting on an exitTo", async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await h.load();
+      const to = pageSliceStep(
+        buildSteps(makeWalkthrough())[0]!.view,
+        file(0),
+      )!;
+      await h.player.exitTo(to, 0);
+      h.player.zoomAt(100, 300, 3);
+      h.events.length = 0;
+      h.player.resetZoom(300);
+      h.advance(100);
+      expect(h.last().camera.zoom).toBeGreaterThan(
+        stepFrame(to, { width: 400, height: 800 }).camera.zoom,
+      );
+      h.runFrames();
+      expectClose(
+        h.last().camera,
+        stepFrame(to, { width: 400, height: 800 }).camera,
+      );
+      expect(h.steps()).toEqual([]);
+    });
+  });
+
   it("is reset on next, previous and goTo, and the transition starts from the zoomed camera", async () => {
     for (const move of [(p: Player) => p.next(), (p: Player) => p.goTo(2)]) {
       const h = harness({ auto: true });
@@ -1479,4 +1568,252 @@ describe("restingTransform and camera events", () => {
     }
     expect(h.player.steps).toBe(before);
   });
+});
+
+describe("enterFrom and exitTo", () => {
+  /** A full-page slice of view `v`, as the Reader would pass. */
+  const slice = (v: number) => {
+    const view =
+      buildSteps(makeWalkthrough())[v * 2 - (v > 1 ? v - 1 : 0)]!.view;
+    return pageSliceStep(view, file(v))!;
+  };
+  const viewport = { width: 400, height: 800 };
+  const fit = (step: Parameters<typeof stepFrame>[0]) =>
+    stepFrame(step, viewport);
+
+  it("draws the from-step first and reaches the start step", async () => {
+    const from = slice(1);
+    const h = harness({
+      auto: true,
+      startIndex: 0,
+      enterFrom: { step: from, durationMs: 400 },
+    });
+    h.player.resize(400, 800, 1);
+    await h.load();
+    await h.load();
+    await h.load();
+    const start = h.player.steps[0]!;
+    expect(h.steps()).toEqual([0]);
+    expect(h.player.index).toBe(0);
+    expect(h.scheduled.size).toBe(1);
+    expectClose(h.last().camera, fit(from).camera);
+    expectClose(h.last().mask, fit(from).mask);
+    h.advance(200);
+    const mid = h.last();
+    expect(mid.camera.zoom).toBeGreaterThan(
+      Math.min(fit(from).camera.zoom, fit(start).camera.zoom) - 1e-9,
+    );
+    expect(mid.camera.zoom).not.toBeCloseTo(fit(from).camera.zoom, 6);
+    expect(mid.camera.zoom).not.toBeCloseTo(fit(start).camera.zoom, 6);
+    h.advance(200);
+    expect(h.scheduled.size).toBe(0);
+    expectClose(h.last().camera, fit(start).camera);
+    expectClose(h.last().mask, fit(start).mask);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("starts from fromCamera instead of the from-step's fit", async () => {
+    const from = slice(1);
+    const fromCamera = {
+      center: [0.1, 0.3] as const,
+      zoom: fit(from).camera.zoom * 2,
+    };
+    const h = harness({
+      auto: true,
+      startIndex: 0,
+      enterFrom: { step: from, durationMs: 400, fromCamera },
+    });
+    h.player.resize(400, 800, 1);
+    await h.load();
+    await h.load();
+    await h.load();
+    expectClose(h.last().camera, fromCamera);
+    h.advance(400);
+    expectClose(h.last().camera, fit(h.player.steps[0]!).camera);
+  });
+
+  it("shows the first step at once if the walkthrough is replaced before it shows", async () => {
+    const h = harness({
+      auto: true,
+      startIndex: 0,
+      enterFrom: { step: slice(1), durationMs: 400 },
+    });
+    h.player.resize(400, 800, 1);
+    h.player.replaceWalkthrough(makeWalkthrough(), 0);
+    await h.load();
+    await h.load();
+    await h.load();
+    expect(h.steps()).toEqual([0]);
+    expect(h.scheduled.size).toBe(0);
+    expectClose(h.last().camera, fit(h.player.steps[0]!).camera);
+  });
+
+  it("waits for the pages of the from-step too", async () => {
+    const h = harness({
+      startIndex: 0,
+      enterFrom: { step: slice(1), durationMs: 400 },
+    });
+    h.player.resize(400, 800, 1);
+    await h.load(file(0));
+    await h.load(file(0));
+    expect(h.steps()).toEqual([]);
+    expect(h.player.loading).toBe(true);
+    await h.load();
+    await h.load();
+    expect(h.steps()).toEqual([0]);
+    expect(h.scheduled.size).toBe(1);
+  });
+
+  it("opens without a transition if the from-step's pages fail", async () => {
+    const h = harness({ enterFrom: { step: slice(1), durationMs: 400 } });
+    h.player.resize(400, 800, 1);
+    await h.load(file(0));
+    await h.fail(file(1));
+    await h.load();
+    expect(h.steps()).toEqual([0]);
+    expect(h.errors()).toEqual([]);
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("starts as usual with an enterFrom duration of 0", async () => {
+    const plain = harness({ auto: true });
+    await start(plain);
+    const h = harness({
+      auto: true,
+      enterFrom: { step: slice(1), durationMs: 0 },
+    });
+    await start(h);
+    expect(h.types()).toEqual(plain.types());
+    expect(h.scheduled.size).toBe(0);
+    expectClose(h.last().camera, plain.last().camera);
+    expectClose(h.last().mask, plain.last().mask);
+  });
+
+  it("retargets from the frame in flight on next()", async () => {
+    const from = slice(1);
+    const h = harness({
+      auto: true,
+      enterFrom: { step: from, durationMs: 400 },
+    });
+    await start(h);
+    await h.load();
+    h.advance(200);
+    const mid = h.last();
+    h.player.next();
+    expect(h.steps()).toEqual([0, 1]);
+    expectClose(h.last().camera, mid.camera);
+    h.runFrames();
+    expectClose(h.last().camera, fit(h.player.steps[1]!).camera);
+  });
+
+  it("exitTo resolves true after the duration, resting on the slice", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await h.load();
+    h.events.length = 0;
+    const to = slice(0);
+    let result: boolean | undefined;
+    void h.player.exitTo(to, 300).then((r) => (result = r));
+    await h.load();
+    expect(result).toBeUndefined();
+    h.advance(150);
+    expect(result).toBeUndefined();
+    h.advance(150);
+    await h.load();
+    expect(result).toBe(true);
+    expectClose(h.last(), fit(to));
+    expect(h.steps()).toEqual([]);
+    expect(h.player.index).toBe(0);
+    expect(h.scheduled.size).toBe(0);
+    // Terminal state: next() moves on from the slice.
+    h.player.next();
+    expect(h.steps()).toEqual([1]);
+  });
+
+  it("goTo of the step left transitions back from the slice", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await h.player.exitTo(slice(0), 0);
+    h.player.goTo(0);
+    expect(h.steps()).toEqual([0, 0]);
+    expect(h.scheduled.size).toBe(1);
+  });
+
+  it("exitTo resolves false when superseded by next()", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    let result: boolean | undefined;
+    void h.player.exitTo(slice(0), 300).then((r) => (result = r));
+    h.advance(100);
+    h.player.next();
+    await h.load();
+    expect(result).toBe(false);
+    h.runFrames();
+    expectClose(h.last().camera, fit(h.player.steps[1]!).camera);
+  });
+
+  it("exitTo resolves false when superseded by another exitTo", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    const first = h.player.exitTo(slice(0), 300);
+    h.advance(100);
+    const second = h.player.exitTo(slice(0), 300);
+    expect(await first).toBe(false);
+    h.runFrames();
+    expect(await second).toBe(true);
+  });
+
+  it("exitTo resolves false when the player is destroyed", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    const exit = h.player.exitTo(slice(0), 300);
+    h.player.destroy();
+    expect(await exit).toBe(false);
+    expect(await h.player.exitTo(slice(0), 0)).toBe(false);
+  });
+
+  it("exitTo from a zoomed camera starts at the zoomed camera", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    h.player.zoomAt(200, 400, 2);
+    const zoomed = h.last().camera;
+    const exit = h.player.exitTo(slice(0), 300);
+    expectClose(h.last().camera, zoomed);
+    expect(h.player.zoom).toBe(1);
+    h.runFrames();
+    expect(await exit).toBe(true);
+  });
+
+  it("exitTo with 0 resolves true at once", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    const to = slice(0);
+    expect(await h.player.exitTo(to, 0)).toBe(true);
+    expectClose(h.last(), fit(to));
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it.each([300, 0])(
+    "keeps the pages of a far slice while resting on it (%i ms)",
+    async (durationMs) => {
+      const h = harness({ auto: true });
+      await start(h);
+      await h.load();
+      // The last view: far from the one shown, so its pages are not planned.
+      const view = buildSteps(makeWalkthrough()).at(-1)!.view;
+      const name = file(3);
+      const to = pageSliceStep(view, name)!;
+      const exit = h.player.exitTo(to, durationMs);
+      await h.load();
+      h.runFrames();
+      expect(await exit).toBe(true);
+      await h.load();
+      h.runFrames();
+      await h.load();
+      expect(h.open(name)).toBeGreaterThan(0);
+      expectClose(h.last(), fit(to));
+      expect(h.last().layers.map((l) => l.view.files)).toEqual([to.view.files]);
+      expect(h.violations).toEqual([]);
+    },
+  );
 });

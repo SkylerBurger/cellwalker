@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { parseWalkthrough } from "@cellwalker/format";
 import {
+  mapSliceCamera,
   pageLanding,
+  pageSliceStep,
   stepLanding,
   stepPage,
   suggestPageMode,
 } from "./mode-position.js";
 import { buildSteps, type Step } from "./steps.js";
+import { buildPageWalkthrough } from "./page-walkthrough.js";
+import { stepFrame } from "./transition.js";
 
 const rect = (x: number, y = 0.2) => ({
   shape: { type: "rect", x, y, w: 0.1, h: 0.1 },
@@ -127,5 +131,128 @@ describe("stepLanding", () => {
   });
   it("is null with no steps", () => {
     expect(stepLanding("p0", files, [])).toBeNull();
+  });
+});
+
+describe("pageSliceStep", () => {
+  const viewport = { width: 800, height: 600 };
+  const viewOf = (all: Step[], files: string[]) =>
+    all.find((s) => s.view.files.join() === files.join())!.view;
+
+  it("is the whole view for a single page, like its full step", () => {
+    const all = steps();
+    const view = viewOf(all, ["p3"]);
+    const full = all.find((s) => s.view === view)!;
+    const slice = pageSliceStep(view, "p3")!;
+    expect(slice.view).toBe(view);
+    expect(slice.kind).toBe("full");
+    expect(slice.cellIndex).toBeNull();
+    expect(slice.bounds).toEqual(full.bounds);
+    expect(slice.mask).toEqual(full.mask);
+  });
+
+  it("is each page's half of a spread", () => {
+    const view = viewOf(steps(), ["p1", "p2"]);
+    expect(pageSliceStep(view, "p1")!.bounds).toEqual({
+      x: 0,
+      y: 0,
+      w: 0.5,
+      h: 1,
+    });
+    const right = pageSliceStep(view, "p2")!;
+    expect(right.bounds).toEqual({ x: 0.5, y: 0, w: 0.5, h: 1 });
+    expect(right.mask).toEqual([
+      [0.5, 0],
+      [1, 0],
+      [1, 1],
+      [0.5, 1],
+    ]);
+  });
+
+  it("follows a right-to-left layout", () => {
+    const view = viewOf(steps("rtl"), ["p1", "p2"]);
+    expect(pageSliceStep(view, "p1")!.bounds.x).toBe(0.5);
+    expect(pageSliceStep(view, "p2")!.bounds.x).toBe(0);
+  });
+
+  it("is null for a file not in the view", () => {
+    const view = viewOf(steps(), ["p1", "p2"]);
+    expect(pageSliceStep(view, "p3")).toBeNull();
+  });
+
+  it("takes background and duration from options", () => {
+    const view = viewOf(steps(), ["p3"]);
+    const slice = pageSliceStep(view, "p3", {
+      background: "#112233",
+      transitionMs: 90,
+    })!;
+    expect(slice.background).toBe("#112233");
+    expect(slice.transitionMs).toBe(90);
+  });
+
+  it("frames a page as the page-mode player does", () => {
+    for (const direction of ["ltr", "rtl"] as const) {
+      const all = steps(direction);
+      const view = viewOf(all, ["p1", "p2"]);
+      const pageMode = buildSteps(
+        buildPageWalkthrough(
+          files.map((file) => ({ file, width: 1000, height: 2000 })),
+          { readingDirection: direction },
+        ),
+      );
+      for (const file of ["p1", "p2"]) {
+        const slice = pageSliceStep(view, file)!;
+        const guided = stepFrame(slice, viewport);
+        const alone = stepFrame(
+          pageMode.find((s) => s.view.files[0] === file)!,
+          viewport,
+        );
+        const { offsetX } = view.layout.pages[view.files.indexOf(file)]!;
+        expect(guided.camera.zoom).toBeCloseTo(alone.camera.zoom, 9);
+        expect(guided.camera.center[0] - offsetX).toBeCloseTo(
+          alone.camera.center[0],
+          9,
+        );
+        expect(guided.camera.center[1]).toBeCloseTo(alone.camera.center[1], 9);
+        expect(guided.background).toBe(alone.background);
+      }
+    }
+  });
+});
+
+describe("mapSliceCamera", () => {
+  const viewOf = (all: Step[], files: string[]) =>
+    all.find((s) => s.view.files.join() === files.join())!.view;
+
+  it("shifts the centre by the page's offset in the other view, keeping the zoom", () => {
+    const page = viewOf(steps(), ["p3"]);
+    const spread = viewOf(steps(), ["p1", "p2"]);
+    // p2 is at 0 in a view of its own, and at 0.5 in the spread.
+    const alone = pageSliceStep(page, "p3")!;
+    const right = pageSliceStep(spread, "p2")!;
+    const camera = { center: [0.2, 0.4] as const, zoom: 700 };
+    expect(mapSliceCamera(camera, alone, right)).toEqual({
+      center: [0.7, 0.4],
+      zoom: 700,
+    });
+    expect(mapSliceCamera(camera, right, alone)).toEqual({
+      center: [-0.3, 0.4],
+      zoom: 700,
+    });
+  });
+
+  it("is the same camera when the offsets are equal", () => {
+    const view = viewOf(steps(), ["p3"]);
+    const slice = pageSliceStep(view, "p3")!;
+    const camera = { center: [0.3, 0.6] as const, zoom: 2 };
+    expect(mapSliceCamera(camera, slice, slice)).toEqual(camera);
+  });
+
+  it("is null if the slices differ in size", () => {
+    const all = steps();
+    const a = pageSliceStep(viewOf(all, ["p3"]), "p3")!;
+    const wide = all.find((s) => s.view.files.length === 2)!;
+    const b = { ...a, bounds: { ...a.bounds, w: wide.bounds.w } };
+    expect(mapSliceCamera({ center: [0, 0], zoom: 1 }, a, b)).toBeNull();
   });
 });

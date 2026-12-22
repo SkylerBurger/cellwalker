@@ -71,7 +71,8 @@ function hideLoading(): void {
 }
 
 function updateToolbar(): void {
-  const mode = reader.mode;
+  // The toggle follows where the reader is heading, so it can reverse a switch.
+  const mode = reader.targetMode;
   modeButton.hidden = mode === null || !showModeToggle(reader.canGuide);
   if (mode !== null) modeButton.textContent = modeToggleLabel(mode);
   position.textContent = formatPosition(reader.index, reader.stepCount);
@@ -127,6 +128,15 @@ const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
 let latestBook: object | null = null;
 
 const reader = new Reader({ canvas, onEvent });
+
+/** Mode switches animate unless the user prefers reduced motion (0 = a cut). */
+const modeSwitchDefaultMs = reader.modeSwitchMs;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const applyReducedMotion = (): void => {
+  reader.modeSwitchMs = reducedMotion.matches ? 0 : modeSwitchDefaultMs;
+};
+applyReducedMotion();
+reducedMotion.addEventListener("change", applyReducedMotion);
 
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
@@ -185,7 +195,11 @@ attachInput(canvas, reader, {
 });
 
 modeButton.addEventListener("click", () => {
-  if (reader.mode !== null) void reader.setMode(otherMode(reader.mode));
+  const target = reader.targetMode;
+  if (target === null) return;
+  void reader.setMode(otherMode(target));
+  // targetMode already says where it heads; the mode event covers the end.
+  updateToolbar();
 });
 
 const chooseFile = (): void => fileInput.click();

@@ -61,6 +61,11 @@ export interface StartOptions extends MotionOptions {
    * running transition.
    */
   fromCamera?: Camera;
+  /**
+   * How long the transition lasts, in ms; 0 or less makes it done at once.
+   * Default: the target step's own `transitionMs`.
+   */
+  durationMs?: number;
 }
 
 /** A transition that is running, and how far it has got. */
@@ -201,7 +206,7 @@ export function startTransition(
   const { from: fromMask, to: toMask } = alignPolygons(start.mask, to.mask);
   return {
     target: to,
-    durationMs: to.transitionMs,
+    durationMs: options.durationMs ?? to.transitionMs,
     viewport: { width: viewport.width, height: viewport.height },
     easing,
     padding,
