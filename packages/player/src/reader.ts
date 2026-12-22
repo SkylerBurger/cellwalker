@@ -9,6 +9,7 @@ import { CanvasRenderer } from "./canvas-renderer.js";
 import { HoldingRenderer } from "./holding-renderer.js";
 import {
   pageLanding,
+  pageSliceStep,
   stepLanding,
   stepPage,
   suggestPageMode,
@@ -142,6 +143,34 @@ export interface ReaderOptions extends Pick<
    * reads them first, with `measuring` events, whatever this is set to.
    */
   measureAtLoad?: boolean;
+  /**
+   * How long a switch between guided and page mode animates, in ms: the camera
+   * moves between the step and the full page, instead of cutting. Default:
+   * 400. 0 cuts at once. A value that is negative or not finite counts as 0.
+   * Can be changed later with `Reader.modeSwitchMs`; the host would pass 0
+   * for a reader who prefers reduced motion.
+   */
+  modeSwitchMs?: number;
+}
+
+/** The default of `ReaderOptions.modeSwitchMs`. */
+const DEFAULT_MODE_SWITCH_MS = 400;
+
+/**
+ * A move asked of the reader during an animated exit from guided mode. A
+ * goTo index is a guided step index, translated to a page when replayed.
+ */
+type BufferedMove =
+  { type: "next" } | { type: "prev" } | { type: "goTo"; index: number };
+
+/** An animated guided-to-page switch waiting for the camera to arrive. */
+interface Exit {
+  /** Moves asked meanwhile, to apply to the page player once it exists. */
+  moves: BufferedMove[];
+}
+
+function switchMs(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /** Page sizes read at once; headers are small, so a few in flight are enough. */
@@ -277,6 +306,9 @@ export class Reader {
   private readonly rendererOption: Renderer | undefined;
   private readonly decodeWhole: (blob: Blob) => Promise<MeasuredImage>;
   private readonly measureAtLoad: boolean;
+  private modeSwitchMsValue: number;
+  /** Set while the guided player animates away to the page. */
+  private exiting: Exit | null = null;
   /** One renderer for all players, so a switch can keep the picture. */
   private heldRenderer: HoldingRenderer | undefined;
   private open: OpenBook | null = null;
@@ -293,13 +325,33 @@ export class Reader {
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
-    const { onEvent, renderer, decodeWhole, measureAtLoad, ...playerOptions } =
-      options;
+    const {
+      onEvent,
+      renderer,
+      decodeWhole,
+      measureAtLoad,
+      modeSwitchMs,
+      ...playerOptions
+    } = options;
     this.onEvent = onEvent;
     this.decodeWhole = decodeWhole ?? ((blob) => createImageBitmap(blob));
     this.measureAtLoad = measureAtLoad ?? true;
+    this.modeSwitchMsValue = switchMs(modeSwitchMs ?? DEFAULT_MODE_SWITCH_MS);
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
+  }
+
+  /**
+   * How long a mode switch animates, in ms; 0 is a cut. A value that is
+   * negative or not finite is stored as 0 (no error, as the player treats a
+   * duration of 0 or less). Takes effect from the next switch.
+   */
+  get modeSwitchMs(): number {
+    return this.modeSwitchMsValue;
+  }
+
+  set modeSwitchMs(value: number) {
+    this.modeSwitchMsValue = switchMs(value);
   }
 
   /** The mode of the open book; null when there is none. */
@@ -380,6 +432,7 @@ export class Reader {
     if (this.destroyed || !open || this.modeValue === null) return;
     if (mode === this.modeValue) {
       this.switchCount++;
+      this.reverseExit();
       return;
     }
     if (mode === "guided" && open.steps.length === 0) return;
@@ -461,17 +514,40 @@ export class Reader {
     });
   }
 
+  /**
+   * During an animated switch to page mode the moves are kept, not sent to the
+   * guided player (that would cancel the animation), and are applied to the
+   * page player as soon as it exists, in order, as page-mode moves.
+   */
   next(): void {
-    this.player?.next();
+    if (this.exiting) this.exiting.moves.push({ type: "next" });
+    else this.player?.next();
   }
 
   prev(): void {
-    this.player?.previous();
+    if (this.exiting) this.exiting.moves.push({ type: "prev" });
+    else this.player?.previous();
   }
 
-  /** @throws RangeError if `stepIndex` is not a step index of the open book. */
+  /**
+   * @throws RangeError if `stepIndex` is not a step index of the open book.
+   *   During an animated switch to page mode the index is a guided step index;
+   *   it is applied to the page player as the page of that step (dropped if
+   *   that page is skipped and has no landing).
+   */
   goTo(stepIndex: number): void {
-    this.player?.goTo(stepIndex);
+    if (this.exiting) {
+      if (
+        !Number.isInteger(stepIndex) ||
+        stepIndex < 0 ||
+        stepIndex >= this.stepCountValue
+      ) {
+        throw new RangeError("index is not a step index");
+      }
+      this.exiting.moves.push({ type: "goTo", index: stepIndex });
+    } else {
+      this.player?.goTo(stepIndex);
+    }
   }
 
   /** As `Player.restingTransform`. Null with no player. */
@@ -504,6 +580,8 @@ export class Reader {
     open.walkthrough = walkthrough;
     open.steps = steps;
     open.departure = undefined;
+    // The player ends an animation away from its steps; the switch stops.
+    this.exiting = null;
     if (this.modeValue !== "guided") return;
     this.stepCountValue = steps.length;
     this.player?.replaceWalkthrough(walkthrough, stepIndex);
@@ -591,6 +669,7 @@ export class Reader {
   private reset(out: Delivery | null): void {
     this.dropPlayer(out);
     this.player = null;
+    this.exiting = null;
     this.open = null;
     this.modeValue = null;
     this.stepCountValue = 0;
@@ -723,9 +802,69 @@ export class Reader {
     );
     if (index === null) return;
     open.departure = { step, page: usable[index]! };
+    const exit = await this.animateExit(open, usable[index]!, live);
+    if (exit === false) return;
+    // With an animation, the mode event comes at the swap, when the camera has
+    // reached the page; until then the reader is still in guided mode.
     const player = this.enter(open, "page", index, true, out);
     out.emit({ type: "mode", mode: "page", stepCount: this.stepCountValue });
     this.finish(player, out);
+    if (exit && player && this.player === player) {
+      for (const move of exit.moves) {
+        if (move.type === "next") player.next();
+        else if (move.type === "prev") player.previous();
+        else {
+          // The host still counted guided steps when this was asked, so it
+          // lands on that step's page, as the switch itself does.
+          const to = pageLanding(
+            stepPage(open.steps[move.index]!),
+            open.source.pages.map((p) => p.path),
+            usable,
+          );
+          if (to !== null) player.goTo(to);
+        }
+      }
+    }
+  }
+
+  /**
+   * Animates the guided player to the full page `file`. Returns the moves
+   * asked meanwhile if it arrived, null if there was nothing to animate (the
+   * switch is a cut), false if the switch must stop: it was superseded or
+   * cancelled, so nothing is swapped and the buffered moves are dropped.
+   */
+  private async animateExit(
+    open: OpenBook,
+    file: string,
+    live: () => boolean,
+  ): Promise<Exit | null | false> {
+    const { player } = this;
+    const ms = this.modeSwitchMsValue;
+    const view =
+      player && this.modeValue === "guided"
+        ? open.steps[this.place]?.view
+        : undefined;
+    const slice = ms > 0 && view ? pageSliceStep(view, file) : null;
+    if (!player || !slice) return null;
+    // A switch that replaces one still animating keeps the moves it gathered.
+    const exit: Exit = { moves: this.exiting?.moves ?? [] };
+    this.exiting = exit;
+    const reached = await player.exitTo(slice, ms);
+    if (this.exiting === exit) this.exiting = null;
+    return reached && live() ? exit : false;
+  }
+
+  /**
+   * A switch to page mode that is animating away is turned back: the guided
+   * player returns to the step it left, and the moves kept meanwhile are
+   * dropped, as they were meant for a page the reader no longer goes to. Their
+   * target would be the guided player now, where the reader can ask again.
+   */
+  private reverseExit(): void {
+    if (!this.exiting) return;
+    this.exiting = null;
+    const { player } = this;
+    if (player && player.index !== null) player.goTo(player.index);
   }
 
   private async switchToGuided(open: OpenBook, out: Delivery): Promise<void> {
@@ -751,7 +890,24 @@ export class Reader {
   }
 
   private enterGuided(open: OpenBook, step: number, out: Delivery): void {
-    const player = this.enter(open, "guided", step, true, out);
+    // From page mode, the camera starts on the page shown and moves to the
+    // step; the page is a full-page step of the guided view it is in.
+    const ms = this.modeSwitchMsValue;
+    const file =
+      this.modeValue === "page"
+        ? open.pageSizes?.usable[this.place]?.file
+        : undefined;
+    const view = open.steps[step]?.view;
+    const slice =
+      ms > 0 && file !== undefined && view ? pageSliceStep(view, file) : null;
+    const player = this.enter(
+      open,
+      "guided",
+      step,
+      true,
+      out,
+      slice ? { step: slice, durationMs: ms } : undefined,
+    );
     out.emit({ type: "mode", mode: "guided", stepCount: this.stepCountValue });
     this.finish(player, out);
   }
@@ -885,6 +1041,7 @@ export class Reader {
     startIndex: number,
     hold: boolean,
     out: Delivery,
+    enterFrom?: { step: Step; durationMs: number },
   ): Player | null {
     const guided = mode === "guided";
     const pages = open.pageSizes?.usable ?? [];
@@ -907,6 +1064,7 @@ export class Reader {
       source: { readPage: (path) => open.source.readPage(path) },
       missingFiles: guided ? open.missingFiles : undefined,
       startIndex,
+      enterFrom,
       onEvent: (event) => {
         if (this.player !== player) return;
         // Nothing shown and nothing left to try: the held picture of the other
