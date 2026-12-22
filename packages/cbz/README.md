@@ -90,15 +90,19 @@ a readable ZIP.
   `invalid-walkthrough`. Besides the structure, it requires every view page to
   be listed in `pages`, unique `pages[].file`, and unique ids across views and
   cells.
-- Unless `fingerprints` is `false`, it recomputes `sha256` for every page in
-  `walkthrough.pages` with `hashPage`, one page at a time, on a copy; a page
-  whose file is not in the CBZ is kept as it is (its existing `sha256`, if any,
-  untouched). The argument is not mutated. With `fingerprints: false` the walkthrough is
-  written as given.
+- Unless `fingerprints` is `false`, it recomputes `sha256` for every file listed
+  in `walkthrough.pages`, one at a time, on a copy. This includes files that are
+  not in `pages`, such as `.bmp` images. The argument is not mutated. Exceptions:
+  - A file larger than `maxPageBytes`, or a non-page file that cannot be read
+    (encrypted or corrupt), is written without `sha256`. Any existing value is
+    dropped, because it cannot be checked.
+  - A file that is not in the CBZ, or the root `walkthrough.json` itself, is
+    kept as it is (its existing `sha256`, if any, untouched).
+- With `fingerprints: false` the walkthrough is written as given.
 - Resolves a `Blob`; a streaming output is not offered yet.
-- Rejects with `closed`, `invalid-walkthrough`, the `hashPage` codes for a present page (such as
-  `unsupported-page`), or `write-failed` if building the archive
-  fails. Do not call `close()` while a write is in progress.
+- Rejects with `closed`, `invalid-walkthrough`, `unsupported-page` or
+  `corrupt-page` for a page that cannot be read, or `write-failed` if building
+  the archive fails. Do not call `close()` while a write is in progress.
 
 `WriteWalkthroughOptions`:
 
