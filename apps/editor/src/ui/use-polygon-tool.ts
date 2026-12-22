@@ -20,6 +20,7 @@ import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
 import { setPolygonDraftCloser } from "./polygon-draft-state.js";
+import { listenForShift } from "./shift-key.js";
 
 interface Draft {
   /** The view the points were placed in. */
@@ -31,6 +32,8 @@ export interface PolygonPreview {
   points: readonly Point[];
   /** The pointer in view coordinates, or null before it has moved. */
   hover: Point | null;
+  /** Shift is held: the next point lines up with the last one. */
+  lock: boolean;
 }
 
 export interface PolygonTool {
@@ -56,6 +59,8 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   const viewObject = useEditor((s) => s.walkthrough?.views[s.selectedView]);
   const [storedDraft, setStored] = useState<Draft | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
+  const [lock, setLock] = useState(false);
+  useEffect(() => listenForShift(setLock), []);
 
   // Drop the draft when the tool, view, view contents or book change
   // (adjusting state during render, not in an effect).
@@ -140,8 +145,10 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
         viewWidth,
         viewUnits(CLOSE_PX, zoom),
         viewUnits(1, zoom),
+        event.shiftKey,
       );
       setHover(p);
+      setLock(event.shiftKey);
       if (result.kind === "add") {
         setStored({ view, points: result.points });
       } else if (result.kind === "close") {
@@ -155,6 +162,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     (event: PointerEvent<HTMLElement>) => {
       if (!draftRef.current) return;
       setHover(viewPoint(event));
+      setLock(event.shiftKey);
     },
     [viewPoint],
   );
@@ -171,7 +179,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   }, []);
 
   return {
-    draft: draft ? { points: draft.points, hover } : null,
+    draft: draft ? { points: draft.points, hover, lock } : null,
     hasDraft,
     undoPoint,
     onPointerDown,
