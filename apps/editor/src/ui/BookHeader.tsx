@@ -3,6 +3,7 @@ import { BookSettings } from "./BookSettings.js";
 import { ImportJsonButton } from "./ImportJsonButton.js";
 import { HelpButton, HistoryButtons } from "./HistoryButtons.js";
 import { OpenButton } from "./OpenButton.js";
+import { PreferencesButton } from "./PreferencesDialog.js";
 import { PreviewButton } from "./PreviewButton.js";
 
 const count = (n: number, one: string, many: string) =>
@@ -42,6 +43,7 @@ export function BookHeader() {
       <button type="button" className="button" onClick={exportJson}>
         Export JSON
       </button>
+      <PreferencesButton />
       <HelpButton />
     </header>
   );

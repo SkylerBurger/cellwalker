@@ -25,6 +25,12 @@ const SIZES: Record<BadgeSize, { radius: number; textSize: number }> = {
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 
+/**
+ * The default fills as `#rrggbb`, for color inputs, which take nothing else.
+ * `selected` repeats `--accent` from index.css.
+ */
+export const DEFAULT_COLOR_SWATCHES = { normal: BLACK, selected: "#2563eb" };
+
 /** WCAG relative luminance of a `#rrggbb` color. */
 function luminance(color: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
