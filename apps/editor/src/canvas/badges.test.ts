@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { badgeAnchor, layoutBadges, type BadgeSlot } from "./badges.js";
+import {
+  DEFAULT_PREFERENCES,
+  type BadgePreferences,
+} from "../state/preferences.js";
+import { badgeFootprint, badgeOuterRadius, badgeStyle } from "./badge-style.js";
+import {
+  BADGE_INSET_PX,
+  badgeAnchor,
+  layoutBadges,
+  type BadgeSlot,
+} from "./badges.js";
 import { shapeOutline } from "./outline.js";
 
 const anchorOf = (shape: Parameters<typeof shapeOutline>[0], w = 2) => {
@@ -99,5 +109,57 @@ describe("layoutBadges", () => {
     const m = layoutBadges([slot(0, 10, 0), slot(1, 0, 0)], 1);
     expect(at(m, 0)).toEqual([10, 0]);
     expect(at(m, 1)).toEqual([30, 0]);
+  });
+});
+
+describe("layoutBadges with drawn badges", () => {
+  const looks: Record<string, Partial<BadgePreferences>> = {
+    default: {},
+    custom: { normalColor: "#ffff00", selectedColor: "#000080" },
+    "selected color only": { selectedColor: "#ffffff" },
+    "high contrast": { highContrast: true },
+  };
+  const cases = (["small", "medium", "large"] as const).flatMap((size) =>
+    Object.entries(looks).map(([name, look]) => ({ size, name, look })),
+  );
+
+  it.each(cases)("never overlaps them: $size, $name", ({ size, look }) => {
+    const preferences = { ...DEFAULT_PREFERENCES.badges, size, ...look };
+    const footprint = badgeFootprint(preferences);
+    const zoom = 2;
+    const slots = [0, 1, 2, 3].map((cell) => ({
+      cell,
+      anchor: [5, 5] as const,
+      width: footprint,
+      height: footprint,
+    }));
+    const positions = layoutBadges(slots, zoom);
+    for (const selectedCell of [0, 1, 2, 3]) {
+      // The painted extent of each badge, in screen pixels.
+      const boxes = [...positions].map(([cell, [x, y]]) => {
+        const style = badgeStyle(preferences, cell === selectedCell);
+        const outer = badgeOuterRadius(style);
+        const centre = BADGE_INSET_PX + style.radius;
+        return {
+          left: x * zoom + centre - outer,
+          right: x * zoom + centre + outer,
+          top: y * zoom + centre - outer,
+          bottom: y * zoom + centre + outer,
+        };
+      });
+      boxes.forEach((a, i) => {
+        // Nothing is painted above or left of the anchor.
+        expect(a.left).toBeGreaterThanOrEqual(5 * zoom);
+        expect(a.top).toBeGreaterThanOrEqual(5 * zoom);
+        for (const b of boxes.slice(i + 1)) {
+          const apart =
+            a.right <= b.left ||
+            b.right <= a.left ||
+            a.bottom <= b.top ||
+            b.bottom <= a.top;
+          expect(apart).toBe(true);
+        }
+      });
+    }
   });
 });

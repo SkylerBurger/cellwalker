@@ -1,0 +1,160 @@
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { DEFAULT_COLOR_SWATCHES } from "../canvas/badge-style.js";
+import { usePreferences } from "../state/app-preferences.js";
+import type { BadgeSize } from "../state/preferences.js";
+import { Modal } from "./Modal.js";
+
+const SIZE_LABELS: Record<BadgeSize, string> = {
+  small: "Small",
+  medium: "Medium",
+  large: "Large",
+};
+
+/** Opens the preferences dialog, and takes focus back when it closes. */
+export function PreferencesButton() {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    // The button is inert until the modal dialog has left the page.
+    flushSync(() => setOpen(false));
+    button.current?.focus();
+  };
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Preferences
+      </button>
+      {open && <PreferencesDialog onClose={close} />}
+    </>
+  );
+}
+
+/** Every change applies at once, so there is nothing to confirm or cancel. */
+function PreferencesDialog({ onClose }: { onClose(): void }) {
+  const badges = usePreferences((s) => s.badges);
+  const updateBadges = usePreferences((s) => s.updateBadges);
+  const sizeName = useId();
+  const noteId = useId();
+  const noteRef = badges.highContrast ? noteId : undefined;
+
+  return (
+    <Modal title="Preferences" onCancel={onClose}>
+      <fieldset className="preference-group">
+        <legend>Cell badges</legend>
+        <label className="setting">
+          <input
+            type="checkbox"
+            checked={badges.visible}
+            onChange={(e) => updateBadges({ visible: e.currentTarget.checked })}
+          />
+          <span>Show cell badges</span>
+        </label>
+        <fieldset className="preference-sizes">
+          <legend>Size</legend>
+          {(Object.keys(SIZE_LABELS) as BadgeSize[]).map((size) => (
+            <label key={size} className="setting">
+              <input
+                type="radio"
+                name={sizeName}
+                checked={badges.size === size}
+                onChange={() => updateBadges({ size })}
+              />
+              <span>{SIZE_LABELS[size]}</span>
+            </label>
+          ))}
+        </fieldset>
+        <label className="setting">
+          <input
+            type="checkbox"
+            checked={badges.highContrast}
+            onChange={(e) =>
+              updateBadges({ highContrast: e.currentTarget.checked })
+            }
+          />
+          <span>High contrast</span>
+        </label>
+        <ColorPreference
+          label="Badge color"
+          color={badges.normalColor}
+          fallback={DEFAULT_COLOR_SWATCHES.normal}
+          disabled={badges.highContrast}
+          describedBy={noteRef}
+          onChange={(normalColor) => updateBadges({ normalColor })}
+        />
+        <ColorPreference
+          label="Selected badge color"
+          color={badges.selectedColor}
+          fallback={DEFAULT_COLOR_SWATCHES.selected}
+          disabled={badges.highContrast}
+          describedBy={noteRef}
+          onChange={(selectedColor) => updateBadges({ selectedColor })}
+        />
+        {badges.highContrast && (
+          <p id={noteId} className="modal-help">
+            High contrast uses its own black and white colors.
+          </p>
+        )}
+      </fieldset>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function ColorPreference({
+  label,
+  color,
+  fallback,
+  disabled,
+  describedBy,
+  onChange,
+}: {
+  label: string;
+  color: string | null;
+  /** Shown while `color` is null; it is not stored. */
+  fallback: string;
+  disabled: boolean;
+  describedBy: string | undefined;
+  onChange(color: string | null): void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="preference-color">
+      <label className="setting">
+        <span>{label}</span>
+        <input
+          ref={input}
+          type="color"
+          value={color ?? fallback}
+          disabled={disabled}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="button"
+        aria-label={`Reset ${label.toLowerCase()}`}
+        aria-describedby={describedBy}
+        disabled={disabled || color === null}
+        onClick={() => {
+          onChange(null);
+          // This button is about to be disabled, which would drop focus.
+          input.current?.focus();
+        }}
+      >
+        Reset
+      </button>
+    </div>
+  );
+}
