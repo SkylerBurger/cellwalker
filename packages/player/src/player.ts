@@ -90,6 +90,17 @@ export interface PlayerOptions {
   decode?: DecodePage;
   /** Default: `performance.now` and `requestAnimationFrame`. */
   clock?: Clock;
+  /**
+   * Opens with a transition into the start step from `step`, shown as settled
+   * (its camera fit, as for any step), over `durationMs`, instead of cutting
+   * to the start step. `step` is usually a synthetic step in one of the
+   * walkthrough's views, such as one from `pageSliceStep`; its pages are
+   * loaded along with the start step's, and the first transition waits for
+   * both. If the pages of `step` fail, the Player opens without a transition.
+   * A `durationMs` of 0 (or less) is the same as leaving this out. Events are
+   * those of an ordinary start.
+   */
+  enterFrom?: { step: Step; durationMs: number };
 }
 
 const browserClock: Clock = {
@@ -155,6 +166,23 @@ export class Player {
   private destroyed = false;
   /** What the host was last told about the camera: moving, or a settled key. */
   private cameraState: string | null = null;
+  /** Until the first step starts: where it transitions in from. */
+  private enterFrom: { step: Step; durationMs: number } | null;
+  /** A synthetic step being moved to, from `exitTo`. */
+  private exit: {
+    step: Step;
+    resolve: (finished: boolean) => void;
+  } | null = null;
+  /**
+   * True after `exitTo` until the next transition into a walkthrough step:
+   * `current` is then the step left, not the one shown or heading for.
+   */
+  private away = false;
+  /**
+   * The synthetic step of `exitTo` while `away`, moved to or resting on, so
+   * its pages stay requested.
+   */
+  private awayStep: Step | null = null;
   private readonly queue: PlayerEvent[] = [];
   private flushing = false;
 
@@ -173,6 +201,8 @@ export class Player {
     this.renderer = options.renderer ?? new CanvasRenderer(options.canvas);
     this.clock = options.clock ?? browserClock;
     this.onEvent = options.onEvent;
+    const entry = options.enterFrom;
+    this.enterFrom = entry && entry.durationMs > 0 ? entry : null;
     this.motionOptions = { easing: options.easing, padding: options.padding };
     this.planOptions = {
       neighbours: options.neighbours,
@@ -333,6 +363,9 @@ export class Player {
       return;
     }
     this.cancelFrame();
+    this.cancelExit();
+    this.away = false;
+    this.awayStep = null;
     this.motion = null;
     // Always tell the host, even if the camera happens to be the same.
     this.cameraState = null;
@@ -386,10 +419,84 @@ export class Player {
     this.setTarget(index, current !== null && index < current ? -1 : 1);
   }
 
+  /**
+   * Moves from what is on screen (the resting step or the frame in flight,
+   * from the zoomed camera if zoomed) to `step`, a synthetic step such as one
+   * from `pageSliceStep`, over `durationMs` (0 or less: at once). Resolves
+   * true when it has been reached. Resolves false if it is superseded first:
+   * by `next`, `previous`, `goTo` (or a `replaceWalkthrough`), by another
+   * `exitTo`, or by `destroy`. The pages of `step` are loaded as needed.
+   *
+   * No `step` event is emitted for `step`; `index` keeps reporting the step
+   * that was left. The Player then rests on `step`, a terminal state meant for
+   * the caller to swap Players. If it is used anyway: `next`, `previous` and
+   * `goTo` transition from `step` to the requested step as usual (`goTo` of
+   * the step left included), and zoom acts on `step`'s fit.
+   *
+   * With nothing shown yet, or no size, there is nothing to animate: it
+   * resolves true at once and the Player shows nothing new.
+   */
+  exitTo(step: Step, durationMs: number): Promise<boolean> {
+    if (this.destroyed) return Promise.resolve(false);
+    this.cancelExit();
+    return new Promise<boolean>((resolve) => {
+      const exit = {
+        step,
+        resolve,
+      };
+      const { viewport } = this;
+      if (this.current === null || !viewport) {
+        resolve(true);
+        return;
+      }
+      // The walk's pending target is dropped: the exit is the destination.
+      this.pending = null;
+      this.away = true;
+      this.awayStep = step;
+      const { motion } = this;
+      const transition = startTransition(
+        motion
+          ? {
+              transition: motion.transition,
+              elapsedMs: this.clock.now() - motion.startedAt,
+            }
+          : this.rest!,
+        step,
+        viewport,
+        {
+          ...this.motionOptions,
+          fromCamera: motion ? undefined : (this.zoomCamera ?? undefined),
+          durationMs,
+        },
+      );
+      this.dropZoom();
+      this.planDirty = true;
+      this.needsDraw = true;
+      if (isDone(transition, 0)) {
+        this.rest = step;
+        this.motion = null;
+        resolve(true);
+      } else {
+        this.exit = exit;
+        this.motion = { transition, startedAt: this.clock.now() };
+      }
+      this.commit();
+    });
+  }
+
+  /** Resolves a running `exitTo` as superseded. */
+  private cancelExit(): void {
+    const { exit } = this;
+    if (!exit) return;
+    this.exit = null;
+    exit.resolve(false);
+  }
+
   /** Cancels the frame and frees the pages. Nothing happens afterwards. */
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.cancelExit();
     this.cancelFrame();
     this.cache.destroy();
     this.queue.length = 0;
@@ -454,7 +561,7 @@ export class Player {
   }
 
   private setTarget(index: number, direction: 1 | -1): void {
-    if (index === this.current) {
+    if (index === this.current && !this.away) {
       this.pending = null;
     } else {
       this.pending = index;
@@ -524,6 +631,11 @@ export class Player {
     if (isDone(motion.transition, this.clock.now() - motion.startedAt)) {
       this.rest = motion.transition.target;
       this.motion = null;
+      if (this.exit && motion.transition.target === this.exit.step) {
+        const { exit } = this;
+        this.exit = null;
+        exit.resolve(true);
+      }
       // The views faded out can be released now.
       this.planDirty = true;
     }
@@ -546,6 +658,19 @@ export class Player {
       const target = this.pending;
       if (target === null) break;
       const { view } = this.stepList[target]!;
+      const entry = this.enterFrom;
+      if (
+        entry &&
+        entry.step.view.files.some((f) => this.cache.status(f) === "failed")
+      ) {
+        // Its frame cannot be drawn: open without the transition.
+        this.enterFrom = null;
+        this.planDirty = true;
+        continue;
+      }
+      const wanted = entry
+        ? [...view.files, ...entry.step.view.files]
+        : view.files;
       const failed = view.files.find((f) => this.cache.status(f) === "failed");
       if (failed !== undefined) {
         this.queue.push({
@@ -555,7 +680,7 @@ export class Player {
           cause: this.cache.error(failed),
         });
         this.skip();
-      } else if (view.files.every((f) => this.cache.status(f) === "ready")) {
+      } else if (wanted.every((f) => this.cache.status(f) === "ready")) {
         this.begin(target);
       } else {
         break;
@@ -595,22 +720,28 @@ export class Player {
   private begin(target: number): void {
     const step = this.stepList[target]!;
     const viewport = this.viewport!;
-    if (this.current === null) {
+    const entry = this.current === null ? this.enterFrom : null;
+    this.enterFrom = null;
+    if (this.current === null && !entry) {
       this.rest = step;
       this.needsDraw = true;
     } else {
+      this.cancelExit();
+      this.away = false;
+      this.awayStep = null;
       const { motion } = this;
       const from = motion
         ? {
             transition: motion.transition,
             elapsedMs: this.clock.now() - motion.startedAt,
           }
-        : this.rest!;
+        : (entry?.step ?? this.rest!);
       // Start from the camera on screen, which may be zoomed.
       const fromCamera = motion ? undefined : (this.zoomCamera ?? undefined);
       const transition = startTransition(from, step, viewport, {
         ...this.motionOptions,
         fromCamera,
+        durationMs: entry?.durationMs,
       });
       this.dropZoom();
       if (isDone(transition, 0)) {
@@ -619,6 +750,8 @@ export class Player {
         this.needsDraw = true;
       } else {
         this.motion = { transition, startedAt: this.clock.now() };
+        // The frame on screen may be the blank one shown while loading.
+        if (entry) this.needsDraw = true;
       }
     }
     this.current = target;
@@ -661,6 +794,18 @@ export class Player {
             // The zoom is of the view shown, not of one still being waited for.
             zoomFactor: this.pending === null ? this.zoom : 1,
           });
+    // The pages of a synthetic step to move from or to, which the steps do not
+    // cover.
+    const extra = this.enterFrom?.step ?? this.awayStep;
+    if (extra && this.viewport) {
+      requests.push(
+        ...planPages([extra], 0, this.viewport, this.pixelRatio, {
+          ...this.planOptions,
+          padding: this.motionOptions.padding,
+          neighbours: 0,
+        }),
+      );
+    }
     this.cache.update(requests, keep);
   }
 
