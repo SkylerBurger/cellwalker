@@ -50,7 +50,18 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
         title={shortcutTitle("Duplicate", "duplicate-cell")}
         onClick={() => duplicateCell(editorStore, row.index)}
       >
-        <span aria-hidden="true">⧉</span>
+        {/* Drawn, not a character: "⧉" is missing from many system fonts. */}
+        <svg
+          aria-hidden="true"
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+        >
+          <path d="M3.5 8.5h-3v-8h8v3" />
+          <rect x="3.5" y="3.5" width="8" height="8" />
+        </svg>
       </button>
       <button
         type="button"
