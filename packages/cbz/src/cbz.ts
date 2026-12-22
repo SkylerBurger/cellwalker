@@ -102,12 +102,15 @@ export interface Cbz {
    * whatever its case, is dropped and replaced by the single lowercase
    * `walkthrough.json`. The walkthrough is validated first (the schema plus the
    * write-side rules: view pages listed in `pages`, unique page files, unique
-   * ids), before any page is read. Unless `options.fingerprints` is `false`, the `sha256` of every
-   * entry in `walkthrough.pages` is recomputed with `hashPage` on a copy, except
-   * entries whose file is not in the CBZ, which are kept as they are (any
-   * existing `sha256` untouched); the argument is never mutated. Rejects with a `CbzError`: `closed`,
-   * `invalid-walkthrough` (nothing is read or written), the `hashPage` codes for a present page
-   * (`unsupported-page`, `page-too-large`, and so on), or `write-failed` if
+   * ids), before any page is read. Unless `options.fingerprints` is `false`,
+   * the `sha256` of every file listed in `walkthrough.pages` is recomputed on a
+   * copy, including files that are not in `pages` (such as `.bmp`); the
+   * argument is never mutated. `sha256` is left out, dropping any existing
+   * value, for a file larger than `maxPageBytes` and for a non-page file that
+   * cannot be read. A listed file that is not in the CBZ, or is the root
+   * `walkthrough.json`, is kept as it is. Rejects with a `CbzError`: `closed`,
+   * `invalid-walkthrough` (nothing is read or written), `unsupported-page` or
+   * `corrupt-page` for a page that cannot be read, or `write-failed` if
    * building the archive fails. Hashing reads through the open reader, so
    * `close()` during a write makes later page reads reject `closed`; calling
    * `close()` while a write is in progress is not supported.
@@ -121,9 +124,9 @@ export interface Cbz {
 
 export interface WriteWalkthroughOptions {
   /**
-   * Recompute the `sha256` of every page the walkthrough lists, overwriting
-   * any existing value. When `false`, the walkthrough is written exactly as
-   * given. Defaults to `true`.
+   * Recompute the `sha256` of every file the walkthrough lists, overwriting
+   * any existing value (see `writeWalkthrough` for when it is left out). When
+   * `false`, the walkthrough is written exactly as given. Defaults to `true`.
    */
   fingerprints?: boolean;
 }
@@ -186,12 +189,17 @@ export async function openCbz(
     throw new CbzError("invalid-zip", "Not a valid ZIP/CBZ file", { cause });
   }
 
-  // Path -> entry lookup for page reads. If two entries share a path, the last wins.
+  // Path -> entry lookups. If two entries share a path, the last wins.
+  // `entriesByPath` holds pages only; `filesByPath` holds every file a written
+  // CBZ keeps (so not the root walkthrough) and is only for `writeWalkthrough`.
   const entriesByPath = new Map<string, Entry>();
+  const filesByPath = new Map<string, FileEntry>();
   for (const entry of entries) {
-    if (!entry.directory && isPagePath(entry.filename)) {
-      entriesByPath.set(entry.filename, entry);
+    if (entry.directory) continue;
+    if (!isWalkthroughPath(entry.filename)) {
+      filesByPath.set(entry.filename, entry);
     }
+    if (isPagePath(entry.filename)) entriesByPath.set(entry.filename, entry);
   }
 
   const pages: CbzPage[] = [...entriesByPath.values()]
@@ -408,12 +416,17 @@ export async function openCbz(
       // Sequential on purpose: hash one page at a time to bound memory.
       const pages: Walkthrough["pages"] = [];
       for (const page of walkthrough.pages) {
-        // A listed page the CBZ lacks is kept as it is (same lookup as hashPage).
-        if (!findPageEntry(page.file)) {
+        const entry = filesByPath.get(page.file);
+        if (!entry) {
+          // Not in the CBZ (or the walkthrough itself): kept as it is.
           pages.push(page);
           continue;
         }
-        pages.push({ ...page, sha256: await hashPage(page.file) });
+        const copy = { ...page };
+        const sha256 = await hashForWrite(page.file, entry);
+        if (sha256 === undefined) delete copy.sha256;
+        else copy.sha256 = sha256;
+        pages.push(copy);
       }
       output = { ...walkthrough, pages };
     }
@@ -455,6 +468,30 @@ export async function openCbz(
 
   async function hashPage(page: CbzPage | string): Promise<string> {
     return sha256Hex(await readPage(page));
+  }
+
+  /**
+   * SHA-256 of a listed file for `writeWalkthrough`, or undefined when it has
+   * to be left out: the file is over `maxPageBytes`, or it is not a page and
+   * cannot be read. Saving copies entries raw, so neither should fail it. An
+   * unreadable page still rejects.
+   */
+  async function hashForWrite(
+    path: string,
+    entry: FileEntry,
+  ): Promise<string | undefined> {
+    if (closed) throw new CbzError("closed", "CBZ is closed");
+    try {
+      ensureReadable(path, entry);
+      const chunks = await readChunks(path, entry);
+      return await sha256Hex(new Blob(chunks as BlobPart[]));
+    } catch (error) {
+      if (!(error instanceof CbzError)) throw error;
+      if (error.code === "page-too-large" || !isPagePath(path)) {
+        return undefined;
+      }
+      throw error;
+    }
   }
 
   async function readStoredPageSize(

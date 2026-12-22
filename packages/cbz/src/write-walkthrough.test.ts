@@ -8,6 +8,7 @@ import {
 import type { Walkthrough } from "@cellwalker/format";
 import { openCbz } from "./cbz.js";
 import type { CbzError } from "./cbz.js";
+import { sha256Hex } from "./sha256.js";
 import { makeCbz } from "./test/make-cbz.js";
 import { renameEntry } from "./test/rename-entries.js";
 import { SpyBlob } from "./test/spy-blob.js";
@@ -78,6 +79,85 @@ async function readBack(blob: Blob) {
   const cbz = await openCbz(blob);
   const result = await cbz.readWalkthrough();
   return { cbz, result };
+}
+
+/** Flip a byte of a stored entry's data, so its CRC no longer matches. */
+async function corruptEntry(blob: Blob, path: string): Promise<Blob> {
+  return patchHeaders(blob, path, (view, at, central) => {
+    if (central) return;
+    const extra = view.getUint16(at + 28, true);
+    const data = at + 30 + path.length + extra;
+    view.setUint8(data, view.getUint8(data) ^ 0xff);
+  });
+}
+
+/** Set the "encrypted" flag of an entry. */
+async function encryptEntry(blob: Blob, path: string): Promise<Blob> {
+  return patchHeaders(blob, path, (view, at, central) => {
+    const flags = at + (central ? 8 : 6);
+    view.setUint16(flags, view.getUint16(flags, true) | 1, true);
+  });
+}
+
+async function patchHeaders(
+  blob: Blob,
+  path: string,
+  update: (view: DataView, at: number, central: boolean) => void,
+): Promise<Blob> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const view = new DataView(bytes.buffer);
+  const nameAt = (at: number) =>
+    new TextDecoder().decode(bytes.subarray(at, at + path.length));
+  let patched = 0;
+  for (let i = 0; i + 46 < bytes.length; i++) {
+    const signature = view.getUint32(i, true);
+    const central = signature === 0x02014b50;
+    if (!central && signature !== 0x04034b50) continue;
+    if (nameAt(i + (central ? 46 : 30)) !== path) continue;
+    update(view, i, central);
+    patched++;
+  }
+  expect(patched).toBe(2); // one local and one central header
+  return new Blob([bytes]);
+}
+
+/** A walkthrough listing `files`, each with a stale `sha256`. */
+function listing(...files: string[]): Walkthrough {
+  return {
+    ...walkthrough(),
+    pages: files.map((file) => ({
+      file,
+      width: 100,
+      height: 200,
+      sha256: sha("a"),
+    })),
+    views: [{ id: "cover", pages: [files[0]!], cells: [] }],
+  };
+}
+
+/** Write `input` and return the saved `sha256` of each listed file. */
+async function savedHashes(
+  source: Blob,
+  input: Walkthrough,
+  maxPageBytes?: number,
+) {
+  const cbz = await openCbz(
+    source,
+    maxPageBytes === undefined ? {} : { maxPageBytes },
+  );
+  const snapshot = structuredClone(input);
+  const out = await cbz.writeWalkthrough(input);
+  expect(input).toEqual(snapshot);
+  await cbz.close();
+  const { cbz: back, result } = await readBack(out);
+  await back.close();
+  if (!result?.ok) throw new Error("the written walkthrough did not parse");
+  return {
+    out,
+    hashes: Object.fromEntries(
+      result.walkthrough.pages.map((p) => [p.file, p.sha256]),
+    ),
+  };
 }
 
 describe("writeWalkthrough", () => {
@@ -228,6 +308,95 @@ describe("writeWalkthrough", () => {
         await back.close();
       }
       await cbz.close();
+    });
+
+    test.each(["scan.bmp", "scan.tif", "__MACOSX/a.jpg", ".hidden/a.jpg"])(
+      "a listed file that is not a page is hashed: %s",
+      async (path) => {
+        const data = new Uint8Array(300).fill(4);
+        const source = await makeCbz([baseEntries[0]!, { path, data }]);
+        const { hashes } = await savedHashes(source, listing("001.jpg", path));
+        expect(hashes[path]).toBe(await sha256Hex(data));
+
+        // It is still not a page.
+        const cbz = await openCbz(source);
+        expect(cbz.pages.map((p) => p.path)).toEqual(["001.jpg"]);
+        await expect(cbz.hashPage(path)).rejects.toMatchObject({
+          code: "page-not-found",
+        });
+        await cbz.close();
+      },
+    );
+
+    test.each([true, false])(
+      "sha256 is left out over maxPageBytes (stored: %s)",
+      async (store) => {
+        const atLimit = new Uint8Array(100).fill(1);
+        const over = new Uint8Array(101).fill(2);
+        const source = await makeCbz([
+          { path: "1.jpg", data: atLimit, store },
+          { path: "2.jpg", data: over, store },
+          { path: "3.bmp", data: over, store },
+        ]);
+        const { out, hashes } = await savedHashes(
+          source,
+          listing("1.jpg", "2.jpg", "3.bmp"),
+          100,
+        );
+        expect(hashes).toEqual({
+          "1.jpg": await sha256Hex(atLimit),
+          "2.jpg": undefined,
+          "3.bmp": undefined,
+        });
+        const before = await rawEntries(source);
+        const after = await rawEntries(out);
+        for (const name of before.names) {
+          expect(after.map.get(name)).toEqual(before.map.get(name));
+        }
+      },
+    );
+
+    describe.each([
+      ["corrupt", corruptEntry, "corrupt-page"],
+      ["encrypted", encryptEntry, "unsupported-page"],
+    ] as const)("%s file", (_name, damage, code) => {
+      test("sha256 is left out when it is not a page", async () => {
+        const source = await damage(
+          await makeCbz([baseEntries[0]!, { path: "scan.bmp", store: true }]),
+          "scan.bmp",
+        );
+        const { hashes } = await savedHashes(
+          source,
+          listing("001.jpg", "scan.bmp"),
+        );
+        expect(hashes["001.jpg"]).toMatch(/^[0-9a-f]{64}$/);
+        expect(hashes["scan.bmp"]).toBeUndefined();
+      });
+
+      test("the save rejects when it is a page", async () => {
+        const cbz = await openCbz(
+          await damage(
+            await makeCbz([{ path: "001.jpg", store: true }]),
+            "001.jpg",
+          ),
+        );
+        await expect(
+          cbz.writeWalkthrough(listing("001.jpg")),
+        ).rejects.toMatchObject({ code });
+        await cbz.close();
+      });
+    });
+
+    test("a listed root walkthrough.json is kept as it is", async () => {
+      const source = await makeCbz([
+        baseEntries[0]!,
+        { path: "walkthrough.json", data: "{}" },
+      ]);
+      const { hashes } = await savedHashes(
+        source,
+        listing("001.jpg", "walkthrough.json"),
+      );
+      expect(hashes["walkthrough.json"]).toBe(sha("a"));
     });
 
     test("a present page that cannot be hashed still rejects", async () => {
