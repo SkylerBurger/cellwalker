@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createPreferencesStore,
   DEFAULT_PREFERENCES,
+  installPreferencesSync,
   parsePreferences,
   PREFERENCES_KEY,
   type BadgePreferences,
   type PreferencesStorage,
+  type StorageChange,
 } from "./preferences.js";
 
 function memoryStorage(initial?: string) {
@@ -133,5 +135,76 @@ describe("createPreferencesStore", () => {
     const store = createPreferencesStore(storage);
     store.getState().updateBadges({ highContrast: true });
     expect(store.getState().badges.highContrast).toBe(true);
+  });
+});
+
+describe("installPreferencesSync", () => {
+  /** A store plus a way to send it storage events, as its tab would get them. */
+  function openTab(storage: PreferencesStorage | null) {
+    const store = createPreferencesStore(storage);
+    let listener: (event: StorageChange) => void = () => {};
+    installPreferencesSync(store, storage, {
+      addEventListener: (_, added) => void (listener = added),
+    });
+    const receive = (change: Partial<StorageChange>) =>
+      listener({
+        key: PREFERENCES_KEY,
+        newValue: null,
+        storageArea: storage,
+        ...change,
+      });
+    return { store, receive };
+  }
+
+  it("keeps another tab's changes on the next save", () => {
+    const storage = memoryStorage();
+    const a = openTab(storage);
+    const b = openTab(storage);
+    a.store.getState().updateBadges({ size: "large", normalColor: "#112233" });
+    b.receive({ newValue: storage.getItem(PREFERENCES_KEY) });
+    expect(b.store.getState().badges).toEqual(a.store.getState().badges);
+
+    b.store.getState().updateBadges({ visible: false });
+    expect(createPreferencesStore(storage).getState().badges).toEqual({
+      ...DEFAULT_PREFERENCES.badges,
+      size: "large",
+      normalColor: "#112233",
+      visible: false,
+    });
+  });
+
+  it.each([
+    ["the key is removed", {}],
+    ["storage is cleared", { key: null }],
+    ["the new value is invalid", { newValue: "{badges" }],
+  ])("gives the defaults when %s", (_, change) => {
+    const tab = openTab(memoryStorage(stored(chosen)));
+    tab.receive(change);
+    expect(tab.store.getState().badges).toEqual(DEFAULT_PREFERENCES.badges);
+  });
+
+  it.each([
+    ["another key", { key: "other" }],
+    ["another storage area", { storageArea: memoryStorage() }],
+    ["clearing another storage area", { key: null, storageArea: null }],
+  ])("ignores %s", (_, change) => {
+    const tab = openTab(memoryStorage(stored(chosen)));
+    tab.receive(change);
+    expect(tab.store.getState().badges).toEqual(chosen);
+  });
+
+  it("ignores events when storage is blocked", () => {
+    const tab = openTab(null);
+    tab.store.getState().updateBadges(chosen);
+    tab.receive({ key: null, storageArea: memoryStorage() });
+    expect(tab.store.getState().badges).toEqual(chosen);
+  });
+
+  it("does not save an incoming change", () => {
+    const setItem = vi.fn();
+    const tab = openTab({ getItem: () => null, setItem });
+    tab.receive({ newValue: stored(chosen) });
+    expect(tab.store.getState().badges).toEqual(chosen);
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

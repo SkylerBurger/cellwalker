@@ -114,3 +114,36 @@ export function createPreferencesStore(
     },
   }));
 }
+
+/** The parts of a `StorageEvent` that matter here. */
+export interface StorageChange {
+  key: string | null;
+  newValue: string | null;
+  storageArea: unknown;
+}
+
+interface StorageChangeTarget {
+  addEventListener(
+    type: "storage",
+    listener: (event: StorageChange) => void,
+  ): void;
+}
+
+/**
+ * Follows changes made in other tabs. Without this, a tab saves the copy it
+ * loaded at startup and silently undoes what another tab changed.
+ */
+export function installPreferencesSync(
+  store: PreferencesStore,
+  storage: PreferencesStorage | null,
+  win: StorageChangeTarget,
+): void {
+  win.addEventListener("storage", ({ key, newValue, storageArea }) => {
+    // `sessionStorage` fires the same event.
+    if (storage === null || storageArea !== storage) return;
+    // A null key means the whole storage was cleared.
+    if (key !== null && key !== PREFERENCES_KEY) return;
+    // Not `updateBadges`: saving here could make tabs echo each other.
+    store.setState(parsePreferences(key === null ? null : newValue));
+  });
+}
