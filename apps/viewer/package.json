@@ -13,7 +13,7 @@
     "pwa-assets": "pnpm dlx @vite-pwa/assets-generator --config pwa-assets.config.ts"
   },
   "devDependencies": {
-    "vite": "^8.4.1",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
