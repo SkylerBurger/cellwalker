@@ -28,6 +28,7 @@ const ctx = (over: Partial<ShortcutContext> = {}): ShortcutContext => ({
   hasBook: true,
   tool: "select",
   selectedCell: 1,
+  polygonDraft: false,
   target: { typing: false, interactive: false, inCellList: false },
   ...over,
 });
@@ -94,6 +95,33 @@ describe("bindings", () => {
     expect(match(key("Enter"))).toBe("preview");
     expect(match(key("Enter", { ctrlKey: true }))).toBeNull();
     expect(match(key("Enter", { shiftKey: true }))).toBeNull();
+  });
+
+  it("Enter closes a polygon being drawn instead of opening the preview", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    expect(match(key("Enter"), drawing)).toBe("close-polygon");
+    expect(match(key("Enter", { shiftKey: true }), drawing)).toBe(
+      "close-polygon",
+    );
+    expect(match(key("Enter", { ctrlKey: true }), drawing)).toBeNull();
+    expect(match(key("Enter"), ctx({ tool: "polygon" }))).toBe("preview");
+  });
+
+  it("a held Enter that closed a polygon does not go on to the preview", () => {
+    const held = key("Enter", { repeat: true });
+    for (const polygonDraft of [true, false]) {
+      const c = ctx({ tool: "polygon", polygonDraft });
+      expect(match(held, c)).toBeNull();
+      expect(isHeldRepeat(held, c)).toBe(true);
+    }
+  });
+
+  it("Enter still belongs to a focused button while a polygon is drawn", () => {
+    const button = {
+      ...target({ interactive: true }),
+      polygonDraft: true,
+    };
+    expect(match(key("Enter"), button)).toBeNull();
   });
 
   it("? opens help, with Shift allowed", () => {
@@ -236,7 +264,10 @@ describe("gesture guard", () => {
   });
 
   it("covers every shortcut in the table", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    expect(match(key("Enter"), { ...drawing, gestureActive: true })).toBeNull();
     const ids = new Set(samples.map((e) => match(e)));
+    ids.add(match(key("Enter"), drawing));
     expect(ids).toEqual(new Set(SHORTCUTS.map((s) => s.id)));
   });
 });

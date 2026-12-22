@@ -16,6 +16,7 @@ export type ShortcutId =
   | "view-next"
   | "duplicate-cell"
   | "delete-cell"
+  | "close-polygon"
   | "preview"
   | "help";
 
@@ -52,6 +53,8 @@ export interface ShortcutContext {
   hasBook: boolean;
   tool: Tool;
   selectedCell: number | null;
+  /** A polygon is being drawn (it has at least one point). */
+  polygonDraft: boolean;
   target: ShortcutTarget;
 }
 
@@ -63,6 +66,8 @@ export interface Shortcut {
   group: ShortcutGroup;
   /** Whether the key combination alone matches (no guards applied). */
   match(event: ShortcutEvent): boolean;
+  /** The state the shortcut needs; without it, the key is free for others. */
+  when?(context: ShortcutContext): boolean;
   /** Fires from inside the cell list too. Default: no. */
   inCellList?: boolean;
   /** Fires while focus is on a button, link or similar. Default: yes. */
@@ -121,6 +126,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     inCellList: true,
     noRepeat: true,
     match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "d"),
+    when: (c) => c.selectedCell !== null,
   },
   {
     id: "delete-cell",
@@ -129,6 +135,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Edit",
     noRepeat: true,
     match: (e) => plain(e) && (e.key === "Delete" || e.key === "Backspace"),
+  },
+  {
+    // Before "preview", which shares the key.
+    id: "close-polygon",
+    keys: "Enter",
+    description: "Close the polygon being drawn",
+    group: "Edit",
+    onInteractive: false,
+    noRepeat: true,
+    // Shift may be down to lock a direction.
+    match: (e) => noModifiers(e) && e.key === "Enter",
+    when: (c) => c.polygonDraft,
   },
   toolShortcut("select", "tool-select", "v", "Select"),
   toolShortcut("box", "tool-box", "b", "Box"),
@@ -155,6 +173,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     onInteractive: false,
     noRepeat: true,
     match: (e) => plain(e) && e.key === "Enter",
+    when: (c) => !c.polygonDraft,
   },
   {
     id: "help",
@@ -193,13 +212,12 @@ function findShortcut(
     return null;
   }
   if (event.defaultPrevented || context.target.typing) return null;
-  const shortcut = SHORTCUTS.find((s) => s.match(event));
+  const shortcut = SHORTCUTS.find(
+    (s) => s.match(event) && (s.when?.(context) ?? true),
+  );
   if (!shortcut) return null;
   if (context.target.inCellList && !shortcut.inCellList) return null;
   if (context.target.interactive && shortcut.onInteractive === false) {
-    return null;
-  }
-  if (shortcut.id === "duplicate-cell" && context.selectedCell === null) {
     return null;
   }
   if (shortcut.id === "delete-cell") {

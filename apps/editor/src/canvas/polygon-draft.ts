@@ -19,6 +19,18 @@ export function nearFirst(
   return points.length >= 3 && dist(points[0]!, p) <= closeDist;
 }
 
+/** The finished polygon, or null if the points cannot be closed yet. */
+export function closedPolygon(
+  points: readonly Point[],
+  eps: number,
+): PolygonShape | null {
+  if (!canClose(points, eps)) return null;
+  return {
+    type: "polygon",
+    points: points.map(([x, y]): [number, number] => [x, y]),
+  };
+}
+
 export type PolygonClick =
   | { kind: "add"; points: Point[] }
   | { kind: "close"; shape: PolygonShape }
@@ -33,15 +45,8 @@ export function polygonClick(
   eps: number,
 ): PolygonClick {
   if (nearFirst(points, p, closeDist)) {
-    return canClose(points, eps)
-      ? {
-          kind: "close",
-          shape: {
-            type: "polygon",
-            points: points.map(([x, y]): [number, number] => [x, y]),
-          },
-        }
-      : { kind: "ignore" };
+    const shape = closedPolygon(points, eps);
+    return shape ? { kind: "close", shape } : { kind: "ignore" };
   }
   const q = clampPoint(p, W);
   return canAddPoint(points, q, eps)

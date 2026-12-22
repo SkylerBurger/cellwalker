@@ -6,6 +6,10 @@ import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
 import {
+  closePolygonDraft,
+  polygonDraftIsOpen,
+} from "./polygon-draft-state.js";
+import {
   isHeldRepeat,
   isTextEntryInputType,
   matchShortcut,
@@ -63,6 +67,8 @@ export function runShortcut(id: ShortcutId) {
       if (state.selectedCell === null) return;
       return duplicateCell(editorStore, state.selectedCell);
     }
+    case "close-polygon":
+      return closePolygonDraft();
     case "preview":
       return state.openPreview();
     case "help":
@@ -81,6 +87,7 @@ export function useShortcuts() {
         hasBook: state.book !== null && state.status === "ready",
         tool: state.tool,
         selectedCell: state.selectedCell,
+        polygonDraft: polygonDraftIsOpen(),
         target: describeTarget(event.target),
       };
       if (isHeldRepeat(event, context)) return event.preventDefault();

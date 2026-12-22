@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@cellwalker/geometry";
-import { nearFirst, polygonClick, rubberBand } from "./polygon-draft.js";
+import {
+  closedPolygon,
+  nearFirst,
+  polygonClick,
+  rubberBand,
+} from "./polygon-draft.js";
 
 const W = 2;
 const CLOSE = 0.05;
@@ -70,6 +75,21 @@ describe("polygonClick", () => {
 
   it("ignores a close that would be invalid", () => {
     expect(polygonClick(bow, [0.2, 0.2], W, CLOSE, EPS).kind).toBe("ignore");
+  });
+});
+
+describe("closedPolygon", () => {
+  it("gives the same shape as clicking the first point", () => {
+    expect(polygonClick(tri, tri[0]!, W, CLOSE, EPS)).toEqual({
+      kind: "close",
+      shape: closedPolygon(tri, EPS),
+    });
+  });
+
+  it("is null with too few points or when closing would cross", () => {
+    expect(closedPolygon([], EPS)).toBeNull();
+    expect(closedPolygon(tri.slice(0, 2), EPS)).toBeNull();
+    expect(closedPolygon(bow, EPS)).toBeNull();
   });
 });
 
