@@ -16,7 +16,6 @@ import {
   otherMode,
   showModeToggle,
 } from "./view-state.js";
-import "./style.css";
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
