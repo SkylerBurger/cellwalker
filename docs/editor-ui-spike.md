@@ -4,18 +4,73 @@ The editor is getting busy, with many buttons and toolbars. The goal of this spi
 ([issue #75](https://github.com/SkylerBurger/cellwalker/issues/75)) is to explore
 a simpler layout and agree on a direction before building it.
 
-This document lists the UI as it is today, as of this ticket. It was made by
-reading the code, not by testing on a device.
+**Decision: layout B, the tool rail.** Tools move to a slim strip beside the canvas,
+rare actions move into a menu, and one tabbed panel holds the cells, view settings
+and book settings.
 
-Settled constraints:
+Constraints:
 
 - This spike makes a decision only. It changes no editor code.
 - Desktop comes first, with keyboard and mouse as the main input. Tablet support
   gets its own ticket. The layout should not make that harder later.
-- Keep the keyboard access that exists today, and add accessible names and tooltips.
-  Drawing and editing cells by keyboard is not a goal.
-- Icons come from [Lucide](https://lucide.dev) (ISC licence).
-- The viewer shares the icon style only.
+- Icons come from [Lucide](https://lucide.dev) (ISC license).
+- The viewer shares the icon style only. It keeps its own toolbar.
+
+## Layouts compared
+
+Three clickable mockups were tried. Page height is a page or spread at Fit in the
+same 1440 x 900 window, with every panel at its starting state.
+
+| Layout            | Idea                                                          | Page height | Verdict                                                                   |
+| ----------------- | ------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
+| A. Tidy header    | Today's layout, with rare actions in a File menu              | 552 px      | Nothing to relearn, but the most buttons on screen                        |
+| **B. Tool rail**  | Tools in a side strip, settings in one tabbed panel           | **641 px**  | Chosen. The largest page, and both panels can be hidden                   |
+| C. Contextual bar | A bar that changes with the selection, pages along the bottom | 424 px      | The fewest buttons, but the smallest page, and actions are harder to find |
+
+B takes one idea from C: buttons for the polygon being drawn.
+
+## Chosen layout
+
+| Area                  | What it holds                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), file name and counts |
+| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                  |
+| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                  |
+| Menu                  | Open CBZ, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                           |
+| Pages panel (left)    | Thumbnails and Add as view, as today                                                                          |
+| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                             |
+| Side panel, Cells tab | The cell list, as today                                                                                       |
+| Side panel, View tab  | Pair with next page or Split spread, and the view's background, transition and full page settings             |
+| Side panel, Book tab  | Reading direction, the default background, transition and full page settings, and Auto-pair                   |
+
+- **Previous and next view** do the same as PageUp and PageDown, and show
+  "View 2 of 4" between them. They exist because hiding the pages panel would
+  otherwise leave no visible way to change view.
+- **The polygon buttons** sit in the header, so they never cover the page.
+- **The view controls bar goes away.** Its controls move to the View and Book tabs.
+- Canvas gestures, banners, dialogs and Preview keep working as they do today. The
+  empty state keeps its Open CBZ button.
+
+### Rules for the build
+
+- Every icon-only button has an accessible name, and a tooltip with its shortcut.
+  The tooltip shows on hover and on keyboard focus.
+- Every action that has a keyboard route today keeps it. Menus work with the arrow
+  keys and Esc, and closing one returns focus to its button.
+- Drawing and editing cells by keyboard is not a goal.
+- Actions marked to keep a text label in the icon list keep it. Polygon and Fit are
+  the exceptions: in the rail they rely on their tooltips.
+- `lucide-react` is imported one icon at a time in the editor. The viewer copies in
+  the few SVGs it needs, because it is close to its 60 KB bundle budget. Both ship
+  the Lucide license notice.
+
+### Still open
+
+- Whether the previous and next arrows flip for right-to-left books.
+- Whether hidden panels stay hidden the next time the editor opens.
+
+The rest of this document lists the UI as it was before the redesign. It was made by
+reading the code, not by testing on a device.
 
 ## Current controls
 
@@ -373,5 +428,8 @@ suggestion stands in until Skyler picks another.
 
 - Lucide has no left-pointing `layout-arrow-right`, so right to left mirrors it
   in CSS.
-- Skyler would like reading direction to move out of the view controls and into
-  Book settings. It already applies to the whole book.
+- The chosen layout also needs [menu](https://lucide.dev/icons/menu),
+  [panel-left](https://lucide.dev/icons/panel-left),
+  [panel-right](https://lucide.dev/icons/panel-right),
+  [chevron-left](https://lucide.dev/icons/chevron-left) and
+  [chevron-right](https://lucide.dev/icons/chevron-right).
