@@ -1,4 +1,5 @@
-import { WritableWalkthroughSchema, type Walkthrough } from "./schema.js";
+import type { Walkthrough } from "./schema.js";
+import { WritableWalkthroughSchema } from "./writable-schema.js";
 
 // Serializer for walkthrough.json (spec §2.4, §10).
 //

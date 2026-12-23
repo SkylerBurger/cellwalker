@@ -6,7 +6,7 @@ import {
   type FileEntry,
 } from "@zip.js/zip.js";
 import type { Walkthrough } from "@cellwalker/format";
-import { openCbz } from "./cbz.js";
+import { openWritableCbz } from "./writable-cbz.js";
 import type { CbzError } from "./cbz.js";
 import { sha256Hex } from "./sha256.js";
 import { makeCbz } from "./test/make-cbz.js";
@@ -76,7 +76,7 @@ async function rawEntries(blob: Blob) {
 }
 
 async function readBack(blob: Blob) {
-  const cbz = await openCbz(blob);
+  const cbz = await openWritableCbz(blob);
   const result = await cbz.readWalkthrough();
   return { cbz, result };
 }
@@ -141,7 +141,7 @@ async function savedHashes(
   input: Walkthrough,
   maxPageBytes?: number,
 ) {
-  const cbz = await openCbz(
+  const cbz = await openWritableCbz(
     source,
     maxPageBytes === undefined ? {} : { maxPageBytes },
   );
@@ -162,7 +162,7 @@ async function savedHashes(
 
 describe("writeWalkthrough", () => {
   test("round trip onto a CBZ with no walkthrough", async () => {
-    const source = await openCbz(await makeCbz(baseEntries));
+    const source = await openWritableCbz(await makeCbz(baseEntries));
     const out = await source.writeWalkthrough(walkthrough());
     const { cbz, result } = await readBack(out);
     expect(cbz.hasWalkthrough()).toBe(true);
@@ -183,7 +183,7 @@ describe("writeWalkthrough", () => {
 
   test("copies every original entry byte for byte", async () => {
     const srcBlob = await makeCbz(baseEntries);
-    const cbz = await openCbz(srcBlob);
+    const cbz = await openWritableCbz(srcBlob);
     const out = await cbz.writeWalkthrough(walkthrough());
     const before = await rawEntries(srcBlob);
     const after = await rawEntries(out);
@@ -201,7 +201,7 @@ describe("writeWalkthrough", () => {
   });
 
   test("replaces an existing root walkthrough.json", async () => {
-    const cbz = await openCbz(
+    const cbz = await openWritableCbz(
       await makeCbz([
         ...baseEntries,
         { path: "walkthrough.json", data: '{"old":true}' },
@@ -218,7 +218,7 @@ describe("writeWalkthrough", () => {
   });
 
   test("replaces every root case-variant with one lowercase entry", async () => {
-    const cbz = await openCbz(
+    const cbz = await openWritableCbz(
       await makeCbz([
         ...baseEntries,
         { path: "Walkthrough.JSON", data: '{"old":1}' },
@@ -238,7 +238,7 @@ describe("writeWalkthrough", () => {
   });
 
   test("preserves the archive comment", async () => {
-    const cbz = await openCbz(
+    const cbz = await openWritableCbz(
       await makeCbz(baseEntries, { comment: "hello comment" }),
     );
     const out = await cbz.writeWalkthrough(walkthrough());
@@ -253,7 +253,7 @@ describe("writeWalkthrough", () => {
 
   describe("fingerprints", () => {
     test("overwrites stale values without mutating the input", async () => {
-      const cbz = await openCbz(await makeCbz(baseEntries));
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
       const input = walkthrough(sha("a"));
       const snapshot = structuredClone(input);
       const out = await cbz.writeWalkthrough(input);
@@ -271,7 +271,7 @@ describe("writeWalkthrough", () => {
     });
 
     test("fingerprints: false writes sha256 as given", async () => {
-      const cbz = await openCbz(await makeCbz(baseEntries));
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
       for (const input of [walkthrough(), walkthrough(sha("b"))]) {
         const out = await cbz.writeWalkthrough(input, { fingerprints: false });
         const { cbz: back, result } = await readBack(out);
@@ -287,7 +287,7 @@ describe("writeWalkthrough", () => {
     });
 
     test("a listed page missing from the CBZ is kept as it is", async () => {
-      const cbz = await openCbz(await makeCbz([baseEntries[0]!]));
+      const cbz = await openWritableCbz(await makeCbz([baseEntries[0]!]));
       for (const prior of [undefined, sha("c")]) {
         const input = walkthrough();
         input.pages[1] = {
@@ -319,7 +319,7 @@ describe("writeWalkthrough", () => {
         expect(hashes[path]).toBe(await sha256Hex(data));
 
         // It is still not a page.
-        const cbz = await openCbz(source);
+        const cbz = await openWritableCbz(source);
         expect(cbz.pages.map((p) => p.path)).toEqual(["001.jpg"]);
         await expect(cbz.hashPage(path)).rejects.toMatchObject({
           code: "page-not-found",
@@ -384,7 +384,7 @@ describe("writeWalkthrough", () => {
       });
 
       test("the save rejects when it is a page", async () => {
-        const cbz = await openCbz(
+        const cbz = await openWritableCbz(
           await damage(
             await makeCbz([{ path: "001.jpg", store: true }]),
             "001.jpg",
@@ -410,7 +410,7 @@ describe("writeWalkthrough", () => {
     });
 
     test("a present page that cannot be hashed still rejects", async () => {
-      const cbz = await openCbz(await makeCbz(baseEntries));
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
       await cbz.close();
       await expect(cbz.writeWalkthrough(walkthrough())).rejects.toMatchObject({
         code: "closed",
@@ -420,7 +420,7 @@ describe("writeWalkthrough", () => {
 
   test("an invalid walkthrough rejects invalid-walkthrough before any page is read", async () => {
     const spy = new SpyBlob([await makeCbz(baseEntries)]);
-    const cbz = await openCbz(spy);
+    const cbz = await openWritableCbz(spy);
     const sliced = spy.ranges.length;
     const invalid = walkthrough();
     // A view with no pages fails the base schema.
@@ -470,7 +470,7 @@ describe("writeWalkthrough", () => {
     "$rule rejects invalid-walkthrough before any page is read",
     async ({ mutate, path, problem }) => {
       const spy = new SpyBlob([await makeCbz(baseEntries)]);
-      const cbz = await openCbz(spy);
+      const cbz = await openWritableCbz(spy);
       const sliced = spy.ranges.length;
       const invalid = walkthrough();
       mutate(invalid);
@@ -511,7 +511,7 @@ describe("writeWalkthrough", () => {
 
     test("keeps only the last copy of each name", async () => {
       const { blob, last } = await duplicated();
-      const source = await openCbz(blob);
+      const source = await openWritableCbz(blob);
       expect(
         (await rawEntries(blob)).names.filter((n) => n === "001.jpg"),
       ).toHaveLength(2);
@@ -532,7 +532,7 @@ describe("writeWalkthrough", () => {
         new TextDecoder().decode(after.map.get("ComicInfo.xml")!.data),
       ).toBe("<ComicInfo>last!</ComicInfo>");
 
-      const back = await openCbz(out);
+      const back = await openWritableCbz(out);
       expect(back.pages.map((p) => p.path)).toEqual(
         source.pages.map((p) => p.path),
       );
@@ -549,7 +549,7 @@ describe("writeWalkthrough", () => {
   });
 
   test("rejects closed after close()", async () => {
-    const cbz = await openCbz(await makeCbz(baseEntries));
+    const cbz = await openWritableCbz(await makeCbz(baseEntries));
     await cbz.close();
     await expect(cbz.writeWalkthrough(walkthrough())).rejects.toMatchObject({
       code: "closed",
@@ -558,9 +558,9 @@ describe("writeWalkthrough", () => {
 
   test("writing twice keeps one walkthrough and identical pages", async () => {
     const srcBlob = await makeCbz(baseEntries, { comment: "c" });
-    const first = await openCbz(srcBlob);
+    const first = await openWritableCbz(srcBlob);
     const out1 = await first.writeWalkthrough(walkthrough());
-    const second = await openCbz(out1);
+    const second = await openWritableCbz(out1);
     const out2 = await second.writeWalkthrough(walkthrough());
     const before = await rawEntries(srcBlob);
     const after = await rawEntries(out2);

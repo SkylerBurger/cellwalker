@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import { BookLoadError } from "../book/messages.js";
 import type { LoadedBook } from "../book/load-book.js";
@@ -31,7 +31,7 @@ function fakeBook(
     height: 200,
   }));
   return {
-    cbz: { pages: [], close } as unknown as Cbz,
+    cbz: { pages: [], close } as unknown as WritableCbz,
     fileName: name,
     file: new Blob(),
     pages: [],

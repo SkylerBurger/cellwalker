@@ -1,7 +1,8 @@
 import {
   CbzError,
-  openCbz,
+  openWritableCbz,
   type Cbz,
+  type WritableCbz,
   type CbzPage,
   type PageSize,
 } from "@cellwalker/cbz";
@@ -24,7 +25,7 @@ import {
 } from "./messages.js";
 
 export interface LoadedBook {
-  cbz: Cbz;
+  cbz: WritableCbz;
   /** The blob the CBZ was opened from. */
   file: Blob;
   fileName: string;
@@ -48,7 +49,7 @@ export interface LoadBookOptions {
   concurrency?: number;
   /** Fallback for formats whose header `readPageSize` cannot read. */
   decodeSize?: DecodeSize;
-  openCbz?: (blob: Blob) => Promise<Cbz>;
+  openCbz?: (blob: Blob) => Promise<WritableCbz>;
 }
 
 export const DEFAULT_SIZE_CONCURRENCY = 4;
@@ -212,7 +213,7 @@ export async function loadBook(
 ): Promise<LoadedBook> {
   const { signal } = options;
   signal?.throwIfAborted();
-  const cbz = await (options.openCbz ?? openCbz)(file);
+  const cbz = await (options.openCbz ?? openWritableCbz)(file);
   try {
     signal?.throwIfAborted();
     const pages = cbz.pages;
