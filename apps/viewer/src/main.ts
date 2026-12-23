@@ -123,8 +123,19 @@ function handleEvent(event: ReaderEvent): void {
       firstPageSettled();
       break;
     case "loading":
-      // Done waiting with nothing shown: no page of the book can be.
-      if (!event.loading && reader.index === null) firstPageSettled();
+      // Done waiting with nothing shown: no page of the book can be. (A canvas
+      // without a size stops the waiting too.)
+      if (
+        awaitingPage &&
+        !event.loading &&
+        reader.index === null &&
+        canvas.clientWidth > 0 &&
+        canvas.clientHeight > 0
+      ) {
+        covered = { toolbar: true, emptyState: false };
+        firstPageSettled();
+        showMessage(EMPTY_BOOK_MESSAGE, "error");
+      }
       break;
     case "error":
       showMessage(PAGE_ERROR_MESSAGE, "error");
@@ -149,7 +160,12 @@ reducedMotion.addEventListener("change", applyReducedMotion);
 
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
-  findStart: (book) => findSavedStart(book, store),
+  findStart: (book) =>
+    findSavedStart(book, (fingerprint) => {
+      // It may be the open book, with a page turn not written yet.
+      saver.flush();
+      return store.get(fingerprint);
+    }),
   reader,
   onLoading: (book, { start }) => {
     showLoading();
@@ -192,6 +208,16 @@ function resize(): void {
 new ResizeObserver(resize).observe(canvas);
 window.addEventListener("resize", resize);
 resize();
+
+// The splash hides the page, so keys must not turn it. Capturing on the window
+// comes before the reader's own listener on the document.
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (!loadingState.hidden) event.stopPropagation();
+  },
+  { capture: true },
+);
 
 attachInput(canvas, reader, {
   onMenu: () => {

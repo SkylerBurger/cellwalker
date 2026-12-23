@@ -93,7 +93,7 @@ A book opens in guided mode if it has a walkthrough with at least one playable s
 
 A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns).
 
-Page mode counts every page, so `stepCount` does not change while the sizes come in. A page without a usable size is skipped when the reader gets to it, with an `error` event, like a page that fails to load. When a switch to page mode would land on such a page, the `error` comes with the switch, and `viewIndex` is the page's index. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
+Page mode counts every page, so `stepCount` does not change while the sizes come in. A page without a usable size is skipped when the reader gets to it, with an `error` event, like a page that fails to load. When a switch to page mode would land on such a page, the `error` comes with the switch, and `viewIndex` is the page's index. If no page of an opened book can be shown, `loading: false` follows the `error` events with `index` still `null`. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
 
 ### Keeping the place
 

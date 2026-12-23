@@ -426,6 +426,9 @@ describe("page mode and fallbacks", () => {
     await settle();
     expect(h.loaded()[0]).toMatchObject({ mode: "page", stepCount: 3 });
     expect(h.errors()).toEqual(["a.jpg", "b.jpg", "c.jpg"]);
+    // How a host learns that nothing can be shown.
+    expect(h.events.at(-1)).toMatchObject({ type: "loading", loading: false });
+    expect(h.reader.index).toBeNull();
     h.reader.next();
     h.reader.goTo(0);
     await settle();
