@@ -1,7 +1,9 @@
 import type { ReaderBook } from "@cellwalker/player";
 
-/** How long the cover stays up once shown, so it does not just flash by. */
+/** How long the cover stays up once shown, before it slides off. */
 export const MIN_COVER_MS = 500;
+/** How long the cover takes to slide off. */
+export const COVER_SLIDE_MS = 500;
 
 /** The part of an `<img>` the cover needs. */
 export type CoverImage = Pick<
@@ -9,29 +11,42 @@ export type CoverImage = Pick<
   "src" | "hidden" | "decode" | "removeAttribute"
 >;
 
+/** A running slide, as `Element.animate` returns it. */
+export type CoverSlide = Pick<Animation, "finished" | "cancel">;
+
 export interface Cover {
   /** Shows the book's first page as soon as it is decoded. Never rejects. */
   show(book: ReaderBook): Promise<void>;
   /**
-   * The page to read is ready: takes the cover down and calls `then`, at once
-   * if the cover is not up yet, else when it has had its time.
+   * The page to read is ready. If the cover is up, it has its time, then
+   * `reveal` is called and it slides off. `done` is called when it is gone, or
+   * at once if it was not up yet.
    */
-  finish(then: () => void): void;
+  finish(reveal: () => void, done: () => void): void;
   /** Takes the cover down now and forgets a `finish` still waiting. */
   reset(): void;
 }
 
-/** The cover shown on the splash while a book opens further in. */
-export function createCover(image: CoverImage): Cover {
+/**
+ * The cover shown on the splash while a book opens further in. `slideOff`
+ * starts moving it off the screen; null takes it away without a slide.
+ */
+export function createCover(
+  image: CoverImage,
+  slideOff: () => CoverSlide | null,
+): Cover {
   /** Changes when whatever is in progress no longer counts. */
   let current = {};
   let url: string | null = null;
   let shownAt: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let slide: CoverSlide | null = null;
 
   function reset(): void {
     current = {};
     clearTimeout(timer);
+    slide?.cancel();
+    slide = null;
     shownAt = null;
     image.hidden = true;
     if (url === null) return;
@@ -60,16 +75,36 @@ export function createCover(image: CoverImage): Cover {
         // The cover is decoration: the plain splash stays up instead.
       }
     },
-    finish(then) {
-      const left =
-        shownAt === null ? 0 : shownAt + MIN_COVER_MS - performance.now();
+    finish(reveal, done) {
       const end = (): void => {
         reset();
-        then();
+        done();
+      };
+      if (shownAt === null) {
+        end();
+        return;
+      }
+      const leave = (): void => {
+        reveal();
+        slide = slideOff();
+        if (!slide) {
+          end();
+          return;
+        }
+        const mine = current;
+        slide.finished.then(
+          () => {
+            if (mine === current) end();
+          },
+          () => {
+            // Cancelled by `reset`.
+          },
+        );
       };
       clearTimeout(timer);
-      if (left > 0) timer = setTimeout(end, left);
-      else end();
+      const left = shownAt + MIN_COVER_MS - performance.now();
+      if (left > 0) timer = setTimeout(leave, left);
+      else leave();
     },
   };
 }

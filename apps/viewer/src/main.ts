@@ -1,6 +1,6 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
 import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
-import { createCover } from "./cover.js";
+import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
@@ -30,7 +30,7 @@ const modeButton = el<HTMLButtonElement>("mode-button");
 const position = el("position");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
-const cover = createCover(el<HTMLImageElement>("cover"));
+const cover = createCover(el<HTMLImageElement>("cover"), slideSplashOff);
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 
@@ -67,17 +67,36 @@ function hideLoading(): void {
   awaitingPage = false;
   cover.reset();
   loadingState.hidden = true;
+  uncover();
+}
+
+/** Puts back what the splash covered, under it if it is still up. */
+function uncover(): void {
   if (covered === null) return;
   toolbar.hidden = covered.toolbar;
   emptyState.hidden = covered.emptyState;
   covered = null;
 }
 
+/**
+ * Slides the splash, with the cover filling it, off the page underneath, the
+ * way a page turn goes: to the left, or to the right in a right-to-left book.
+ */
+function slideSplashOff(): CoverSlide | null {
+  if (reducedMotion.matches) return null;
+  const x = reader.readingDirection === "rtl" ? "100%" : "-100%";
+  return loadingState.animate(
+    { transform: ["none", `translateX(${x})`] },
+    // Stays off until the splash is hidden, so it cannot blink back.
+    { duration: COVER_SLIDE_MS, easing: "ease-in-out", fill: "forwards" },
+  );
+}
+
 /** The first page is up, or there is none: the splash goes, after the cover. */
 function firstPageSettled(): void {
   if (!awaitingPage) return;
   awaitingPage = false;
-  cover.finish(hideLoading);
+  cover.finish(uncover, hideLoading);
 }
 
 function updateToolbar(): void {
