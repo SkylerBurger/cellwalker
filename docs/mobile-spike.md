@@ -4,7 +4,7 @@ Can the viewer ship on phones by wrapping it in [Capacitor](https://capacitorjs.
 
 **Recommendation: yes for Android, with the existing web code.** The plain file
 input reads a CBZ lazily inside the Android WebView, so no native file plugin is
-needed. Fix the page-turn stutter before release. iOS needs its own device test
+needed. The page-turn stutter it found is fixed (CW-68). iOS needs its own device test
 first: how it handles picked files is the main risk.
 
 The shell is in [`apps/mobile`](../apps/mobile/README.md).
@@ -56,12 +56,21 @@ with one page:
 
 | Decode                       | Time       | Longest frame gap while decoding |
 | ---------------------------- | ---------- | -------------------------------- |
-| Resized, `high` (used today) | 191-285 ms | 123-139 ms                       |
+| Resized, `high` (used then)  | 191-285 ms | 123-139 ms                       |
 | Resized, `low`               | 130-148 ms | 68-87 ms                         |
 | Full size                    | 70-75 ms   | 17-25 ms                         |
 | Resized, `high`, in a worker | 153-281 ms | 9-24 ms                          |
 
 A worker removes the stutter without the extra memory of full-size pages.
+
+CW-68 moved the decode into a worker. Measured in the app on the same phone, as
+the longest frame gap in the 700 ms after each page turn (10 pages of 1988x3056,
+three runs of 9 turns each way, alternating):
+
+| Decode in the app        | Median gap | Longest gap |
+| ------------------------ | ---------- | ----------- |
+| Main thread              | 100 ms     | 117 ms      |
+| Worker (used since then) | 25 ms      | 50 ms       |
 
 ### Very large pages work
 
@@ -112,8 +121,7 @@ original file and serves ranged reads to `cbz` through a Blob-like object.
 
 ## Suggested follow-ups
 
-1. Decode pages in a worker, to remove the page-turn stutter. It probably helps
-   the web viewer too.
+1. Decode pages in a worker, to remove the page-turn stutter (done in CW-68).
 2. Android release: app icon and splash screen, final app id, signing, back button,
    phone wording on the empty screen, and a check on a low-memory phone.
 3. "Open with cellwalker" from other Android apps.
