@@ -1,6 +1,6 @@
 import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
 import { describe, expect, test } from "vitest";
-import { CbzError, openCbz } from "./index.js";
+import { CbzError, openCbz, openWritableCbz } from "./index.js";
 import { makeCbz } from "./test/make-cbz.js";
 import type { MakeCbzEntry } from "./test/make-cbz.js";
 
@@ -26,7 +26,7 @@ describe("fingerprint", () => {
   });
 
   test("is the same after writeWalkthrough", async () => {
-    const cbz = await openCbz(await makeCbz(pages));
+    const cbz = await openWritableCbz(await makeCbz(pages));
     const before = await cbz.fingerprint();
     const written = await cbz.writeWalkthrough({
       format: FORMAT_ID,

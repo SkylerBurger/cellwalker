@@ -8,10 +8,10 @@ import path from "node:path";
 import url from "node:url";
 import zlib from "node:zlib";
 
-// CW-16 decision: 85 KB gzip, raised to 87 KB (87,000 bytes) in CW-61 for the
-// mode-switch animation (+1.3 KB). Issue #48 is the follow-up that should
-// lower it (slimmer zip.js / zod entry points).
-export const BUDGET_BYTES = 87_000;
+// 60 KB gzip (60,000 bytes), set in CW-48: the bundle measured 56.5 KB, plus
+// about 3 KB of headroom for small features. A big jump usually means the ZIP
+// writer (`openWritableCbz`) or full `zod` got into the viewer.
+export const BUDGET_BYTES = 60_000;
 
 export interface FileSize {
   file: string;

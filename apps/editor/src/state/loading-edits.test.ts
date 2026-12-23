@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
 import { makeDoc, narrow, view } from "../model/test-helpers.js";
@@ -11,7 +11,7 @@ import { applyPlan, planPair } from "./view-actions.js";
 function bookOf(name: string): LoadedBook {
   const files = ["p1", "p2", "p3"];
   return {
-    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
+    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as WritableCbz,
     fileName: name,
     file: new Blob(),
     pages: files.map((path, index) => ({

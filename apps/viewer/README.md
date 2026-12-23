@@ -38,7 +38,7 @@ pnpm --filter @cellwalker/viewer pwa-assets
 
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 87 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 85 KB, mostly zip.js and zod. Issue [#48](https://github.com/SkylerBurger/cellwalker/issues/48) tracks slimming it further (zod/mini, a separate cbz writer) and lowering the budget.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 57 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 

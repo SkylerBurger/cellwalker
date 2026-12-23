@@ -1,4 +1,4 @@
-import { CbzError, openCbz, type Cbz } from "@cellwalker/cbz";
+import { CbzError, openWritableCbz, type WritableCbz } from "@cellwalker/cbz";
 import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { loadBook, type DecodeSize } from "./load-book.js";
@@ -66,7 +66,7 @@ describe("loadBook without a walkthrough", () => {
       loadBook(blob, "b.cbz", {
         decodeSize: noDecode,
         openCbz: async (b) => {
-          const real = await openCbz(b);
+          const real = await openWritableCbz(b);
           return Object.assign(Object.create(real), {
             pages: real.pages,
             readPageSize: real.readPageSize,
@@ -76,7 +76,7 @@ describe("loadBook without a walkthrough", () => {
               close();
               await real.close();
             },
-          }) as Cbz;
+          }) as WritableCbz;
         },
       }),
     ).rejects.toThrow(/None of the pages/);
@@ -117,6 +117,27 @@ describe("loadBook without a walkthrough", () => {
   });
 });
 
+describe("saving a loaded book", () => {
+  it("writes a CBZ that loads with the edited walkthrough", async () => {
+    const book = await load([png("1.png"), png("2.png")]);
+    const edited = {
+      ...book.walkthrough,
+      defaults: { background: "#112233" },
+      views: [{ pages: ["1.png", "2.png"], cells: [] }],
+    };
+    const saved = await book.cbz.writeWalkthrough(edited);
+    await book.cbz.close();
+
+    const back = await loadBook(saved, "book.cbz", { decodeSize: noDecode });
+    expect(back.walkthroughSource).toBe("archive");
+    expect(back.notices).toEqual([]);
+    expect(back.pages.map((p) => p.path)).toEqual(["1.png", "2.png"]);
+    expect(back.walkthrough.defaults).toEqual(edited.defaults);
+    expect(back.walkthrough.views).toEqual(edited.views);
+    await back.cbz.close();
+  });
+});
+
 describe("loadBook errors", () => {
   it("rejects an archive with no pages", async () => {
     await expect(load([{ path: "notes.txt", data: "hi" }])).rejects.toThrow(
@@ -131,7 +152,7 @@ describe("loadBook errors", () => {
   });
 
   it("closes the CBZ when loading fails after it was opened", async () => {
-    const real = await openCbz(makeZip([png("1.png")]));
+    const real = await openWritableCbz(makeZip([png("1.png")]));
     const close = vi.fn(() => real.close());
     const cbz = {
       pages: real.pages,
@@ -139,7 +160,7 @@ describe("loadBook errors", () => {
       readPage: real.readPage,
       readWalkthrough: () => Promise.reject(new CbzError("closed", "gone")),
       close,
-    } as unknown as Cbz;
+    } as unknown as WritableCbz;
     await expect(
       loadBook(new Blob([]), "b.cbz", { openCbz: async () => cbz }),
     ).rejects.toThrow();
@@ -149,7 +170,7 @@ describe("loadBook errors", () => {
   it("stops and closes the CBZ when aborted", async () => {
     const controller = new AbortController();
     const close = vi.fn();
-    const real = await openCbz(makeZip([png("1.png"), png("2.png")]));
+    const real = await openWritableCbz(makeZip([png("1.png"), png("2.png")]));
     const cbz = {
       pages: real.pages,
       readPageSize: async (p: string) => {
@@ -160,7 +181,7 @@ describe("loadBook errors", () => {
         close();
         await real.close();
       },
-    } as unknown as Cbz;
+    } as unknown as WritableCbz;
     await expect(
       loadBook(new Blob([]), "b.cbz", {
         openCbz: async () => cbz,
@@ -304,9 +325,12 @@ describe("loadBook with a walkthrough", () => {
   });
 
   it("starts a new walkthrough when the entry is too large", async () => {
-    const real = await openCbz(makeZip([png("1.png"), walkthroughJson({})]), {
-      maxPageBytes: 40,
-    });
+    const real = await openWritableCbz(
+      makeZip([png("1.png"), walkthroughJson({})]),
+      {
+        maxPageBytes: 40,
+      },
+    );
     const book = await loadBook(new Blob([]), "b.cbz", {
       openCbz: async () => real,
       decodeSize: noDecode,

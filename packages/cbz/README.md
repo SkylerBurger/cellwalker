@@ -20,9 +20,12 @@ const blob = await cbz.readPage(cbz.pages[0]); // Blob with the page's MIME type
 await cbz.close();
 ```
 
-Saving a walkthrough:
+Saving a walkthrough needs `openWritableCbz`:
 
 ```ts
+import { openWritableCbz } from "@cellwalker/cbz";
+
+const cbz = await openWritableCbz(file);
 const parsed = await cbz.readWalkthrough(); // ParseResult | undefined
 const saved = await cbz.writeWalkthrough(walkthrough); // a new CBZ Blob
 ```
@@ -71,14 +74,20 @@ a readable ZIP.
   entry. Unreadable JSON or invalid content resolves to a failure `ParseResult`
   instead of throwing. Rejects like `readPage` (`page-too-large`,
   `corrupt-page`, `unsupported-page`, `closed`).
-- `writeWalkthrough(walkthrough, options?)`: resolves a new CBZ `Blob` whose
-  root `walkthrough.json` is `walkthrough`; the source is not modified. See
-  below.
 - `close()`: releases the reader. Reads started after it reject with `closed`.
   Reads already in progress when `close()` is called finish normally (or fail
   with their own error, such as `corrupt-page`).
 
+### `openWritableCbz(blob, options?)`
+
+Like `openCbz`, with the same options and errors, but returns
+`Promise<WritableCbz>`: a `Cbz` plus `writeWalkthrough`. It is separate so that
+apps that only read, such as the viewer, do not bundle the ZIP writer.
+
 ### `writeWalkthrough`
+
+`writeWalkthrough(walkthrough, options?)` resolves a new CBZ `Blob` whose root
+`walkthrough.json` is `walkthrough`; the source is not modified.
 
 - Replaces every root `walkthrough.json` entry, whatever its case, with one
   lowercase `walkthrough.json`, or adds one. Every other entry (pages,
@@ -168,7 +177,7 @@ order is deterministic.
 
 ## Laziness
 
-- `openCbz` reads only the end of the ZIP and the central directory. No page
+- `openCbz` (and `openWritableCbz`) reads only the end of the ZIP and the central directory. No page
   data is read.
 - `readPage` reads one entry. A stored page takes one direct read of its data
   range (after a small local-header read); a compressed page streams through

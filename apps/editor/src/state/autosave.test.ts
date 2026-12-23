@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@cellwalker/cbz";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -21,7 +21,7 @@ function book(name: string, fingerprint: string | Error): LoadedBook {
           ? Promise.reject(fingerprint)
           : Promise.resolve(fingerprint),
       writeWalkthrough: vi.fn(() => Promise.resolve(new Blob())),
-    } as unknown as Cbz,
+    } as unknown as WritableCbz,
     fileName: name,
     file: new Blob(),
     pages: [],

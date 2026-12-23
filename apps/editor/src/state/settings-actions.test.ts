@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
@@ -12,7 +12,7 @@ import {
 
 function bookOf(walkthrough: Walkthrough): LoadedBook {
   return {
-    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
+    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as WritableCbz,
     fileName: "b.cbz",
     file: new Blob(),
     pages: walkthrough.pages.map((p, index) => ({

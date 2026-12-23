@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
 import { makeDoc, narrow, view } from "../model/test-helpers.js";
@@ -11,7 +11,7 @@ async function openedStore(
   sized: string[] = pageNames,
 ) {
   const book: LoadedBook = {
-    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as Cbz,
+    cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as WritableCbz,
     fileName: "b.cbz",
     file: new Blob(),
     pages: pageNames.map((path, index) => ({

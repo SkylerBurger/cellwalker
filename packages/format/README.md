@@ -138,6 +138,14 @@ with an inferred `type <Name>`: `WalkthroughSchema` / `Walkthrough`,
 (see `src/schema.ts`). Use the schemas to validate a single item, for example
 one cell in an editor form.
 
+The schemas are built with `zod/mini` to keep the viewer small, so they have no
+chainable methods such as `.optional()`: use `z.optional(schema)` and
+`schema.check(...)` from `zod/mini`. Importing the package loads Zod's English
+messages globally (`z.config`); without them every issue reads "Invalid input".
+
+`FORMAT_ID` and `FORMAT_VERSION` are also exported from
+`@cellwalker/format/constants`, which does not load the schemas.
+
 `WalkthroughSchema` checks structure only, which is what the parser guarantees.
 `WritableWalkthroughSchema` adds the write-side rules listed under Serializing;
 use it to check a document before saving.
