@@ -1,3 +1,5 @@
+import { decodeInWorker } from "./decode-in-worker.js";
+import type { DecodePage } from "./decode.js";
 import type { PageRequest } from "./page-plan.js";
 
 /** Where page images come from; the player's host supplies it. */
@@ -7,17 +9,11 @@ export interface PageSource {
 
 export type PageStatus = "absent" | "loading" | "ready" | "failed";
 
-/** Turns a page's file into a bitmap of about the requested pixel size. */
-export type DecodePage = (
-  blob: Blob,
-  request: PageRequest,
-) => Promise<ImageBitmap>;
-
 export interface PageCacheOptions {
   source: PageSource;
   /** Called when a page becomes ready, is replaced, or fails. */
   onChange?: (file: string) => void;
-  /** Default: `createImageBitmap` with high-quality resizing. */
+  /** Default: `decodeInWorker`. */
   decode?: DecodePage;
   /** Most pages read and decoded at once. Default 2. */
   concurrency?: number;
@@ -26,19 +22,6 @@ export interface PageCacheOptions {
 const DEFAULT_CONCURRENCY = 2;
 /** A ready page is decoded again only when asked for this much more height. */
 const UPGRADE_RATIO = 1.1;
-
-/** Resizes while decoding; retries without options if the browser lacks it. */
-export const decodeWithResize: DecodePage = async (blob, request) => {
-  try {
-    return await createImageBitmap(blob, {
-      resizeWidth: request.width,
-      resizeHeight: request.height,
-      resizeQuality: "high",
-    });
-  } catch {
-    return createImageBitmap(blob);
-  }
-};
 
 interface Entry {
   /** What the player wants now; undefined if the page is only kept. */
@@ -77,7 +60,7 @@ export class PageCache {
   constructor(options: PageCacheOptions) {
     this.source = options.source;
     this.onChange = options.onChange;
-    this.decode = options.decode ?? decodeWithResize;
+    this.decode = options.decode ?? decodeInWorker;
     this.concurrency = Math.max(
       1,
       Math.floor(options.concurrency ?? DEFAULT_CONCURRENCY),
