@@ -349,7 +349,7 @@ A running transition has at most 4 page layers, counting its target (`MAX_TRANSI
 
 A page is decoded again, larger, when the needed height grows by more than 10 percent (for example after the window gets bigger). It is never decoded again at a smaller size.
 
-Resizing a large page blocks the thread it runs on (about 100 ms on a phone), so the default decoder, `decodeInWorker`, does it in a worker. All players share one worker, started on the first decode. If it cannot start or breaks, pages are decoded on the main thread instead: they still appear, but turning pages can drop frames. The worker is a separate file, loaded with `new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" })`, so the bundler has to support that form (Vite does).
+Resizing a large page blocks the thread it runs on (about 100 ms on a phone), so the default decoder, `decodeInWorker`, does it in a worker. All players share one worker, started on the first decode. If it cannot start or breaks, pages are decoded on the main thread instead: they still appear, but turning pages can drop frames. A single page the worker cannot decode is also tried on the main thread before it fails. The worker is a separate file, loaded with `new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" })`, so the bundler has to support that form (Vite does).
 
 If the browser does not support the resize options of `createImageBitmap`, the default decoder decodes the page at its file size, and the cap does not apply. Pass `decode` to change this.
 

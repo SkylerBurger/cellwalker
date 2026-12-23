@@ -7,18 +7,21 @@ export interface DecodeTask {
   request: PageRequest;
 }
 
-export type DecodeReply =
-  { id: number; bitmap: ImageBitmap } | { id: number; error: string };
+export interface DecodeReply {
+  id: number;
+  /** Null if the worker could not decode the page. */
+  bitmap: ImageBitmap | null;
+}
 
 interface Waiting extends DecodeTask {
   resolve(bitmap: ImageBitmap | Promise<ImageBitmap>): void;
-  reject(cause: unknown): void;
 }
 
 /**
  * A `DecodePage` that sends pages to one worker, started on first use. If the
  * worker cannot start or breaks, the pages it still owes and all later ones go
- * to `fallback`. An image the worker cannot decode only fails that page.
+ * to `fallback`. So does a single page the worker cannot decode: the fallback
+ * then decides whether the image is bad, and its error is the one reported.
  */
 export function workerDecode(
   startWorker: () => Worker,
@@ -46,8 +49,7 @@ export function workerDecode(
         const task = waiting.get(data.id);
         if (!task) return;
         waiting.delete(data.id);
-        if ("bitmap" in data) task.resolve(data.bitmap);
-        else task.reject(new Error(data.error));
+        task.resolve(data.bitmap ?? fallback(task.blob, task.request));
       };
       started.onerror = giveUp;
       started.onmessageerror = giveUp;
@@ -61,11 +63,11 @@ export function workerDecode(
     if (worker === undefined) worker = start();
     const target = worker;
     if (!target) return fallback(blob, request);
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const task: DecodeTask = { id: nextId++, blob, request };
       // Throws if the task cannot be cloned, which rejects this promise.
       target.postMessage(task);
-      waiting.set(task.id, { ...task, resolve, reject });
+      waiting.set(task.id, { ...task, resolve });
     });
   };
 }

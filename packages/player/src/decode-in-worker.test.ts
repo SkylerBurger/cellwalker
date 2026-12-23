@@ -65,16 +65,29 @@ describe("workerDecode", () => {
     expect(h.fallback).not.toHaveBeenCalled();
   });
 
-  it("fails only the page whose image is bad, without the fallback", async () => {
+  it("tries the fallback for a page the worker cannot decode", async () => {
     const h = setup();
     const a = h.decode(blob, req("a"));
-    h.worker.reply({ id: h.worker.tasks[0]!.id, error: "bad image" });
-    await expect(a).rejects.toThrow("bad image");
+    h.worker.reply({ id: h.worker.tasks[0]!.id, bitmap: null });
+    expect(await a).toBe(h.local);
+    expect(h.fallback.mock.calls).toEqual([[blob, req("a")]]);
+
+    // Later pages still go to the worker.
     const b = h.decode(blob, req("b"));
     const good = bitmap("b");
     h.worker.reply({ id: h.worker.tasks[1]!.id, bitmap: good });
     expect(await b).toBe(good);
-    expect(h.fallback).not.toHaveBeenCalled();
+    expect(h.fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails a bad image with the fallback's error", async () => {
+    const h = setup();
+    const cause = new Error("bad image");
+    h.fallback.mockRejectedValue(cause);
+    const a = h.decode(blob, req("a"));
+    h.worker.reply({ id: h.worker.tasks[0]!.id, bitmap: null });
+    await expect(a).rejects.toBe(cause);
+    expect(h.worker.terminate).not.toHaveBeenCalled();
   });
 
   it("falls back for good if the worker cannot start", async () => {
