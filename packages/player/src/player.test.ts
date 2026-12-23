@@ -14,6 +14,7 @@ import {
   type ViewTransform,
 } from "./index.js";
 import { pageSliceStep } from "./mode-position.js";
+import { buildPageWalkthrough } from "./page-walkthrough.js";
 import { buildSteps } from "./steps.js";
 
 const rect = (i: number) => ({
@@ -1816,4 +1817,121 @@ describe("enterFrom and exitTo", () => {
       expect(h.violations).toEqual([]);
     },
   );
+});
+
+describe("unmeasured pages", () => {
+  const files = [0, 1, 2, 3, 4, 5].map(file);
+  const real = { width: 3000, height: 2000 };
+  const pages = (measured: string[], options: HarnessOptions = {}) => {
+    const h = harness({
+      walkthrough: buildPageWalkthrough(
+        files.map((name) => ({ file: name, width: 2, height: 3 })),
+      ),
+      unmeasured: files.filter((name) => !measured.includes(name)),
+      auto: true,
+      ...options,
+    });
+    for (const name of measured) h.player.setPageSize(name, real);
+    return h;
+  };
+
+  it("loads a page only once its size is known", async () => {
+    const h = pages([]);
+    h.player.resize(400, 400, 1);
+    await flush();
+    expect(h.readLog).toEqual([]);
+    expect(h.player.loading).toBe(true);
+    h.player.setPageSize(file(0), real);
+    await flush();
+    expect(h.readLog).toEqual([file(0)]);
+    expect(h.steps()).toEqual([0]);
+    expect(h.player.steps[0]!.bounds.w).toBe(1.5);
+    expect(h.decodes[0]!.width / h.decodes[0]!.height).toBeCloseTo(1.5);
+  });
+
+  it("waits for the target page only", async () => {
+    const h = pages([]);
+    h.player.resize(400, 400, 1);
+    h.player.setPageSize(file(0), real);
+    await flush();
+    h.player.goTo(4);
+    expect(h.player.loading).toBe(true);
+    h.player.setPageSize(file(4), real);
+    await flush();
+    h.runFrames();
+    expect(h.player.index).toBe(4);
+    expect(h.player.loading).toBe(false);
+    expect(h.readLog).toEqual([file(0), file(4)]);
+  });
+
+  it("keeps the zoom and tells the host nothing when others arrive", async () => {
+    const h = pages([]);
+    h.player.resize(400, 400, 1);
+    h.player.setPageSize(file(0), real);
+    await flush();
+    h.player.zoomAt(200, 200, 2);
+    const transform = h.player.restingTransform()!.viewToScreen([0.2, 0.3]);
+    const events = h.events.length;
+    for (const name of files.slice(1)) h.player.setPageSize(name, real);
+    await flush();
+    expect(h.player.zoom).toBeCloseTo(2);
+    expect(h.player.restingTransform()!.viewToScreen([0.2, 0.3])).toEqual(
+      transform,
+    );
+    expect(h.events).toHaveLength(events);
+  });
+
+  it("does not disturb a running transition", async () => {
+    const h = pages([]);
+    h.player.resize(400, 400, 1);
+    h.player.setPageSize(file(0), real);
+    h.player.setPageSize(file(1), real);
+    await flush();
+    h.player.next();
+    h.advance(100);
+    h.player.setPageSize(file(2), real);
+    h.player.setPageSize(file(5), real);
+    expect(h.player.restingTransform()).toBeNull();
+    h.runFrames();
+    expect(h.steps()).toEqual([0, 1]);
+    expect(h.player.restingTransform()).not.toBeNull();
+    expect(h.violations).toEqual([]);
+  });
+
+  it("skips a page without a usable size, without reading it", async () => {
+    const h = pages([]);
+    const cause = new Error("damaged");
+    h.player.resize(400, 400, 1);
+    h.player.setPageSize(file(0), real);
+    h.player.setPageSize(file(2), real);
+    await flush();
+    h.player.next();
+    expect(h.errors()).toEqual([]);
+    h.player.failPage(file(1), cause);
+    await flush();
+    h.runFrames();
+    expect(h.events).toContainEqual({
+      type: "error",
+      viewIndex: 1,
+      file: file(1),
+      cause,
+    });
+    expect(h.player.index).toBe(2);
+    expect(h.readLog).not.toContain(file(1));
+    // Turning back skips it as well.
+    h.player.previous();
+    await flush();
+    h.runFrames();
+    expect(h.player.index).toBe(0);
+  });
+
+  it("says nothing about a failed page until it is turned to", async () => {
+    const h = pages([]);
+    h.player.resize(400, 400, 1);
+    h.player.setPageSize(file(0), real);
+    await flush();
+    h.player.failPage(file(1), undefined);
+    h.player.failPage(file(4), undefined);
+    expect(h.errors()).toEqual([]);
+  });
 });

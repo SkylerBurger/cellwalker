@@ -3,7 +3,6 @@ import {
   KEY_PREFIX,
   MAX_BOOKS,
   createPositionStore,
-  planRestore,
 } from "./position-store.js";
 
 function fakeStorage(): Storage & { data: Map<string, string> } {
@@ -78,59 +77,5 @@ describe("createPositionStore", () => {
     expect(store.get("b3")).toBeDefined();
     expect(store.get(`b${MAX_BOOKS + 2}`)).toBeDefined();
     expect(storage.getItem("unrelated")).toBe("x");
-  });
-});
-
-describe("planRestore", () => {
-  const state = { mode: "guided" as const, canGuide: true, stepCount: 10 };
-
-  it("returns null when nothing is saved or the book is empty", () => {
-    expect(planRestore(undefined, state)).toBeNull();
-    expect(
-      planRestore({ mode: "guided", index: 1 }, { ...state, stepCount: 0 }),
-    ).toBeNull();
-  });
-
-  it("keeps the mode when it matches", () => {
-    expect(planRestore({ mode: "guided", index: 3 }, state)).toEqual({
-      index: 3,
-    });
-  });
-
-  it("switches mode first when it differs", () => {
-    expect(planRestore({ mode: "page", index: 3 }, state)).toEqual({
-      mode: "page",
-      index: 3,
-    });
-    expect(
-      planRestore(
-        { mode: "guided", index: 2 },
-        { mode: "page", canGuide: true, stepCount: 5 },
-      ),
-    ).toEqual({ mode: "guided", index: 2 });
-  });
-
-  it("skips a guided position when the book cannot guide", () => {
-    expect(
-      planRestore(
-        { mode: "guided", index: 2 },
-        { mode: "page", canGuide: false, stepCount: 5 },
-      ),
-    ).toBeNull();
-  });
-
-  it("leaves the index unclamped when the mode switches", () => {
-    expect(
-      planRestore(
-        { mode: "page", index: 30 },
-        { mode: "guided", canGuide: true, stepCount: 12 },
-      ),
-    ).toEqual({ mode: "page", index: 30 });
-  });
-
-  it("clamps the index", () => {
-    expect(planRestore({ mode: "guided", index: 99 }, state)).toEqual({
-      index: 9,
-    });
   });
 });

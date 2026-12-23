@@ -92,30 +92,3 @@ export function browserStorage(): Storage | null {
     return null;
   }
 }
-
-export interface RestoreState {
-  mode: ReaderMode | null;
-  canGuide: boolean;
-  stepCount: number;
-}
-
-export interface RestorePlan {
-  /** Set this mode first; absent when the reader is already in it. */
-  mode?: ReaderMode;
-  /** Clamped only when the mode is unchanged; else clamp after the switch. */
-  index: number;
-}
-
-/** Decides how to put the reader back where `saved` was; null for nothing. */
-export function planRestore(
-  saved: SavedPosition | undefined,
-  state: RestoreState,
-): RestorePlan | null {
-  if (!saved || state.stepCount <= 0) return null;
-  if (saved.mode === "guided" && !state.canGuide) return null;
-  if (saved.mode !== state.mode) {
-    // The step count is the current mode's; the caller clamps after the switch.
-    return { mode: saved.mode, index: saved.index };
-  }
-  return { index: Math.min(saved.index, state.stepCount - 1) };
-}

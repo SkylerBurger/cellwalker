@@ -13,6 +13,7 @@ function fakeBook() {
   return book;
 }
 
+const findStart = async () => ({});
 const file = (name: string) => new File([""], name);
 
 describe("createBookOpener", () => {
@@ -21,14 +22,38 @@ describe("createBookOpener", () => {
     const load = vi.fn(async () => {});
     const onLoaded = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz: async () => book,
       reader: { load },
       onLoaded,
     });
     const f = file("a.cbz");
     expect(await open(f)).toBe(true);
-    expect(load).toHaveBeenCalledWith(book);
-    expect(onLoaded).toHaveBeenCalledWith(book, f);
+    expect(load).toHaveBeenCalledWith(book, { start: undefined });
+    expect(onLoaded).toHaveBeenCalledWith(book, f, {});
+  });
+
+  it("loads the book at its saved start", async () => {
+    const book = fakeBook();
+    const saved = {
+      fingerprint: "fp",
+      start: { mode: "page" as const, index: 7 },
+    };
+    const load = vi.fn(async () => {});
+    const onLoading = vi.fn();
+    const onLoaded = vi.fn();
+    const open = createBookOpener({
+      openCbz: async () => book,
+      findStart: async () => saved,
+      reader: { load },
+      onLoading,
+      onLoaded,
+    });
+    const f = file("a.cbz");
+    await open(f);
+    expect(onLoading).toHaveBeenCalledWith(book, saved);
+    expect(load).toHaveBeenCalledWith(book, { start: saved.start });
+    expect(onLoaded).toHaveBeenCalledWith(book, f, saved);
   });
 
   it("reports a CbzError and leaves the open book alone", async () => {
@@ -41,6 +66,7 @@ describe("createBookOpener", () => {
     const load = vi.fn(async () => {});
     const onError = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz,
       reader: { load },
       onError,
@@ -58,6 +84,7 @@ describe("createBookOpener", () => {
     const second = fakeBook();
     const books = [first, second];
     const open = createBookOpener({
+      findStart,
       openCbz: async () => books.shift()!,
       reader: { load: async () => {} },
     });
@@ -74,6 +101,7 @@ describe("createBookOpener", () => {
     const gate = new Promise<void>((r) => (release = r));
     const onLoaded = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz: async (f) => {
         if (f.name === "slow.cbz") await gate;
         return f.name === "slow.cbz" ? slow : fast;
@@ -100,6 +128,7 @@ describe("createBookOpener", () => {
     const onLoading = vi.fn();
     let calls = 0;
     const open = createBookOpener({
+      findStart,
       openCbz: async () => books.shift()!,
       reader: {
         load: async () => {
@@ -113,7 +142,7 @@ describe("createBookOpener", () => {
     await open(file("a.cbz"));
     const f = file("b.cbz");
     expect(await open(f)).toBe(false);
-    expect(onLoading).toHaveBeenLastCalledWith(book, f);
+    expect(onLoading).toHaveBeenLastCalledWith(book, {});
     expect(book.close).not.toHaveBeenCalled();
     expect(first.close).toHaveBeenCalledOnce();
     expect(onError).toHaveBeenCalledWith(error, f);
@@ -129,6 +158,7 @@ describe("createBookOpener", () => {
     const onError = vi.fn();
     const error = new CbzError("invalid-zip", "bad");
     const open = createBookOpener({
+      findStart,
       openCbz: async (f) => {
         if (f.name === "bad.txt") throw error;
         return f.name === "shown.cbz" ? shown : a;
@@ -151,7 +181,7 @@ describe("createBookOpener", () => {
     expect(await loading).toBe(true);
     expect(a.close).not.toHaveBeenCalled();
     expect(shown.close).toHaveBeenCalledOnce();
-    expect(onLoaded).toHaveBeenLastCalledWith(a, expect.anything());
+    expect(onLoaded).toHaveBeenLastCalledWith(a, expect.anything(), {});
   });
 
   it("drops an older open that resolves after a newer book has loaded", async () => {
@@ -161,6 +191,7 @@ describe("createBookOpener", () => {
     const gate = new Promise<void>((r) => (release = r));
     const onLoaded = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz: async (f) => {
         if (f.name === "b.cbz") await gate;
         return f.name === "a.cbz" ? a : b;
@@ -183,6 +214,7 @@ describe("createBookOpener", () => {
     const gate = new Promise<void>((r) => (release = r));
     const onLoaded = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz: async (f) => {
         if (f.name === "b.cbz") await gate;
         return a;
@@ -207,6 +239,7 @@ describe("createBookOpener", () => {
     );
     const onError = vi.fn();
     const open = createBookOpener({
+      findStart,
       openCbz: async (f) => (f.name === "a.cbz" ? a : b),
       reader: {
         load: async (book) => {

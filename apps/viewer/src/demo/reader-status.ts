@@ -26,12 +26,6 @@ export function describeFallback(fallback: ReaderFallback): string {
 export const SUGGEST_PAGE_MODE_TEXT =
   "Most of this walkthrough's views have no panels to step through. Page mode may read better.";
 
-/** A page left out of page mode. */
-export function describePageSkipped(file: string, cause: unknown): string {
-  const why = cause === undefined ? "no usable size" : errorText(cause);
-  return `Page ${file} is left out of page mode (${why}).`;
-}
-
 /**
  * What to tell about a newly opened book: notices stay on screen until the
  * next action, and `fallback` and `suggestion` are also part of the notes.

@@ -1,4 +1,5 @@
-import type { ReaderBook } from "@cellwalker/player";
+import type { LoadOptions, ReaderBook } from "@cellwalker/player";
+import type { SavedStart } from "./saved-start.js";
 
 /** A book the viewer can open: readable by the reader, and closable. */
 export interface OpenableBook extends ReaderBook {
@@ -8,14 +9,13 @@ export interface OpenableBook extends ReaderBook {
 export interface BookOpenerDeps<B extends OpenableBook> {
   /** Opens a file as a book; rejects (with `CbzError`) if it is not one. */
   openCbz(file: File): Promise<B>;
-  reader: { load(book: B): Promise<void> };
+  /** Looks up where to open the book. Must not reject. */
+  findStart(book: B): Promise<SavedStart>;
+  reader: { load(book: B, options: LoadOptions): Promise<void> };
   /** Called just before the reader replaces the open book with `book`. */
-  onLoading?(book: B, file: File): void;
-  /**
-   * Called once the reader has loaded the book. The seam for restoring a saved
-   * reading position.
-   */
-  onLoaded?(book: B, file: File): void;
+  onLoading?(book: B, saved: SavedStart): void;
+  /** Called once the reader has the book open; its first page may still load. */
+  onLoaded?(book: B, file: File, saved: SavedStart): void;
   /**
    * Called when the file could not be opened (the open book stays as it is), or
    * when `reader.load` rejected. `Reader.load` adopts the book before it can
@@ -48,15 +48,16 @@ export function createBookOpener<B extends OpenableBook>(
       if (request === requests) deps.onError?.(error, file);
       return false;
     }
+    const saved = await deps.findStart(book);
     if (request < loading) {
       book.close();
       return false;
     }
     loading = request;
-    deps.onLoading?.(book, file);
+    deps.onLoading?.(book, saved);
     let failure: { error: unknown } | undefined;
     try {
-      await deps.reader.load(book);
+      await deps.reader.load(book, { start: saved.start });
     } catch (error) {
       failure = { error };
     }
@@ -73,7 +74,7 @@ export function createBookOpener<B extends OpenableBook>(
       deps.onError?.(failure.error, file);
       return false;
     }
-    deps.onLoaded?.(book, file);
+    deps.onLoaded?.(book, file, saved);
     return true;
   };
 }

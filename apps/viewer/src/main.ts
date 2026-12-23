@@ -1,22 +1,21 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
 import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
+import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
-import { restorePosition } from "./restore-position.js";
+import { findSavedStart } from "./saved-start.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
-  measuringLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
   showModeToggle,
 } from "./view-state.js";
-import "./style.css";
 
 function el<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -31,7 +30,7 @@ const modeButton = el<HTMLButtonElement>("mode-button");
 const position = el("position");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
-const loadingCount = el("loading-count");
+const cover = createCover(el<HTMLImageElement>("cover"), slideSplashOff);
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 
@@ -48,14 +47,16 @@ function showMessage(text: string, tone: "info" | "error" = "info"): void {
 let covered: { toolbar: boolean; emptyState: boolean } | null = null;
 /** Opens that have started and not yet settled. The splash is up while any. */
 let pendingOpens = 0;
+/** A book is open, but its first page is not on screen yet. */
+let awaitingPage = false;
 
 function showLoading(): void {
+  cover.reset();
   if (covered === null) {
     covered = {
       toolbar: toolbar.hasAttribute("hidden"),
       emptyState: emptyState.hasAttribute("hidden"),
     };
-    loadingCount.textContent = measuringLabel(0, 0);
   }
   toolbar.hidden = true;
   emptyState.hidden = true;
@@ -63,11 +64,39 @@ function showLoading(): void {
 }
 
 function hideLoading(): void {
+  awaitingPage = false;
+  cover.reset();
   loadingState.hidden = true;
+  uncover();
+}
+
+/** Puts back what the splash covered, under it if it is still up. */
+function uncover(): void {
   if (covered === null) return;
   toolbar.hidden = covered.toolbar;
   emptyState.hidden = covered.emptyState;
   covered = null;
+}
+
+/**
+ * Slides the splash, with the cover filling it, off the page underneath, the
+ * way a page turn goes: to the left, or to the right in a right-to-left book.
+ */
+function slideSplashOff(): CoverSlide | null {
+  if (reducedMotion.matches) return null;
+  const x = reader.readingDirection === "rtl" ? "100%" : "-100%";
+  return loadingState.animate(
+    { transform: ["none", `translateX(${x})`] },
+    // Stays off until the splash is hidden, so it cannot blink back.
+    { duration: COVER_SLIDE_MS, easing: "ease-in-out", fill: "forwards" },
+  );
+}
+
+/** The first page is up, or there is none: the splash goes, after the cover. */
+function firstPageSettled(): void {
+  if (!awaitingPage) return;
+  awaitingPage = false;
+  cover.finish(uncover, hideLoading);
 }
 
 function updateToolbar(): void {
@@ -89,18 +118,14 @@ function onEvent(event: ReaderEvent): void {
 
 function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
-    case "measuring":
-      if (covered !== null) {
-        loadingCount.textContent = measuringLabel(event.done, event.total);
-      }
-      break;
     case "loaded": {
-      hideLoading();
       const notice = fallbackNotice(event.fallback);
-      if (event.stepCount === 0) showMessage(EMPTY_BOOK_MESSAGE, "error");
-      else {
-        emptyState.hidden = true;
-        toolbar.hidden = false;
+      if (event.stepCount === 0) {
+        hideLoading();
+        showMessage(EMPTY_BOOK_MESSAGE, "error");
+      } else {
+        // The splash stays until the first page is up; this is what it hides.
+        covered = { toolbar: false, emptyState: true };
         if (notice) showMessage(notice);
       }
       updateToolbar();
@@ -114,9 +139,24 @@ function handleEvent(event: ReaderEvent): void {
       if (reader.mode !== null) {
         saver.record({ mode: reader.mode, index: event.index });
       }
+      firstPageSettled();
+      break;
+    case "loading":
+      // Done waiting with nothing shown: no page of the book can be. (A canvas
+      // without a size stops the waiting too.)
+      if (
+        awaitingPage &&
+        !event.loading &&
+        reader.index === null &&
+        canvas.clientWidth > 0 &&
+        canvas.clientHeight > 0
+      ) {
+        covered = { toolbar: true, emptyState: false };
+        firstPageSettled();
+        showMessage(EMPTY_BOOK_MESSAGE, "error");
+      }
       break;
     case "error":
-    case "page-skipped":
       showMessage(PAGE_ERROR_MESSAGE, "error");
       break;
   }
@@ -125,7 +165,6 @@ function handleEvent(event: ReaderEvent): void {
 type Cbz = Awaited<ReturnType<typeof openCbz>>;
 const store = createPositionStore(browserStorage());
 const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
-let latestBook: object | null = null;
 
 const reader = new Reader({ canvas, onEvent });
 
@@ -140,23 +179,25 @@ reducedMotion.addEventListener("change", applyReducedMotion);
 
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
+  findStart: (book) =>
+    findSavedStart(book, (fingerprint) => {
+      // It may be the open book, with a page turn not written yet.
+      saver.flush();
+      return store.get(fingerprint);
+    }),
   reader,
-  onLoading: (book) => {
+  onLoading: (book, { start }) => {
     showLoading();
-    latestBook = book;
+    awaitingPage = true;
+    // Picking a book up again: its cover first, then the page.
+    if (start && start.index > 0) void cover.show(book);
     saver.suspend();
   },
-  onLoaded: (book, file) => {
+  onLoaded: (_book, file, { fingerprint }) => {
     bookName.textContent = file.name;
     document.title = `${file.name} - cellwalker`;
     updateToolbar();
-    void restorePosition({
-      book,
-      reader,
-      store,
-      saver,
-      isCurrent: () => latestBook === book,
-    });
+    if (fingerprint !== undefined) saver.begin(fingerprint);
   },
   onError: (error) => {
     if (!(error instanceof CbzError)) console.error(error);
@@ -165,9 +206,8 @@ const open = createBookOpener<Cbz>({
 });
 
 /**
- * Opens a file behind the splash, which covers `openCbz` as well as measuring.
- * It stays up until every open in flight has settled, so a newer open does not
- * leave it in the wrong state; a `loaded` event also takes it down.
+ * Opens a file behind the splash. It stays up until every open in flight has
+ * settled and the first page of the book is on screen.
  */
 async function openWithSplash(file: File): Promise<boolean> {
   pendingOpens++;
@@ -175,7 +215,7 @@ async function openWithSplash(file: File): Promise<boolean> {
   try {
     return await open(file);
   } finally {
-    if (--pendingOpens === 0) hideLoading();
+    if (--pendingOpens === 0 && !awaitingPage) hideLoading();
   }
 }
 
@@ -187,6 +227,16 @@ function resize(): void {
 new ResizeObserver(resize).observe(canvas);
 window.addEventListener("resize", resize);
 resize();
+
+// The splash hides the page, so keys must not turn it. Capturing on the window
+// comes before the reader's own listener on the document.
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (!loadingState.hidden) event.stopPropagation();
+  },
+  { capture: true },
+);
 
 attachInput(canvas, reader, {
   onMenu: () => {
