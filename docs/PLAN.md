@@ -33,6 +33,7 @@ cellwalker/
 │   └── viewer/   # Installable offline PWA reader: opens a CBZ, plays it (guided or page mode)
 └── docs/
     ├── PLAN.md
+    ├── editor-ui-spike.md      # The editor layout to build next (CW-75)
     ├── mobile-spike.md         # What it takes to ship on phones (CW-18)
     └── walkthrough-format.md   # The spec
 ```
@@ -75,6 +76,8 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 - **Fallback:** a CBZ with no walkthrough opens in normal page-by-page mode.
 
 ## Editor Features
+
+This is the editor as it works today. A redesign is planned: tools in a rail beside the canvas, rare actions in a menu, and one tabbed side panel. See [editor-ui-spike.md](editor-ui-spike.md).
 
 - Open a CBZ with the file picker or by dropping it on the window. An existing walkthrough is loaded, with notices for ignored parts, duplicates, missing pages and size mismatches; an unusable one is replaced by a new walkthrough.
 - **Thumbnail strip:** one item per view in reading order, labelled single, wide or pair. Pages in no view are dimmed at their place in the archive, with an "Add as view" action.
