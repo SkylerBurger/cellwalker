@@ -10,7 +10,10 @@ reading the code, not by testing on a device.
 Settled constraints:
 
 - This spike makes a decision only. It changes no editor code.
-- Tablets come first.
+- Desktop comes first, with keyboard and mouse as the main input. Tablet support
+  gets its own ticket. The layout should not make that harder later.
+- Keep the keyboard access that exists today, and add accessible names and tooltips.
+  Drawing and editing cells by keyboard is not a goal.
 - Icons come from [Lucide](https://lucide.dev) (ISC licence).
 - The viewer shares the icon style only.
 
