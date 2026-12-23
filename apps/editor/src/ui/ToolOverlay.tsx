@@ -103,7 +103,7 @@ function PolygonDraft({
   zoom: number;
   viewWidth: number;
 }) {
-  const { points, hover } = draft;
+  const { points, hover, lock } = draft;
   const band = hover
     ? rubberBand(
         points,
@@ -111,6 +111,7 @@ function PolygonDraft({
         viewWidth,
         viewUnits(CLOSE_PX, zoom),
         viewUnits(1, zoom),
+        lock,
       )
     : null;
   const last = points[points.length - 1];

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { RectShape, Shape } from "@cellwalker/format";
-import { addCell, moveCell, removeCell, updateCellShape } from "./cells.js";
+import {
+  addCell,
+  duplicateCell,
+  moveCell,
+  removeCell,
+  updateCellShape,
+} from "./cells.js";
 import {
   deepFreeze,
   expectValid,
@@ -84,6 +90,42 @@ describe("addCell", () => {
     expect(() => addCell(doc(), 2, newShape)).toThrow(RangeError);
     expect(() => addCell(doc(), -1, newShape)).toThrow(RangeError);
     expect(() => addCell(doc(), 0.5, newShape)).toThrow(RangeError);
+  });
+});
+
+describe("duplicateCell", () => {
+  it("puts a copy with a new id right after the original", () => {
+    const d = doc();
+    const r = duplicateCell(d, 0, 0);
+    const cells = r.walkthrough.views[0]!.cells;
+    expect(cells).toHaveLength(3);
+    expect(cells[0]).toBe(d.views[0]!.cells[0]);
+    expect(cells[1]).toEqual({
+      ...d.views[0]!.cells[0],
+      id: expect.stringMatching(/^c-[0-9a-z]{8}$/) as string,
+    });
+    expect(cells[2]).toBe(d.views[0]!.cells[1]);
+    expect(r.walkthrough.views[1]).toBe(d.views[1]);
+    expect(r.removedCells).toBe(0);
+    expectValid(r.walkthrough);
+  });
+
+  it("copies the last cell and replaces an existing id", () => {
+    const d = deepFreeze(
+      makeDoc(
+        [narrow("a.png")],
+        [view(["a.png"], [rect(0, 0, 1, 1, { id: "x" })])],
+      ),
+    );
+    const cells = duplicateCell(d, 0, 0).walkthrough.views[0]!.cells;
+    expect(cells).toHaveLength(2);
+    expect(cells[0]!.id).toBe("x");
+    expect(cells[1]!.id).not.toBe("x");
+  });
+
+  it("throws on a bad view or cell", () => {
+    expect(() => duplicateCell(doc(), 2, 0)).toThrow(RangeError);
+    expect(() => duplicateCell(doc(), 0, 2)).toThrow(RangeError);
   });
 });
 

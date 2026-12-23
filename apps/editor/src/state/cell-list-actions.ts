@@ -1,5 +1,9 @@
 import type { Walkthrough } from "@cellwalker/format";
-import { moveCell, removeCell } from "../model/index.js";
+import {
+  duplicateCell as copyCell,
+  moveCell,
+  removeCell,
+} from "../model/index.js";
 import type { EditorStore } from "./editor-store.js";
 
 export interface CellRow {
@@ -127,6 +131,20 @@ export function deleteCell(store: EditorStore, index: number): void {
   applyEdit(removeCell(walkthrough, selectedView, index), {
     selectCell: next,
   });
+}
+
+/**
+ * Duplicates a cell as one edit and selects the copy. The copy hides the
+ * original, so the select tool is switched on to show its handles.
+ */
+export function duplicateCell(store: EditorStore, index: number): void {
+  const { walkthrough, selectedView, applyEdit, setTool } = store.getState();
+  if (!walkthrough) return;
+  applyEdit(copyCell(walkthrough, selectedView, index), {
+    selectCell: index + 1,
+  });
+  // The store drops edits while a book loads; leave the tool alone then.
+  if (store.getState().walkthrough !== walkthrough) setTool("select");
 }
 
 /** Selects a cell (it stays selected if clicked again). */

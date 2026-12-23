@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canLockBox,
   MIN_BOX_PX,
   draftRect,
   finalRect,
@@ -100,5 +101,19 @@ describe("polygonBackspaceAction", () => {
     expect(polygonBackspaceAction({ ...base, key: "Delete" })).toBe("none");
     expect(polygonBackspaceAction({ ...base, tool: "select" })).toBe("none");
     expect(polygonBackspaceAction({ ...base, tool: "box" })).toBe("none");
+  });
+});
+
+describe("canLockBox", () => {
+  // At zoom 100, MIN_BOX_PX (6) is 0.06 view units.
+  it("needs the minimum size in one direction", () => {
+    expect(canLockBox([0.2, 0.2], [0.2, 0.2], 1, 100)).toBe(false);
+    expect(canLockBox([0.2, 0.2], [0.25, 0.25], 1, 100)).toBe(false);
+    expect(canLockBox([0.2, 0.2], [0.2, 0.5], 1, 100)).toBe(true);
+    expect(canLockBox([0.2, 0.2], [0.5, 0.2], 1, 100)).toBe(true);
+  });
+
+  it("measures the box inside the view", () => {
+    expect(canLockBox([-0.5, 0.2], [-0.1, 0.2], 1, 100)).toBe(false);
   });
 });

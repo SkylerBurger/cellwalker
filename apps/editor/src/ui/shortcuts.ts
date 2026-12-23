@@ -14,7 +14,9 @@ export type ShortcutId =
   | "tool-polygon"
   | "view-previous"
   | "view-next"
+  | "duplicate-cell"
   | "delete-cell"
+  | "close-polygon"
   | "preview"
   | "help";
 
@@ -51,6 +53,8 @@ export interface ShortcutContext {
   hasBook: boolean;
   tool: Tool;
   selectedCell: number | null;
+  /** A polygon is being drawn (it has at least one point). */
+  polygonDraft: boolean;
   target: ShortcutTarget;
 }
 
@@ -62,11 +66,15 @@ export interface Shortcut {
   group: ShortcutGroup;
   /** Whether the key combination alone matches (no guards applied). */
   match(event: ShortcutEvent): boolean;
+  /** The state the shortcut needs; without it, the key is free for others. */
+  when?(context: ShortcutContext): boolean;
+  /** When true the key is claimed but does nothing. */
+  blocked?(context: ShortcutContext): boolean;
   /** Fires from inside the cell list too. Default: no. */
   inCellList?: boolean;
   /** Fires while focus is on a button, link or similar. Default: yes. */
   onInteractive?: boolean;
-  /** Ignored on key auto-repeat. */
+  /** Does nothing on key auto-repeat; the repeat is still claimed. */
   noRepeat?: boolean;
 }
 
@@ -113,12 +121,36 @@ export const SHORTCUTS: readonly Shortcut[] = [
         (e.ctrlKey && !e.metaKey && !e.shiftKey && isLetter(e, "y"))),
   },
   {
+    id: "duplicate-cell",
+    keys: "Ctrl/⌘+D",
+    description: "Duplicate the selected cell",
+    group: "Edit",
+    inCellList: true,
+    noRepeat: true,
+    match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "d"),
+    when: (c) => c.selectedCell !== null,
+    // The edit would drop the draft, and undo could not bring it back.
+    blocked: (c) => c.polygonDraft,
+  },
+  {
     id: "delete-cell",
     keys: "Delete or Backspace",
     description: "Delete the selected cell",
     group: "Edit",
     noRepeat: true,
     match: (e) => plain(e) && (e.key === "Delete" || e.key === "Backspace"),
+  },
+  {
+    // Before "preview", which shares the key.
+    id: "close-polygon",
+    keys: "Enter",
+    description: "Close the polygon being drawn",
+    group: "Edit",
+    onInteractive: false,
+    noRepeat: true,
+    // Shift may be down to lock a direction.
+    match: (e) => noModifiers(e) && e.key === "Enter",
+    when: (c) => c.polygonDraft,
   },
   toolShortcut("select", "tool-select", "v", "Select"),
   toolShortcut("box", "tool-box", "b", "Box"),
@@ -145,6 +177,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     onInteractive: false,
     noRepeat: true,
     match: (e) => plain(e) && e.key === "Enter",
+    when: (c) => !c.polygonDraft,
   },
   {
     id: "help",
@@ -174,33 +207,60 @@ export function isTextEntryInputType(type: string): boolean {
   return !NON_TEXT_INPUT_TYPES.has(type.trim().toLowerCase());
 }
 
-/**
- * The shortcut an event triggers, or null. Applies every guard: modals,
- * typing targets, keys a local handler already claimed, the cell list, and
- * interactive elements for Enter.
- */
-export function matchShortcut(
+/** The shortcut an event belongs to after every guard but key repeat. */
+function findShortcut(
   event: ShortcutEvent,
   context: ShortcutContext,
-): ShortcutId | null {
+): Shortcut | null {
   if (context.modalOpen || context.gestureActive || !context.hasBook) {
     return null;
   }
   if (event.defaultPrevented || context.target.typing) return null;
-  const shortcut = SHORTCUTS.find((s) => s.match(event));
+  const shortcut = SHORTCUTS.find(
+    (s) => s.match(event) && (s.when?.(context) ?? true),
+  );
   if (!shortcut) return null;
   if (context.target.inCellList && !shortcut.inCellList) return null;
   if (context.target.interactive && shortcut.onInteractive === false) {
     return null;
   }
-  if (event.repeat && shortcut.noRepeat) return null;
   if (shortcut.id === "delete-cell") {
     if (context.selectedCell === null) return null;
     // In the polygon tool Backspace steps back through the draft, never
     // deleting a cell, even when the canvas is not focused.
     if (event.key === "Backspace" && context.tool === "polygon") return null;
   }
-  return shortcut.id;
+  return shortcut;
+}
+
+/**
+ * The shortcut an event triggers, or null. Applies every guard: modals,
+ * typing targets, keys a local handler already claimed, the cell list,
+ * interactive elements for Enter, and key repeat.
+ */
+export function matchShortcut(
+  event: ShortcutEvent,
+  context: ShortcutContext,
+): ShortcutId | null {
+  if (isClaimedOnly(event, context)) return null;
+  return findShortcut(event, context)?.id ?? null;
+}
+
+/**
+ * Whether an event belongs to a shortcut that must not act on it: the
+ * auto-repeat of one that fires once per press, or one that is blocked. The
+ * caller claims it, so Ctrl+D never falls through to the browser's bookmarks.
+ */
+export function isClaimedOnly(
+  event: ShortcutEvent,
+  context: ShortcutContext,
+): boolean {
+  const shortcut = findShortcut(event, context);
+  if (!shortcut) return false;
+  return (
+    (event.repeat === true && shortcut.noRepeat === true) ||
+    shortcut.blocked?.(context) === true
+  );
 }
 
 /** Group order in the help dialog. */

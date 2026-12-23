@@ -4,6 +4,7 @@ import {
   groupShortcuts,
   shortcutKeys,
   shortcutTitle,
+  isClaimedOnly,
   isTextEntryInputType,
   matchShortcut,
   type ShortcutContext,
@@ -27,6 +28,7 @@ const ctx = (over: Partial<ShortcutContext> = {}): ShortcutContext => ({
   hasBook: true,
   tool: "select",
   selectedCell: 1,
+  polygonDraft: false,
   target: { typing: false, interactive: false, inCellList: false },
   ...over,
 });
@@ -81,10 +83,45 @@ describe("bindings", () => {
     expect(match(key("Delete", { shiftKey: true }))).toBeNull();
   });
 
+  it("Ctrl+D or Cmd+D duplicates the selected cell", () => {
+    expect(match(key("d", { ctrlKey: true }))).toBe("duplicate-cell");
+    expect(match(key("D", { metaKey: true }))).toBe("duplicate-cell");
+    expect(match(key("d"))).toBeNull();
+    expect(match(key("d", { ctrlKey: true, shiftKey: true }))).toBeNull();
+    expect(match(key("d", { ctrlKey: true, altKey: true }))).toBeNull();
+  });
+
   it("Enter opens the preview", () => {
     expect(match(key("Enter"))).toBe("preview");
     expect(match(key("Enter", { ctrlKey: true }))).toBeNull();
     expect(match(key("Enter", { shiftKey: true }))).toBeNull();
+  });
+
+  it("Enter closes a polygon being drawn instead of opening the preview", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    expect(match(key("Enter"), drawing)).toBe("close-polygon");
+    expect(match(key("Enter", { shiftKey: true }), drawing)).toBe(
+      "close-polygon",
+    );
+    expect(match(key("Enter", { ctrlKey: true }), drawing)).toBeNull();
+    expect(match(key("Enter"), ctx({ tool: "polygon" }))).toBe("preview");
+  });
+
+  it("a held Enter that closed a polygon does not go on to the preview", () => {
+    const held = key("Enter", { repeat: true });
+    for (const polygonDraft of [true, false]) {
+      const c = ctx({ tool: "polygon", polygonDraft });
+      expect(match(held, c)).toBeNull();
+      expect(isClaimedOnly(held, c)).toBe(true);
+    }
+  });
+
+  it("Enter still belongs to a focused button while a polygon is drawn", () => {
+    const button = {
+      ...target({ interactive: true }),
+      polygonDraft: true,
+    };
+    expect(match(key("Enter"), button)).toBeNull();
   });
 
   it("? opens help, with Shift allowed", () => {
@@ -157,6 +194,26 @@ describe("guards", () => {
     expect(match(key("PageDown", { repeat: true }))).toBe("view-next");
   });
 
+  it("duplicates only with a selected cell, and claims held repeats", () => {
+    const held = key("d", { ctrlKey: true, repeat: true });
+    const none = ctx({ selectedCell: null });
+    expect(match(key("d", { ctrlKey: true }), none)).toBeNull();
+    expect(match(held)).toBeNull();
+    expect(isClaimedOnly(held, ctx())).toBe(true);
+    expect(isClaimedOnly(held, none)).toBe(false);
+    expect(isClaimedOnly(held, ctx({ modalOpen: true }))).toBe(false);
+    expect(isClaimedOnly(key("d", { ctrlKey: true }), ctx())).toBe(false);
+    expect(isClaimedOnly(key("PageDown", { repeat: true }), ctx())).toBe(false);
+  });
+
+  it("claims Ctrl+D without duplicating while a polygon is being drawn", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    const e = key("d", { ctrlKey: true });
+    expect(match(e, drawing)).toBeNull();
+    expect(isClaimedOnly(e, drawing)).toBe(true);
+    expect(match(e, ctx({ tool: "polygon" }))).toBe("duplicate-cell");
+  });
+
   it("deletes only with a selected cell, and never on repeat", () => {
     expect(match(key("Delete"), ctx({ selectedCell: null }))).toBeNull();
     expect(match(key("Backspace"), ctx({ selectedCell: null }))).toBeNull();
@@ -169,10 +226,11 @@ describe("guards", () => {
     expect(match(key("Delete"), polygon)).toBe("delete-cell");
   });
 
-  it("in the cell list, only undo and redo fire", () => {
+  it("in the cell list, only undo, redo and duplicate fire", () => {
     const list = target({ inCellList: true, interactive: true });
     expect(match(key("z", { ctrlKey: true }), list)).toBe("undo");
     expect(match(key("y", { ctrlKey: true }), list)).toBe("redo");
+    expect(match(key("d", { ctrlKey: true }), list)).toBe("duplicate-cell");
     for (const k of [
       "v",
       "b",
@@ -194,6 +252,7 @@ describe("gesture guard", () => {
     key("z", { ctrlKey: true }),
     key("Z", { ctrlKey: true, shiftKey: true }),
     key("y", { ctrlKey: true }),
+    key("d", { ctrlKey: true }),
     key("Delete"),
     key("Backspace"),
     key("v"),
@@ -213,7 +272,10 @@ describe("gesture guard", () => {
   });
 
   it("covers every shortcut in the table", () => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    expect(match(key("Enter"), { ...drawing, gestureActive: true })).toBeNull();
     const ids = new Set(samples.map((e) => match(e)));
+    ids.add(match(key("Enter"), drawing));
     expect(ids).toEqual(new Set(SHORTCUTS.map((s) => s.id)));
   });
 });

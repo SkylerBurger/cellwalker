@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@cellwalker/geometry";
-import { nearFirst, polygonClick, rubberBand } from "./polygon-draft.js";
+import {
+  closedPolygon,
+  nearFirst,
+  polygonClick,
+  rubberBand,
+} from "./polygon-draft.js";
 
 const W = 2;
 const CLOSE = 0.05;
@@ -70,6 +75,50 @@ describe("polygonClick", () => {
 
   it("ignores a close that would be invalid", () => {
     expect(polygonClick(bow, [0.2, 0.2], W, CLOSE, EPS).kind).toBe("ignore");
+  });
+});
+
+describe("with Shift held", () => {
+  it("lines the next point up with the last one, and the band shows it", () => {
+    const r = polygonClick([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, true);
+    expect(r).toEqual({ kind: "add", points: [tri[0], [0.7, 0.2]] });
+    const band = rubberBand([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, true);
+    expect(band).toEqual({ to: [0.7, 0.2], valid: true, closing: false });
+  });
+
+  it("leaves the first point free, and clamps to the view", () => {
+    expect(polygonClick([], [0.3, 0.4], W, CLOSE, EPS, true)).toEqual({
+      kind: "add",
+      points: [[0.3, 0.4]],
+    });
+    expect(polygonClick([tri[0]!], [9, 0.5], W, CLOSE, EPS, true)).toEqual({
+      kind: "add",
+      points: [tri[0], [W, 0.2]],
+    });
+  });
+
+  it("still closes on the first point", () => {
+    expect(polygonClick(tri, [0.21, 0.2], W, CLOSE, EPS, true).kind).toBe(
+      "close",
+    );
+    expect(rubberBand(tri, [0.21, 0.2], W, CLOSE, EPS, true)?.closing).toBe(
+      true,
+    );
+  });
+});
+
+describe("closedPolygon", () => {
+  it("gives the same shape as clicking the first point", () => {
+    expect(polygonClick(tri, tri[0]!, W, CLOSE, EPS)).toEqual({
+      kind: "close",
+      shape: closedPolygon(tri, EPS),
+    });
+  });
+
+  it("is null with too few points or when closing would cross", () => {
+    expect(closedPolygon([], EPS)).toBeNull();
+    expect(closedPolygon(tri.slice(0, 2), EPS)).toBeNull();
+    expect(closedPolygon(bow, EPS)).toBeNull();
   });
 });
 

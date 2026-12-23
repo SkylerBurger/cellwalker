@@ -5,15 +5,22 @@ import {
   useState,
   type PointerEvent,
 } from "react";
+import type { PolygonShape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
 import { screenToView } from "../canvas/camera.js";
-import { CLOSE_PX, polygonClick } from "../canvas/polygon-draft.js";
+import {
+  CLOSE_PX,
+  closedPolygon,
+  polygonClick,
+} from "../canvas/polygon-draft.js";
 import { viewUnits } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
+import { setPolygonDraftCloser } from "./polygon-draft-state.js";
+import { listenForShift } from "./shift-key.js";
 
 interface Draft {
   /** The view the points were placed in. */
@@ -25,6 +32,8 @@ export interface PolygonPreview {
   points: readonly Point[];
   /** The pointer in view coordinates, or null before it has moved. */
   hover: Point | null;
+  /** Shift is held: the next point lines up with the last one. */
+  lock: boolean;
 }
 
 export interface PolygonTool {
@@ -40,7 +49,7 @@ export interface PolygonTool {
 
 /**
  * The polygon tool: each click adds a point, a click on the first point
- * closes the shape. The draft is local state; the walkthrough changes once,
+ * or Enter closes the shape. The draft is local state; the walkthrough changes once,
  * on close. The draft is dropped when the tool, view, view contents or book change.
  */
 export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
@@ -50,6 +59,8 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   const viewObject = useEditor((s) => s.walkthrough?.views[s.selectedView]);
   const [storedDraft, setStored] = useState<Draft | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
+  const [lock, setLock] = useState(false);
+  useEffect(() => listenForShift(setLock), []);
 
   // Drop the draft when the tool, view, view contents or book change
   // (adjusting state during render, not in an effect).
@@ -94,6 +105,29 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  /** Ends the draft and adds the finished shape as a cell, in one edit. */
+  const finish = useCallback((view: number, shape: PolygonShape) => {
+    setStored(null);
+    const { walkthrough, applyEdit } = editorStore.getState();
+    const cell = walkthrough?.views[view]?.cells.length;
+    if (!walkthrough || cell === undefined) return;
+    applyEdit(addCell(walkthrough, view, shape), { selectCell: cell });
+  }, []);
+
+  // While there is a draft, Enter (a global shortcut) closes it.
+  const hasDraft = draft !== null;
+  useEffect(() => {
+    if (!hasDraft) return;
+    setPolygonDraftCloser(() => {
+      const current = draftRef.current;
+      if (!current) return;
+      const zoom = latest.current.cameraRef.current.zoom;
+      const shape = closedPolygon(current.points, viewUnits(1, zoom));
+      if (shape) finish(current.view, shape);
+    });
+    return () => setPolygonDraftCloser(null);
+  }, [hasDraft, finish]);
+
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       const state = editorStore.getState();
@@ -111,27 +145,24 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
         viewWidth,
         viewUnits(CLOSE_PX, zoom),
         viewUnits(1, zoom),
+        event.shiftKey,
       );
       setHover(p);
+      setLock(event.shiftKey);
       if (result.kind === "add") {
         setStored({ view, points: result.points });
       } else if (result.kind === "close") {
-        setStored(null);
-        const { walkthrough, applyEdit } = state;
-        const cell = walkthrough?.views[view]?.cells.length;
-        if (!walkthrough || cell === undefined) return;
-        applyEdit(addCell(walkthrough, view, result.shape), {
-          selectCell: cell,
-        });
+        finish(view, result.shape);
       }
     },
-    [viewPoint],
+    [viewPoint, finish],
   );
 
   const onPointerMove = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       if (!draftRef.current) return;
       setHover(viewPoint(event));
+      setLock(event.shiftKey);
     },
     [viewPoint],
   );
@@ -148,8 +179,8 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   }, []);
 
   return {
-    draft: draft ? { points: draft.points, hover } : null,
-    hasDraft: draft !== null,
+    draft: draft ? { points: draft.points, hover, lock } : null,
+    hasDraft,
     undoPoint,
     onPointerDown,
     onPointerMove,

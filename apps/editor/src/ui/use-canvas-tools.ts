@@ -7,15 +7,28 @@ import {
 } from "react";
 import type { RectShape } from "@cellwalker/format";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import {
+  lockCorner,
+  lockedCorner,
+  moveLock,
+  type CornerLock,
+} from "../canvas/axis-lock.js";
 import { screenToView } from "../canvas/camera.js";
-import { draftRect, finalRect } from "../canvas/tools.js";
+import {
+  canLockBox,
+  draftRect,
+  finalRect,
+  viewUnits,
+} from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
 import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
 import { isInCellList } from "./cell-list-target.js";
+import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
 import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
+import { listenForShift } from "./shift-key.js";
 
 export interface CanvasToolsInput {
   /** Total view width W. */
@@ -52,6 +65,26 @@ interface Gesture {
   start: Point;
   /** The view the drag began in. */
   view: number;
+  /** The latest pointer position. */
+  pointer: Point;
+  /** Set while Shift, pressed during the drag, limits the corner's movement. */
+  lock: CornerLock | null;
+}
+
+/** Records a pointer move and returns where the dragged corner is now. */
+function moveCorner(
+  g: Gesture,
+  pointer: Point,
+  shiftKey: boolean,
+  zoom: number,
+): Point {
+  g.pointer = pointer;
+  // Shift may have been released where the keyup could not be seen.
+  if (!shiftKey) g.lock = null;
+  if (g.lock) {
+    g.lock = moveLock(g.lock, pointer, viewUnits(DRAG_THRESHOLD_PX, zoom));
+  }
+  return lockedCorner(g.lock, pointer);
 }
 
 /**
@@ -100,6 +133,24 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [cancel]);
 
+  // Pressing Shift mid-drag holds the corner where it is; releasing frees it.
+  // Shift pressed before the box has any size is ignored until pressed again:
+  // it would lock the corner to the start, and the box would stay flat.
+  useEffect(
+    () =>
+      listenForShift((down) => {
+        const g = gesture.current;
+        if (!g || down === (g.lock !== null)) return;
+        const { viewWidth, cameraRef } = latest.current;
+        const zoom = cameraRef.current.zoom;
+        if (down && !canLockBox(g.start, g.pointer, viewWidth, zoom)) return;
+        g.lock = down ? lockCorner(g.pointer) : null;
+        const corner = lockedCorner(g.lock, g.pointer);
+        setDraft(draftRect(g.start, corner, viewWidth));
+      }),
+    [],
+  );
+
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       if (tool !== "box" || event.button !== 0 || gesture.current) return;
@@ -110,6 +161,8 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
         id: event.pointerId,
         start,
         view: editorStore.getState().selectedView,
+        pointer: start,
+        lock: null,
       };
       setGestureActive(true);
       setDraft(draftRect(start, start, latest.current.viewWidth));
@@ -121,7 +174,14 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     (event: PointerEvent<HTMLElement>) => {
       const g = gesture.current;
       if (!g || g.id !== event.pointerId) return;
-      setDraft(draftRect(g.start, viewPoint(event), latest.current.viewWidth));
+      const { viewWidth, cameraRef } = latest.current;
+      const corner = moveCorner(
+        g,
+        viewPoint(event),
+        event.shiftKey,
+        cameraRef.current.zoom,
+      );
+      setDraft(draftRect(g.start, corner, viewWidth));
     },
     [viewPoint],
   );
@@ -134,12 +194,9 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
       const state = editorStore.getState();
       // Switching tool or view mid-drag drops the box.
       const stale = state.tool !== "box" || state.selectedView !== g.view;
-      const rect = finalRect(
-        g.start,
-        viewPoint(event),
-        viewWidth,
-        cameraRef.current.zoom,
-      );
+      const zoom = cameraRef.current.zoom;
+      const corner = moveCorner(g, viewPoint(event), event.shiftKey, zoom);
+      const rect = finalRect(g.start, corner, viewWidth, zoom);
       cancel();
       if (!rect || stale) return;
       const { walkthrough, selectedView, applyEdit } = state;

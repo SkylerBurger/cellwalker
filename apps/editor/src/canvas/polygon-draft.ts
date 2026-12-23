@@ -3,6 +3,7 @@
 
 import type { PolygonShape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
+import { alignTo } from "./axis-lock.js";
 import { canAddPoint, canClose, clampPoint } from "./shape-edit.js";
 
 /** How close (screen pixels) a click must be to the first point to close. */
@@ -19,31 +20,52 @@ export function nearFirst(
   return points.length >= 3 && dist(points[0]!, p) <= closeDist;
 }
 
+/** The finished polygon, or null if the points cannot be closed yet. */
+export function closedPolygon(
+  points: readonly Point[],
+  eps: number,
+): PolygonShape | null {
+  if (!canClose(points, eps)) return null;
+  return {
+    type: "polygon",
+    points: points.map(([x, y]): [number, number] => [x, y]),
+  };
+}
+
+/** Where the next point goes: `p`, lined up with the last point if `lock`, in the view. */
+function nextPoint(
+  points: readonly Point[],
+  p: Point,
+  W: number,
+  lock: boolean,
+): Point {
+  const last = points[points.length - 1];
+  return clampPoint(lock && last ? alignTo(last, p) : p, W);
+}
+
 export type PolygonClick =
   | { kind: "add"; points: Point[] }
   | { kind: "close"; shape: PolygonShape }
   | { kind: "ignore" };
 
-/** What a click at `p` does to the points placed so far. */
+/**
+ * What a click at `p` does to the points placed so far. With `lock` (Shift) an
+ * added point is level with or directly above or below the last one; a click
+ * on the first point still closes.
+ */
 export function polygonClick(
   points: readonly Point[],
   p: Point,
   W: number,
   closeDist: number,
   eps: number,
+  lock = false,
 ): PolygonClick {
   if (nearFirst(points, p, closeDist)) {
-    return canClose(points, eps)
-      ? {
-          kind: "close",
-          shape: {
-            type: "polygon",
-            points: points.map(([x, y]): [number, number] => [x, y]),
-          },
-        }
-      : { kind: "ignore" };
+    const shape = closedPolygon(points, eps);
+    return shape ? { kind: "close", shape } : { kind: "ignore" };
   }
-  const q = clampPoint(p, W);
+  const q = nextPoint(points, p, W, lock);
   return canAddPoint(points, q, eps)
     ? { kind: "add", points: [...points, q] }
     : { kind: "ignore" };
@@ -65,11 +87,12 @@ export function rubberBand(
   W: number,
   closeDist: number,
   eps: number,
+  lock = false,
 ): RubberBand | null {
   if (points.length === 0) return null;
   if (nearFirst(points, hover, closeDist)) {
     return { to: points[0]!, valid: canClose(points, eps), closing: true };
   }
-  const to = clampPoint(hover, W);
+  const to = nextPoint(points, hover, W, lock);
   return { to, valid: canAddPoint(points, to, eps), closing: false };
 }
