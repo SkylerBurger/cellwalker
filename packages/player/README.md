@@ -256,21 +256,21 @@ The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a 
 
 ### `new Player(options)`
 
-| Option         | Default                                      | Meaning                                                                      |
-| -------------- | -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `canvas`       | required                                     | The canvas to draw on. Needs a 2D context.                                   |
-| `walkthrough`  | required                                     | A parsed `Walkthrough` from `@cellwalker/format`. It is not validated again. |
-| `source`       | required                                     | The `PageSource` that supplies page images.                                  |
-| `onEvent`      | none                                         | Called with each `PlayerEvent`.                                              |
-| `startIndex`   | `0`                                          | Index of the first step to show.                                             |
-| `missingFiles` | none                                         | Page files absent from the archive. Views that use them are skipped.         |
-| `easing`       | ease-in-out cubic (`easeInOutCubic`)         | Maps progress 0..1 to eased progress.                                        |
-| `padding`      | `0.04`                                       | Margin around the fitted box, as a fraction of the viewport's shorter side.  |
-| `neighbours`   | `1`                                          | Views to keep decoded on each side of the current one.                       |
-| `maxPixels`    | `8000000`                                    | Cap on width x height of one decoded page.                                   |
-| `renderer`     | `CanvasRenderer` on `canvas`                 | Any `Renderer`. For tests or another backend.                                |
-| `decode`       | `createImageBitmap` with high-quality resize | Turns a page's `Blob` and a size request into an `ImageBitmap`.              |
-| `clock`        | `performance.now`, `requestAnimationFrame`   | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                   |
+| Option         | Default                                    | Meaning                                                                      |
+| -------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `canvas`       | required                                   | The canvas to draw on. Needs a 2D context.                                   |
+| `walkthrough`  | required                                   | A parsed `Walkthrough` from `@cellwalker/format`. It is not validated again. |
+| `source`       | required                                   | The `PageSource` that supplies page images.                                  |
+| `onEvent`      | none                                       | Called with each `PlayerEvent`.                                              |
+| `startIndex`   | `0`                                        | Index of the first step to show.                                             |
+| `missingFiles` | none                                       | Page files absent from the archive. Views that use them are skipped.         |
+| `easing`       | ease-in-out cubic (`easeInOutCubic`)       | Maps progress 0..1 to eased progress.                                        |
+| `padding`      | `0.04`                                     | Margin around the fitted box, as a fraction of the viewport's shorter side.  |
+| `neighbours`   | `1`                                        | Views to keep decoded on each side of the current one.                       |
+| `maxPixels`    | `8000000`                                  | Cap on width x height of one decoded page.                                   |
+| `renderer`     | `CanvasRenderer` on `canvas`               | Any `Renderer`. For tests or another backend.                                |
+| `decode`       | `decodeInWorker`                           | Turns a page's `Blob` and a size request into an `ImageBitmap`.              |
+| `clock`        | `performance.now`, `requestAnimationFrame` | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                   |
 
 Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. A cell that cannot be played is skipped, as the spec says for invalid cells (sections 6.2 and 9.2): a polygon with fewer than 3 distinct points, or a cell whose box has no width and no height. "Distinct" follows `alignPolygons`: points closer than 1e-9 of the outline's larger side count as one. A collinear polygon with 3 distinct points is kept. The `showFullPage` rules then apply to the cells that remain, `cellIndex` stays the index in the view's original `cells`, and a view whose cells are all skipped gives one full-view step. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
 
@@ -348,6 +348,8 @@ A running transition has at most 4 page layers, counting its target (`MAX_TRANSI
 `neighbours` may be `Infinity` (every view is planned) or a very large number; `NaN` means the default.
 
 A page is decoded again, larger, when the needed height grows by more than 10 percent (for example after the window gets bigger). It is never decoded again at a smaller size.
+
+Resizing a large page blocks the thread it runs on (about 100 ms on a phone), so the default decoder, `decodeInWorker`, does it in a worker. All players share one worker, started on the first decode. If it cannot start or breaks, pages are decoded on the main thread instead: they still appear, but turning pages can drop frames. The worker is a separate file, loaded with `new Worker(new URL("./decode-worker.js", import.meta.url), { type: "module" })`, so the bundler has to support that form (Vite does).
 
 If the browser does not support the resize options of `createImageBitmap`, the default decoder decodes the page at its file size, and the cap does not apply. Pass `decode` to change this.
 
