@@ -4,10 +4,11 @@ import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import type { Easing } from "./easing.js";
 import type { DecodePage } from "./decode.js";
-import { PageCache, type PageSource } from "./page-cache.js";
+import { PageCache, type PageSource, type PageStatus } from "./page-cache.js";
 import { planPages } from "./page-plan.js";
 import type { ImageLookup, Renderer } from "./renderer.js";
-import { buildSteps, type Step } from "./steps.js";
+import type { PixelSize } from "./page-sizer.js";
+import { buildSteps, resizePageStep, type Step } from "./steps.js";
 import {
   frameAt,
   isDone,
@@ -77,6 +78,13 @@ export interface PlayerOptions {
   startIndex?: number;
   /** Page files absent from the archive; views using them are skipped. */
   missingFiles?: ReadonlySet<string>;
+  /**
+   * Page files whose size in `walkthrough` is only a stand-in. Such a page
+   * counts as still loading until `setPageSize` or `failPage` is called for
+   * it. Only for a walkthrough of whole pages, one per view, such as one from
+   * `buildPageWalkthrough`.
+   */
+  unmeasured?: Iterable<string>;
   /** Camera easing, as in `MotionOptions`. */
   easing?: Easing;
   /** Camera padding, as in `MotionOptions`. */
@@ -142,6 +150,12 @@ export class Player {
   private readonly motionOptions: MotionOptions;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
+  /** Pages whose real size has not arrived. */
+  private readonly unmeasured: Set<string>;
+  /** Pages that have no usable size, with the cause. */
+  private readonly unmeasurable = new Map<string, unknown>();
+  /** Unmeasured pages the last plan would have requested. */
+  private readonly awaited = new Set<string>();
 
   /** The size to draw at; null before the first one and while hidden. */
   private viewport: Viewport | null = null;
@@ -195,6 +209,7 @@ export class Player {
 
   constructor(options: PlayerOptions) {
     this.missingFiles = options.missingFiles;
+    this.unmeasured = new Set(options.unmeasured);
     this.stepList = buildSteps(options.walkthrough, {
       missingFiles: this.missingFiles,
     });
@@ -385,6 +400,30 @@ export class Player {
     this.pending = null;
     this.planDirty = true;
     this.needsDraw = true;
+    this.commit();
+  }
+
+  /**
+   * Gives an `unmeasured` page its real size, so it can load. What is on
+   * screen does not change: a page is only shown once it has its size.
+   */
+  setPageSize(file: string, size: PixelSize): void {
+    if (this.destroyed || !this.unmeasured.delete(file)) return;
+    this.stepList.forEach((step, i) => {
+      if (step.view.files.includes(file)) {
+        this.stepList[i] = resizePageStep(step, size);
+      }
+    });
+    // Other pages wait for the next plan, so a pinch is not re-planned here.
+    if (!this.awaited.has(file)) return;
+    this.planDirty = true;
+    this.commit();
+  }
+
+  /** Marks an `unmeasured` page as failed: it is skipped, as if unloadable. */
+  failPage(file: string, cause: unknown): void {
+    if (this.destroyed || !this.unmeasured.delete(file)) return;
+    this.unmeasurable.set(file, cause);
     this.commit();
   }
 
@@ -682,6 +721,13 @@ export class Player {
     this.commit();
   };
 
+  /** What the cache says, unless the page still has no size to load it at. */
+  private pageStatus(file: string): PageStatus {
+    if (this.unmeasured.has(file)) return "loading";
+    if (this.unmeasurable.has(file)) return "failed";
+    return this.cache.status(file);
+  }
+
   /** Starts, skips or keeps waiting for the pending target. */
   private settle(): void {
     if (this.destroyed) return;
@@ -700,7 +746,7 @@ export class Player {
       const entry = this.enterFrom;
       if (
         entry &&
-        entry.step.view.files.some((f) => this.cache.status(f) === "failed")
+        entry.step.view.files.some((f) => this.pageStatus(f) === "failed")
       ) {
         // Its frame cannot be drawn: open without the transition.
         this.enterFrom = null;
@@ -710,16 +756,18 @@ export class Player {
       const wanted = entry
         ? [...view.files, ...entry.step.view.files]
         : view.files;
-      const failed = view.files.find((f) => this.cache.status(f) === "failed");
+      const failed = view.files.find((f) => this.pageStatus(f) === "failed");
       if (failed !== undefined) {
         this.queue.push({
           type: "error",
           viewIndex: view.viewIndex,
           file: failed,
-          cause: this.cache.error(failed),
+          cause: this.unmeasurable.has(failed)
+            ? this.unmeasurable.get(failed)
+            : this.cache.error(failed),
         });
         this.skip();
-      } else if (wanted.every((f) => this.cache.status(f) === "ready")) {
+      } else if (wanted.every((f) => this.pageStatus(f) === "ready")) {
         this.begin(target);
       } else {
         break;
@@ -847,7 +895,14 @@ export class Player {
         }),
       );
     }
-    this.cache.update(requests, keep);
+    this.awaited.clear();
+    for (const { file } of requests) {
+      if (this.unmeasured.has(file)) this.awaited.add(file);
+    }
+    const sized = requests.filter(
+      ({ file }) => !this.unmeasured.has(file) && !this.unmeasurable.has(file),
+    );
+    this.cache.update(sized, keep);
   }
 
   /** Draws if asked to, and keeps the frame loop running while moving. */

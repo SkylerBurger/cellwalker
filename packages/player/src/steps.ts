@@ -91,6 +91,24 @@ function fullStep(
 }
 
 /**
+ * The full-page step `step`, of a view of one page, with the page's size set to
+ * `size`: for a step built before the size was known.
+ */
+export function resizePageStep(
+  step: Step,
+  size: { width: number; height: number },
+): Step {
+  const layout = layoutView([size], "ltr");
+  const { cellIndex, background, transitionMs } = step;
+  return fullStep(
+    { ...step.view, layout },
+    cellIndex,
+    background,
+    transitionMs,
+  );
+}
+
+/**
  * `alignPolygons`' relative tolerance for points that count as one. It is
  * private there, so keep the two equal: `alignPolygons` throws on an outline
  * with fewer than 3 distinct points.
