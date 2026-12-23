@@ -1,0 +1,366 @@
+# Editor UI Spike (CW-75)
+
+The editor is getting busy, with many buttons and toolbars. The goal of this spike
+([issue #75](https://github.com/SkylerBurger/cellwalker/issues/75)) is to explore
+a simpler layout and agree on a direction before building it.
+
+This document lists the UI as it is today, as of this ticket. It was made by
+reading the code, not by testing on a device.
+
+Settled constraints:
+
+- This spike makes a decision only. It changes no editor code.
+- Tablets come first.
+- Icons come from [Lucide](https://lucide.dev) (ISC licence).
+- The viewer shares the icon style only.
+
+## Current controls
+
+**Estimated use is a guess, for Skyler to correct.** It is not based on any data.
+The scale is constant, often, sometimes, rare.
+
+In "Accessible name", "text" means the name comes from visible text, "label" means
+it comes from a `<label>`, and "aria-label" means it is set in the code. "none"
+means there is nothing. In "Tooltip", "none" means there is no `title`. Tooltips
+show on mouse hover only.
+
+### Empty state (no book open)
+
+| Control  | What it does               | Shown when   | Shortcut | Accessible name | Tooltip | Estimated use |
+| -------- | -------------------------- | ------------ | -------- | --------------- | ------- | ------------- |
+| Open CBZ | Opens the file picker      | No book open | none     | text: Open CBZ  | none    | often         |
+| Drop CBZ | Opens a file dropped on it | Any time     | none     | none            | none    | sometimes     |
+
+### Header
+
+The header only shows with a book open.
+
+| Control           | What it does                                                                                       | Shown when                                 | Shortcut                 | Accessible name                | Tooltip                           | Estimated use |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------ | ------------------------------ | --------------------------------- | ------------- |
+| File name         | Shows the book's file name. Not a control. Long names are cut off                                  | Always                                     | none                     | text: file name                | file name                         | constant      |
+| Book facts        | Shows page count, view count and whether a walkthrough was found. Not a control                    | Always                                     | none                     | text                           | none                              | rare          |
+| Save              | Writes the walkthrough into the CBZ and downloads it. Reads "Saving…" and is disabled while saving | Always                                     | none                     | text: Save                     | none                              | often         |
+| Undo              | Undoes the last edit                                                                               | Always. Disabled with nothing to undo      | Ctrl/⌘+Z                 | text: Undo                     | "Undo (Ctrl/⌘+Z)"                 | often         |
+| Redo              | Redoes an edit                                                                                     | Always. Disabled with nothing to redo      | Ctrl/⌘+Shift+Z or Ctrl+Y | text: Redo                     | "Redo (Ctrl/⌘+Shift+Z or Ctrl+Y)" | sometimes     |
+| Preview           | Plays the walkthrough full window                                                                  | Always. Disabled with no views             | Enter                    | text: Preview                  | none                              | often         |
+| Book settings     | Opens and closes a panel of defaults for every view                                                | Always                                     | none                     | text: Book settings            | none                              | rare          |
+| Background        | Sets the default background colour                                                                 | Book settings open. Disabled while loading | none                     | label: Background              | none                              | rare          |
+| Transition (ms)   | Sets the default transition time. Shows an error for bad input                                     | Book settings open. Disabled while loading | none                     | label: Transition (ms)         | none                              | rare          |
+| Show full page    | Sets when the full page shows: Never, Before the cells, After the cells, Before and after          | Book settings open. Disabled while loading | none                     | label: Show full page          | none                              | rare          |
+| Open CBZ          | Opens another book                                                                                 | Always                                     | none                     | text: Open CBZ                 | none                              | sometimes     |
+| Import JSON       | Loads a walkthrough from a JSON file                                                               | Always                                     | none                     | text: Import JSON              | none                              | rare          |
+| Export JSON       | Downloads the walkthrough as JSON                                                                  | Always                                     | none                     | text: Export JSON              | none                              | rare          |
+| Preferences       | Opens the Preferences dialog                                                                       | Always                                     | none                     | text: Preferences              | none                              | rare          |
+| ? (shortcut help) | Opens the keyboard shortcuts dialog                                                                | Always                                     | ?                        | aria-label: Keyboard shortcuts | "Keyboard shortcuts (?)"          | rare          |
+
+### Page strip
+
+| Control        | What it does                                                      | Shown when                                                    | Shortcut                                       | Accessible name                                    | Tooltip                                                       | Estimated use |
+| -------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------- | ------------- |
+| View thumbnail | Selects the view. Shows number, layout chip, cell count and pages | One per view                                                  | PageUp, PageDown. Up, Down, Home, End in strip | aria-label: "View N, page X, layout, N cells"      | none on the button. Layout chip and page names have their own | constant      |
+| Add as view    | Adds an unused page to the walkthrough                            | One per page not in the walkthrough. Disabled if size unknown | none                                           | text: Add as view (the same for every unused page) | none                                                          | sometimes     |
+
+The strip scrolls. It has no drag to reorder, and no control to remove a view.
+
+### View controls (above the canvas)
+
+These show when the book has at least one view.
+
+| Control                            | What it does                                      | Shown when                                              | Shortcut | Accessible name                      | Tooltip                       | Estimated use |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------------------------------- | -------- | ------------------------------------ | ----------------------------- | ------------- |
+| View number and layout chip        | Shows the selected view and layout. Not a control | Always                                                  | none     | text: "View N Single/Wide/Pair"      | long layout name, on the chip | constant      |
+| Split spread                       | Splits a pair into two views                      | The selected view can be split (replaces Pair)          | none     | text: Split spread                   | none                          | sometimes     |
+| Pair with next page                | Joins this view and the next into a spread        | Otherwise. Disabled with a reason text if it can't pair | none     | text: Pair with next page            | none                          | sometimes     |
+| Left to right                      | Sets reading direction for the whole book         | Always. Pressed when active                             | none     | text: Left to right                  | none                          | rare          |
+| Right to left                      | Sets reading direction for the whole book         | Always. Pressed when active                             | none     | text: Right to left                  | none                          | rare          |
+| Auto-pair…                         | Opens the Auto-pair dialog                        | Always                                                  | none     | text: Auto-pair…                     | none                          | rare          |
+| Background (view)                  | Overrides the background for this view            | Always. Disabled while inheriting                       | none     | label: Background                    | none                          | rare          |
+| Inherit from book (background)     | Turns the override off or on                      | Always                                                  | none     | label: Inherit from book, in a group | none                          | rare          |
+| Transition (ms) (view)             | Overrides the transition time for this view       | Always. Disabled while inheriting                       | none     | label: Transition (ms)               | none                          | rare          |
+| Inherit from book (transition)     | Turns the override off or on                      | Always                                                  | none     | label: Inherit from book, in a group | none                          | rare          |
+| Show full page (view)              | Overrides the full page setting for this view     | Always. Disabled while inheriting                       | none     | label: Show full page                | none                          | rare          |
+| Inherit from book (show full page) | Turns the override off or on                      | Always                                                  | none     | label: Inherit from book, in a group | none                          | rare          |
+
+### Canvas tools and zoom
+
+These float over the canvas. They are not shown when there are no views. The
+canvas then only says to add a page from the strip.
+
+| Control      | What it does                                      | Shown when | Shortcut        | Accessible name                                  | Tooltip       | Estimated use |
+| ------------ | ------------------------------------------------- | ---------- | --------------- | ------------------------------------------------ | ------------- | ------------- |
+| Select       | Picks the select tool                             | Always     | V               | text: Select                                     | "Select (V)"  | constant      |
+| Box          | Picks the box tool                                | Always     | B               | text: Box                                        | "Box (B)"     | constant      |
+| Polygon      | Picks the polygon tool                            | Always     | P               | text: Polygon                                    | "Polygon (P)" | often         |
+| Zoom out (−) | Zooms out one step                                | Always     | - or _ (canvas) | aria-label: Zoom out                             | none          | sometimes     |
+| Zoom level   | Shows zoom as a percent of fit. Not a control     | Always     | none            | aria-label on a plain span, which may be ignored | none          | rare          |
+| Zoom in (+)  | Zooms in one step                                 | Always     | + or = (canvas) | aria-label: Zoom in                              | none          | sometimes     |
+| Fit          | Fits the view to the canvas                       | Always     | 0 (canvas)      | text: Fit                                        | none          | often         |
+| Canvas       | The drawing area. Takes focus for the canvas keys | Always     | see keys below  | aria-label: long help text                       | none          | constant      |
+
+### Cell list
+
+| Control           | What it does                                  | Shown when   | Shortcut                                            | Accessible name                        | Tooltip                | Estimated use |
+| ----------------- | --------------------------------------------- | ------------ | --------------------------------------------------- | -------------------------------------- | ---------------------- | ------------- |
+| Cell count        | Shows the number of cells. Not a control      | Always       | none                                                | text: "Cells N"                        | none                   | rare          |
+| Reorder grip (⋮⋮) | Drag to change reading order                  | One per cell | Space or Enter, arrows, Space or Enter. Esc cancels | aria-label: Reorder cell N             | none                   | often         |
+| Cell row          | Selects the cell. Shows number and shape type | One per cell | none                                                | text: number and Box/Polygon/Full view | none                   | often         |
+| Duplicate         | Copies the cell, selects the copy and Select  | One per cell | Ctrl/⌘+D (selected cell)                            | aria-label: Duplicate cell N           | "Duplicate (Ctrl/⌘+D)" | sometimes     |
+| Delete (×)        | Deletes the cell                              | One per cell | Delete or Backspace (not from inside the list)      | aria-label: Delete cell N              | none                   | often         |
+
+With no cells, the list shows "No cells yet" and names the Box and Polygon tools.
+
+### Dialogs
+
+The settings panel is listed under Header. All dialogs below are modal. Esc closes
+or cancels them.
+
+| Control                    | What it does                                          | Shown when                                                     | Shortcut       | Accessible name                           | Tooltip | Estimated use |
+| -------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | -------------- | ----------------------------------------- | ------- | ------------- |
+| Confirm: Cancel            | Drops the edit. Has focus first                       | Pair, split or direction change would remove cells or settings | Esc            | text: Cancel                              | none    | rare          |
+| Confirm: Pair/Split/Change | Applies the edit. The label says what is lost         | Same                                                           | none           | text                                      | none    | rare          |
+| Auto-pair: −               | One fewer single page before the first pair           | Auto-pair dialog. Disabled at 0                                | none           | aria-label: One fewer single page         | none    | rare          |
+| Auto-pair: number          | Sets how many single pages come first                 | Auto-pair dialog                                               | Enter applies  | label: Single pages before the first pair | none    | rare          |
+| Auto-pair: +               | One more single page                                  | Auto-pair dialog. Disabled at the maximum                      | none           | aria-label: One more single page          | none    | rare          |
+| Auto-pair: Cancel          | Closes the dialog                                     | Auto-pair dialog                                               | Esc            | text: Cancel                              | none    | rare          |
+| Auto-pair: Auto-pair       | Applies the layout shown. The label says what is lost | Auto-pair dialog. Disabled if invalid or nothing would change  | Enter in field | text                                      | none    | rare          |
+| Show cell badges           | Shows or hides cell numbers on the canvas             | Preferences                                                    | none           | label: Show cell badges                   | none    | rare          |
+| Badge size                 | Small, Medium or Large                                | Preferences                                                    | arrows         | labels, in a "Size" group                 | none    | rare          |
+| High contrast              | Uses black and white badges                           | Preferences                                                    | none           | label: High contrast                      | none    | rare          |
+| Badge color                | Sets the badge colour                                 | Preferences. Disabled with high contrast                       | none           | label: Badge color                        | none    | rare          |
+| Reset badge color          | Goes back to the default                              | Preferences. Disabled with no custom colour or high contrast   | none           | aria-label: Reset badge color             | none    | rare          |
+| Selected badge color       | Sets the selected badge colour                        | Preferences. Disabled with high contrast                       | none           | label: Selected badge color               | none    | rare          |
+| Reset selected badge color | Goes back to the default                              | Preferences. Disabled with no custom colour or high contrast   | none           | aria-label: Reset selected badge color    | none    | rare          |
+| Preferences: Close         | Closes the dialog. Changes already apply              | Preferences                                                    | Esc            | text: Close                               | none    | rare          |
+| Shortcut help: Close       | Closes the dialog                                     | Keyboard shortcuts dialog. Has focus first                     | Esc            | text: Close                               | none    | rare          |
+
+The browser also asks before you leave the page with unsaved edits.
+
+### Banners and overlays
+
+| Control          | What it does            | Shown when        | Shortcut | Accessible name | Tooltip | Estimated use |
+| ---------------- | ----------------------- | ----------------- | -------- | --------------- | ------- | ------------- |
+| Dismiss (error)  | Closes the error banner | There is an error | none     | text: Dismiss   | none    | rare          |
+| Restore          | Restores unsaved work   | A draft was found | none     | text: Restore   | none    | rare          |
+| Discard          | Throws the draft away   | A draft was found | none     | text: Discard   | none    | rare          |
+| Dismiss (notice) | Closes a notice         | One per notice    | none     | text: Dismiss   | none    | rare          |
+
+Two overlays have no controls. "Opening book…" shows while loading, and makes the
+workspace (not the header) inert. "Drop a CBZ to open it" shows while a file is
+dragged over the window.
+
+### Preview
+
+A full-window dialog.
+
+| Control           | What it does                                         | Shown when                                                 | Shortcut              | Accessible name | Tooltip | Estimated use |
+| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------- | --------------- | ------- | ------------- |
+| Edit shape / Done | Turns shape handles on or off                        | Guided mode on a box or polygon cell. "Done" while editing | none                  | text            | none    | sometimes     |
+| Close             | Closes Preview and selects the last cell shown       | Not editing. Has focus on open                             | Esc                   | text: Close     | none    | often         |
+| Next or previous  | Tap the right or left third (mirrored right to left) | Always                                                     | Left and Right arrows | none            | none    | often         |
+| Swipe             | Next or previous step                                | Touch or pen, not zoomed                                   | Left and Right arrows | none            | none    | often         |
+| Zoom              | Pinch or mouse wheel                                 | Always                                                     | none                  | none            | none    | sometimes     |
+| Pan               | Drag                                                 | Zoomed in                                                  | none                  | none            | none    | rare          |
+| Double-tap        | Unzoom, or switch between guided and page mode       | On the current cell (guided), a cell (page), or zoomed     | none                  | none            | none    | rare          |
+| Shape handles     | Drag to resize the box or move a polygon point       | While editing, when the camera is at rest                  | none                  | none            | none    | sometimes     |
+| Picture           | The playing page. Not a control                      | Always                                                     | none                  | none            | none    | constant      |
+
+Preview itself is named by aria-label: Preview. Esc steps out one level: drag,
+then edit mode, then Preview.
+
+### Canvas gestures
+
+| Control            | What it does                                          | Shown when                    | Shortcut             | Accessible name | Tooltip       | Estimated use |
+| ------------------ | ----------------------------------------------------- | ----------------------------- | -------------------- | --------------- | ------------- | ------------- |
+| Draw box           | Drag to add a box cell (at least 6 px a side)         | Box tool                      | none                 | none            | none          | constant      |
+| Add polygon point  | Click or tap                                          | Polygon tool                  | none                 | none            | none          | often         |
+| Close polygon      | Click or tap the first point                          | Polygon draft                 | Enter                | none            | none          | often         |
+| Undo last point    | Removes the last polygon point                        | Polygon draft, canvas focused | Backspace            | none            | none          | sometimes     |
+| Cancel drawing     | Drops a polygon draft, or a box, move or resize drag  | During a draft or drag        | Esc                  | none            | none          | sometimes     |
+| Axis lock          | Holds the corner or point to horizontal or vertical   | Drawing a box or polygon      | Hold Shift           | none            | none          | sometimes     |
+| Select cell        | Click or tap a cell                                   | Select tool                   | none                 | none            | none          | constant      |
+| Cycle overlapping  | Click the selected cell again to select the one below | Select tool, cells overlap    | none                 | none            | none          | sometimes     |
+| Deselect           | Click or tap empty canvas                             | Select tool                   | Esc                  | none            | none          | often         |
+| Move cell          | Drag a box or polygon cell                            | Select tool                   | none                 | none            | none          | often         |
+| Resize box         | Drag one of 8 handles                                 | Select tool, box selected     | none                 | none            | resize cursor | often         |
+| Move polygon point | Drag a point handle                                   | Select tool, polygon selected | none                 | none            | move cursor   | sometimes     |
+| Pan: space drag    | Hold Space and drag                                   | Any tool                      | Space + drag         | none            | grab cursor   | often         |
+| Pan: middle drag   | Drag with the middle button                           | Any tool                      | none                 | none            | grab cursor   | sometimes     |
+| Pan: wheel         | Scroll. Shift turns it sideways                       | Always                        | wheel, Shift + wheel | none            | none          | often         |
+| Zoom: wheel        | Ctrl or ⌘ and scroll, about the pointer               | Always                        | Ctrl/⌘ + wheel       | none            | none          | often         |
+
+Full view cells can be selected (by clicking the outline) but not moved or
+resized. Cell number badges are not clickable.
+
+## Keyboard shortcuts without a visible control
+
+These are the entries in the `SHORTCUTS` table with no button of their own. All
+the other entries have one.
+
+| Key      | What it does                  | Other route                  |
+| -------- | ----------------------------- | ---------------------------- |
+| PageUp   | Previous page                 | Tap a thumbnail in the strip |
+| PageDown | Next page                     | Tap a thumbnail in the strip |
+| Enter    | Close the polygon being drawn | Click or tap the first point |
+
+These keys are not in `SHORTCUTS`. They are handled locally.
+
+| Key                             | What it does                        | Where                 |
+| ------------------------------- | ----------------------------------- | --------------------- |
+| Arrows                          | Pan                                 | Canvas focused        |
+| + or =, - or _, 0               | Zoom in, zoom out, fit              | Canvas focused        |
+| Backspace                       | Remove the last polygon point       | Canvas focused        |
+| Space + drag                    | Pan                                 | Canvas                |
+| Shift                           | Axis lock                           | While drawing         |
+| Esc                             | Cancel a draft or drag, or deselect | Outside the cell list |
+| Arrow Up, Arrow Down, Home, End | Change view                         | Page strip focused    |
+| Left, Right                     | Step                                | Preview               |
+
+Most `SHORTCUTS` keys do not fire from inside the cell list. Only undo, redo and
+duplicate do.
+
+## Gaps today
+
+File paths are under `apps/editor/src/`.
+
+### No keyboard route
+
+- Drawing a box or polygon needs a pointer (`ui/use-canvas-tools.ts:154`,
+  `ui/use-polygon-tool.ts:131`). So a new cell cannot be made by keyboard.
+- Moving a cell, resizing a box and moving a polygon point need a pointer
+  (`ui/use-select-tool.ts:158`). The arrow keys pan instead
+  (`ui/WorkspaceCanvas.tsx:374`).
+- Preview's shape handles need a pointer (`ui/PreviewEditLayer.tsx:137`).
+- Zoom, pan and double-tap mode switching in Preview have no keys. Preview's
+  input handler only listens for Left and Right
+  (`packages/player/src/input.ts:198`, from the repo root).
+
+### No touch route
+
+- **The canvas cannot be panned by touch.** A pan needs the middle button or
+  Space (`ui/WorkspaceCanvas.tsx:316`), the wheel (`:256`) or arrow keys
+  (`:374`). The browser cannot pan it either (`index.css:350`). One finger always
+  goes to the active tool.
+- **The canvas cannot be pinch zoomed.** Only the − , + and Fit buttons work by
+  touch (`ui/WorkspaceCanvas.tsx:474`).
+- A second finger in the polygon tool adds a point, because non-primary pointers
+  are not filtered out (`ui/use-polygon-tool.ts:134`).
+- Removing the last polygon point needs Backspace (`ui/WorkspaceCanvas.tsx:353`).
+  Picking another tool drops the whole draft.
+- Cancelling a drag needs Esc (`ui/use-canvas-tools.ts:130`,
+  `ui/use-select-tool.ts:124`).
+- Axis lock needs Shift (`ui/use-canvas-tools.ts:141`,
+  `ui/use-polygon-tool.ts:63`).
+- Tooltips are `title` only, so touch users never see them. This includes the
+  shortcut hints, the long layout name (`ui/LayoutChip.tsx:7`) and the full text
+  of cut-off file names (`ui/BookHeader.tsx:22`, `ui/ThumbnailStrip.tsx:65`).
+
+There are no right-click or double-click actions in the editor.
+
+### Missing names and tooltips
+
+- Icon or symbol buttons with no tooltip: Zoom out and Zoom in
+  (`ui/WorkspaceCanvas.tsx:475`, `:487`), Reorder grip and Delete cell
+  (`ui/CellList.tsx:29`, `:66`). All four have an accessible name. So do the
+  Auto-pair − and + buttons, which also have no tooltip
+  (`ui/AutoPairDialog.tsx:81`, `:103`).
+- Every "Add as view" button has the same name. It does not say which page
+  (`ui/ThumbnailStrip.tsx:139`).
+- "Zoom level" is an `aria-label` on a `<span>` with no role
+  (`ui/WorkspaceCanvas.tsx:484`). ARIA does not allow a name there.
+- Canvas cells and handles are inside an `aria-hidden` SVG
+  (`ui/WorkspaceCanvas.tsx`, `canvas-svg`). The cell list is the only named view
+  of the cells.
+- The Preview picture and its shape handles have no accessible name
+  (`ui/PreviewOverlay.tsx:217`, `ui/PreviewEditLayer.tsx:115`).
+
+### Likely too small for touch
+
+Sizes are worked out from the CSS with a 16 px font. They were not measured. The
+usual target is about 44 px, and 24 px is the WCAG 2.2 AA minimum.
+
+| Target                       | Rough size                                  | Source                        |
+| ---------------------------- | ------------------------------------------- | ----------------------------- |
+| Box resize and point handles | 12 x 12 px                                  | `ui/ToolOverlay.tsx:12`       |
+| Preview shape handles        | 20 px circle                                | `ui/PreviewEditLayer.tsx:22`  |
+| Full view cell outline       | 8 px stroke                                 | `index.css:406`               |
+| Delete cell (×)              | about 22 x 30 px                            | `index.css:764`               |
+| Reorder grip                 | about 26 x 30 px                            | `index.css:764`               |
+| Duplicate cell               | about 25 x 30 px                            | `index.css:764`               |
+| All `.button` buttons        | about 34 px tall                            | `index.css:24`                |
+| Canvas toolbar buttons       | at least 36 px wide, about 34 px tall       | `index.css:502`               |
+| Checkboxes and radios        | browser default, but their labels also work | `ui/PreferencesDialog.tsx:52` |
+
+### Layout on a tablet
+
+- The header does not wrap (`index.css:95`), and holds 10 buttons or disclosures
+  plus the file name and facts.
+- The page strip is a fixed 16 rem and the cell list 14 rem (`index.css:517`,
+  `:697`). Together they take 480 px of the width.
+
+### Touch behaviour that does work
+
+- Draw, select, move and resize use pointer events, so one finger works.
+- The reorder grip works by touch after a 250 ms hold (the drag library's
+  default).
+
+## Viewer toolbar
+
+The toolbar is at the top of the viewer. A tap or click on the middle third of the
+page shows or hides it.
+
+| Control               | What it does                       | Shown when                    | Shortcut | Accessible name               | Tooltip | Estimated use |
+| --------------------- | ---------------------------------- | ----------------------------- | -------- | ----------------------------- | ------- | ------------- |
+| Open                  | Opens the file picker              | Toolbar shown                 | none     | text: Open                    | none    | sometimes     |
+| Book name             | Shows the file name. Not a control | Toolbar shown                 | none     | text                          | none    | constant      |
+| Page view/Guided view | Switches reading mode              | The book has a walkthrough    | none     | text: the mode it switches to | none    | sometimes     |
+| Position              | Shows "12 / 80". Not a control     | Toolbar shown                 | none     | text                          | none    | constant      |
+| Open comic            | Opens the file picker              | No book open (not in toolbar) | none     | text: Open comic              | none    | often         |
+
+The viewer also takes a dropped file, tap zones, swipes, pinch, drag, double-tap
+and the Left and Right keys. It has no key that brings back a hidden toolbar
+(`apps/viewer/src/main.ts:241`). Its buttons are about 30 px tall
+(`apps/viewer/src/style.css:46`).
+
+## Icon shopping list
+
+Every suggestion exists in Lucide 1.96.0. "No obvious symbol" means users are
+unlikely to know the icon without a text label or some learning.
+
+| Action                       | What the icon should say                  | Suggested Lucide icon                                                                                                                                                    | Chosen icon | Keep text label?              |
+| ---------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------------------------- |
+| Open CBZ / Open              | Open a file                               | [folder-open](https://lucide.dev/icons/folder-open)                                                                                                                      |             | No, except empty state        |
+| Save                         | Save the book                             | [save](https://lucide.dev/icons/save)                                                                                                                                    |             | Yes (it downloads a file)     |
+| Undo                         | Step back                                 | [undo-2](https://lucide.dev/icons/undo-2)                                                                                                                                |             | No                            |
+| Redo                         | Step forward                              | [redo-2](https://lucide.dev/icons/redo-2)                                                                                                                                |             | No                            |
+| Preview                      | Play it                                   | [play](https://lucide.dev/icons/play)                                                                                                                                    |             | Yes                           |
+| Book settings                | Settings for this book                    | [sliders-horizontal](https://lucide.dev/icons/sliders-horizontal)                                                                                                        |             | Yes (easy to mix up)          |
+| Preferences                  | Settings for this app                     | [settings](https://lucide.dev/icons/settings)                                                                                                                            |             | Yes (easy to mix up)          |
+| Import JSON                  | Bring a walkthrough in                    | [file-up](https://lucide.dev/icons/file-up), [file-input](https://lucide.dev/icons/file-input)                                                                           |             | Yes                           |
+| Export JSON                  | Send a walkthrough out                    | [file-down](https://lucide.dev/icons/file-down), [file-output](https://lucide.dev/icons/file-output)                                                                     |             | Yes                           |
+| Keyboard shortcuts           | Help with keys                            | [keyboard](https://lucide.dev/icons/keyboard), [circle-question-mark](https://lucide.dev/icons/circle-question-mark)                                                     |             | No                            |
+| Add as view                  | Add this page                             | [image-plus](https://lucide.dev/icons/image-plus), [square-plus](https://lucide.dev/icons/square-plus)                                                                   |             | Yes                           |
+| Pair with next page          | Join two pages (no obvious symbol)        | [book-open](https://lucide.dev/icons/book-open), [columns-2](https://lucide.dev/icons/columns-2)                                                                         |             | Yes                           |
+| Split spread                 | Cut in two (no obvious symbol)            | [square-split-horizontal](https://lucide.dev/icons/square-split-horizontal), [unfold-horizontal](https://lucide.dev/icons/unfold-horizontal)                             |             | Yes                           |
+| Auto-pair                    | Pair all pages for me (no obvious symbol) | [wand-sparkles](https://lucide.dev/icons/wand-sparkles), [book-copy](https://lucide.dev/icons/book-copy)                                                                 |             | Yes                           |
+| Reading direction            | Which way you read (no obvious symbol)    | [arrow-right](https://lucide.dev/icons/arrow-right) and [arrow-left](https://lucide.dev/icons/arrow-left), [arrow-left-right](https://lucide.dev/icons/arrow-left-right) |             | Yes                           |
+| Select tool                  | Pointer                                   | [mouse-pointer-2](https://lucide.dev/icons/mouse-pointer-2)                                                                                                              |             | No                            |
+| Box tool                     | Draw a rectangle                          | [square-dashed](https://lucide.dev/icons/square-dashed), [square](https://lucide.dev/icons/square)                                                                       |             | No                            |
+| Polygon tool                 | Draw a free shape (no obvious symbol)     | [pentagon](https://lucide.dev/icons/pentagon), [waypoints](https://lucide.dev/icons/waypoints)                                                                           |             | Yes, at least at first        |
+| Zoom out                     | Smaller                                   | [zoom-out](https://lucide.dev/icons/zoom-out), [minus](https://lucide.dev/icons/minus)                                                                                   |             | No                            |
+| Zoom in                      | Bigger                                    | [zoom-in](https://lucide.dev/icons/zoom-in), [plus](https://lucide.dev/icons/plus)                                                                                       |             | No                            |
+| Fit                          | Show the whole view                       | [maximize](https://lucide.dev/icons/maximize), [scan](https://lucide.dev/icons/scan)                                                                                     |             | Yes (reads as full screen)    |
+| Reorder cell (reading order) | Drag me (order has no obvious symbol)     | [grip-vertical](https://lucide.dev/icons/grip-vertical), [list-ordered](https://lucide.dev/icons/list-ordered)                                                           |             | No                            |
+| Duplicate cell               | Copy                                      | [copy](https://lucide.dev/icons/copy)                                                                                                                                    |             | No                            |
+| Delete cell                  | Remove                                    | [trash-2](https://lucide.dev/icons/trash-2)                                                                                                                              |             | No                            |
+| Restore draft                | Bring back unsaved work                   | [history](https://lucide.dev/icons/history), [archive-restore](https://lucide.dev/icons/archive-restore)                                                                 |             | Yes                           |
+| Discard draft                | Throw it away                             | [trash-2](https://lucide.dev/icons/trash-2)                                                                                                                              |             | Yes                           |
+| Dismiss banner               | Close                                     | [x](https://lucide.dev/icons/x)                                                                                                                                          |             | No                            |
+| Close (dialogs, Preview)     | Close                                     | [x](https://lucide.dev/icons/x)                                                                                                                                          |             | Yes in dialogs, No in Preview |
+| Edit shape / Done            | Edit points, then finish                  | [vector-square](https://lucide.dev/icons/vector-square) and [check](https://lucide.dev/icons/check)                                                                      |             | Yes                           |
+| Auto-pair − and +            | One fewer, one more                       | [minus](https://lucide.dev/icons/minus) and [plus](https://lucide.dev/icons/plus)                                                                                        |             | No                            |
+| Reset badge color            | Back to default                           | [rotate-ccw](https://lucide.dev/icons/rotate-ccw)                                                                                                                        |             | Yes                           |
+| Page view (viewer)           | Whole page                                | [file-image](https://lucide.dev/icons/file-image), [maximize](https://lucide.dev/icons/maximize)                                                                         |             | Yes                           |
+| Guided view (viewer)         | Cell by cell (no obvious symbol)          | [scan](https://lucide.dev/icons/scan), [gallery-horizontal](https://lucide.dev/icons/gallery-horizontal)                                                                 |             | Yes                           |
+
+Cancel, the confirm buttons and "Inherit from book" should stay as text, so they
+are not on the list.
