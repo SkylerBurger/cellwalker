@@ -66,29 +66,19 @@ export function suggestPageMode(
 }
 
 /**
- * The page to show in page mode for `page`, as an index into `usable` (the
- * pages that have a size, in book order). A page without a size goes to the
- * next usable page in book order, else the closest earlier one. Null if
- * there is none.
+ * The page to show in page mode for `page`, as an index into `bookFiles`. If
+ * `usable` rejects its index, the next usable page in book order, else the
+ * closest earlier one. Null if there is none.
  */
 export function pageLanding(
   page: string,
   bookFiles: readonly string[],
-  usable: readonly string[],
+  usable: (index: number) => boolean,
 ): number | null {
-  if (usable.length === 0) return null;
-  const exact = usable.indexOf(page);
-  if (exact >= 0) return exact;
-  const at = bookFiles.indexOf(page);
-  for (const file of bookFiles.slice(at + 1)) {
-    const i = usable.indexOf(file);
-    if (i >= 0) return i;
-  }
-  for (const file of bookFiles.slice(0, Math.max(at, 0)).reverse()) {
-    const i = usable.indexOf(file);
-    if (i >= 0) return i;
-  }
-  return 0;
+  const at = Math.max(bookFiles.indexOf(page), 0);
+  for (let i = at; i < bookFiles.length; i++) if (usable(i)) return i;
+  for (let i = at - 1; i >= 0; i--) if (usable(i)) return i;
+  return null;
 }
 
 /**

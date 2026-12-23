@@ -3,7 +3,6 @@ import type { ReaderEvent, ReaderFallback } from "@cellwalker/player";
 import {
   describeFallback,
   describeLoaded,
-  describePageSkipped,
   formatElapsed,
   SUGGEST_PAGE_MODE_TEXT,
 } from "./reader-status.js";
@@ -40,20 +39,6 @@ describe("describeFallback", () => {
     expect(
       describeFallback({ reason: "unreadable", cause: new Error("damaged") }),
     ).toContain("damaged");
-  });
-});
-
-describe("describePageSkipped", () => {
-  it("names the page and the cause", () => {
-    expect(describePageSkipped("p3.jpg", new Error("corrupt"))).toBe(
-      "Page p3.jpg is left out of page mode (corrupt).",
-    );
-  });
-
-  it("says so when there was no usable size", () => {
-    expect(describePageSkipped("p3.jpg", undefined)).toContain(
-      "no usable size",
-    );
   });
 });
 

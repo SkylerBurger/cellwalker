@@ -12,12 +12,6 @@ export function formatPosition(
   return `${index + 1} / ${stepCount}`;
 }
 
-/** The splash's count line while pages are measured; "Opening..." before any. */
-export function measuringLabel(done: number, total: number): string {
-  if (total <= 0) return "Opening...";
-  return `Measuring pages ${done}/${total}`;
-}
-
 /** The mode toggle only makes sense for a book with a walkthrough. */
 export function showModeToggle(canGuide: boolean): boolean {
   return canGuide;

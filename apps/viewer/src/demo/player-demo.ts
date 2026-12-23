@@ -16,14 +16,8 @@ import { loadCbzContent } from "./cbz-content.js";
 import { describeIssues, type Content } from "./content.js";
 import { FrameMonitor } from "./frame-monitor.js";
 import { measureRefreshHz } from "./frame-stats.js";
-import {
-  describeLoaded,
-  describePageSkipped,
-  errorText,
-  formatElapsed,
-} from "./reader-status.js";
+import { describeLoaded, errorText, formatElapsed } from "./reader-status.js";
 import { buildSampleBook, SAMPLE_BOOK_NAMES } from "./sample-book.js";
-import { measuringLabel } from "../view-state.js";
 import { StatusMessage } from "./status-message.js";
 import {
   DEFAULT_PRESET_ID,
@@ -299,9 +293,6 @@ function handleEvent(event: ReaderEvent): void {
       refreshZoneOverlay();
       break;
     }
-    case "measuring":
-      setStatus(measuringLabel(event.done, event.total));
-      break;
     case "mode":
       generation++;
       switching = null;
@@ -338,9 +329,6 @@ function handleEvent(event: ReaderEvent): void {
       addPageError(
         `Skipped view ${event.viewIndex + 1}: ${event.file} failed to load (${errorText(event.cause)})`,
       );
-      break;
-    case "page-skipped":
-      addPageError(describePageSkipped(event.file, event.cause));
       break;
     case "boundary":
       setStatus(

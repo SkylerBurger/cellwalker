@@ -90,18 +90,21 @@ describe("suggestPageMode", () => {
 });
 
 describe("pageLanding", () => {
-  const usable = ["p0", "p2", "p3"];
+  const only =
+    (...usable: number[]) =>
+    (index: number) =>
+      usable.includes(index);
   it("keeps a usable page", () => {
-    expect(pageLanding("p2", files, usable)).toBe(1);
+    expect(pageLanding("p2", files, only(0, 2, 3))).toBe(2);
   });
   it("takes the next usable page, else the closest earlier one", () => {
-    expect(pageLanding("p1", files, usable)).toBe(1);
-    expect(pageLanding("p4", files, usable)).toBe(2);
-    expect(pageLanding("p5", files, usable)).toBe(2);
-    expect(pageLanding("p5", files, ["p0", "p1"])).toBe(1);
+    expect(pageLanding("p1", files, only(0, 2, 3))).toBe(2);
+    expect(pageLanding("p4", files, only(0, 2, 3))).toBe(3);
+    expect(pageLanding("p5", files, only(0, 2, 3))).toBe(3);
+    expect(pageLanding("p5", files, only(0, 1))).toBe(1);
   });
   it("is null when no page is usable", () => {
-    expect(pageLanding("p1", files, [])).toBeNull();
+    expect(pageLanding("p1", files, only())).toBeNull();
   });
 });
 

@@ -10,7 +10,6 @@ import {
   PAGE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
-  measuringLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
@@ -31,7 +30,6 @@ const modeButton = el<HTMLButtonElement>("mode-button");
 const position = el("position");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
-const loadingCount = el("loading-count");
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 
@@ -55,7 +53,6 @@ function showLoading(): void {
       toolbar: toolbar.hasAttribute("hidden"),
       emptyState: emptyState.hasAttribute("hidden"),
     };
-    loadingCount.textContent = measuringLabel(0, 0);
   }
   toolbar.hidden = true;
   emptyState.hidden = true;
@@ -89,11 +86,6 @@ function onEvent(event: ReaderEvent): void {
 
 function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
-    case "measuring":
-      if (covered !== null) {
-        loadingCount.textContent = measuringLabel(event.done, event.total);
-      }
-      break;
     case "loaded": {
       hideLoading();
       const notice = fallbackNotice(event.fallback);
@@ -116,7 +108,6 @@ function handleEvent(event: ReaderEvent): void {
       }
       break;
     case "error":
-    case "page-skipped":
       showMessage(PAGE_ERROR_MESSAGE, "error");
       break;
   }

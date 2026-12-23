@@ -155,11 +155,10 @@ function makeReader(options: Partial<ReaderOptions> = {}) {
     modeSwitchMs: 0,
     ...options,
   });
-  /** Event types in order, leaving out the `measuring` progress. */
-  const types = () =>
-    events.map((e) => e.type).filter((t) => t !== "measuring");
-  /** The events without the `measuring` progress. */
-  const rest = () => events.filter((e) => e.type !== "measuring");
+  const types = () => events.map((e) => e.type);
+  /** The files of the `error` events. */
+  const errors = () =>
+    events.flatMap((e) => (e.type === "error" ? [e.file] : []));
   const positions = () =>
     events.flatMap((e) => (e.type === "position" ? [e.index] : []));
   const loaded = () => events.flatMap((e) => (e.type === "loaded" ? [e] : []));
@@ -171,7 +170,7 @@ function makeReader(options: Partial<ReaderOptions> = {}) {
     frames,
     cameras,
     types,
-    rest,
+    errors,
     positions,
     loaded,
   };
@@ -181,7 +180,7 @@ const guided = (files = ["a.jpg", "b.jpg", "c.jpg"]) =>
   Promise.resolve(parse(walkthroughJson(files)));
 
 describe("guided mode", () => {
-  it("reads the page sizes, then opens from the walkthrough", async () => {
+  it("opens from the walkthrough, and reads the page sizes", async () => {
     const { book, sizeCalls } = makeBook({ walkthrough: () => guided() });
     const h = makeReader();
     h.reader.resize(400, 800, 1);
@@ -201,7 +200,7 @@ describe("guided mode", () => {
         suggestPageMode: false,
       },
     ]);
-    expect(h.rest()[0]!.type).toBe("loaded");
+    expect(h.events[0]!.type).toBe("loaded");
     const position = h.events.find((e) => e.type === "position");
     expect(position).toMatchObject({
       mode: "guided",
@@ -389,41 +388,44 @@ describe("page mode and fallbacks", () => {
     });
   });
 
-  it("skips pages without a usable size, in page order, before loaded", async () => {
+  it("counts pages without a usable size, and skips them when turned to", async () => {
     const cause = new Error("corrupt");
     const results: Record<string, () => Promise<Size>> = {
-      "a.jpg": () => Promise.resolve(undefined),
-      "b.jpg": () => Promise.resolve({ width: 100, height: 200 }),
+      "a.jpg": () => Promise.resolve({ width: 100, height: 200 }),
+      "b.jpg": () => Promise.resolve(undefined),
       "c.jpg": () => Promise.reject(cause),
       "d.jpg": () => Promise.resolve({ width: 0, height: 200 }),
-      "e.jpg": () => Promise.resolve({ width: Infinity, height: 200 }),
+      "e.jpg": () => Promise.resolve({ width: 100, height: 200 }),
     };
     const { book } = makeBook({
       pages: Object.keys(results),
       size: (path) => results[path]!(),
     });
     const h = makeReader();
+    h.reader.resize(400, 800, 1);
     await h.reader.load(book);
-    expect(h.rest()).toMatchObject([
-      {
-        type: "page-skipped",
-        file: "a.jpg",
-        cause: { message: "no whole-page decode" },
-      },
-      { type: "page-skipped", file: "c.jpg", cause },
-      { type: "page-skipped", file: "d.jpg" },
-      { type: "page-skipped", file: "e.jpg" },
-      { type: "loaded", mode: "page", stepCount: 1 },
+    await settle();
+    expect(h.reader.stepCount).toBe(5);
+    expect(h.errors()).toEqual([]);
+    h.reader.next();
+    await settle();
+    expect(h.events.filter((e) => e.type === "error")).toMatchObject([
+      { file: "b.jpg", cause: { message: "no whole-page decode" } },
+      { file: "c.jpg", cause },
+      { file: "d.jpg" },
     ]);
+    expect(h.positions()).toEqual([0, 4]);
+    expect(h.reader.stepCount).toBe(5);
   });
 
-  it("opens a book with no usable pages with zero steps", async () => {
+  it("shows nothing for a book with no usable pages", async () => {
     const { book } = makeBook({ size: () => Promise.resolve(undefined) });
     const h = makeReader();
     h.reader.resize(400, 800, 1);
     await h.reader.load(book);
-    expect(h.loaded()[0]).toMatchObject({ mode: "page", stepCount: 0 });
-    expect(h.reader.mode).toBe("page");
+    await settle();
+    expect(h.loaded()[0]).toMatchObject({ mode: "page", stepCount: 3 });
+    expect(h.errors()).toEqual(["a.jpg", "b.jpg", "c.jpg"]);
     h.reader.next();
     h.reader.goTo(0);
     await settle();
@@ -504,8 +506,8 @@ describe("overlapping loads", () => {
     await settle();
 
     expect(slow.sizeCalls).toHaveLength(6);
-    expect(h.loaded()).toHaveLength(1);
-    expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
+    expect(h.loaded()).toHaveLength(2);
+    expect(h.errors()).toEqual([]);
     expect(h.reader.stepCount).toBe(1);
   });
 
@@ -538,7 +540,7 @@ describe("overlapping loads", () => {
     for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
     await loading;
     await settle();
-    expect(h.events).toEqual([{ type: "measuring", done: 0, total: 12 }]);
+    expect(h.types()).toEqual(["loaded", "loading"]);
     expect(sizeCalls).toHaveLength(6);
     expect(pageReads).toEqual([]);
   });
@@ -609,7 +611,7 @@ describe("callbacks", () => {
     expect(pageReads).toEqual([]);
   });
 
-  it("lets a callback load again from page-skipped", async () => {
+  it("lets a callback load again from error", async () => {
     const one = makeBook({
       pages: ["a.jpg"],
       size: () => Promise.resolve(undefined),
@@ -619,32 +621,31 @@ describe("callbacks", () => {
     const h = makeReader({
       onEvent: (event) => {
         h.events.push(event);
-        if (event.type === "page-skipped") again = h.reader.load(two.book);
+        if (event.type === "error") again = h.reader.load(two.book);
       },
     });
+    h.reader.resize(400, 800, 1);
     await h.reader.load(one.book);
+    await settle();
     await again;
-    expect(h.types()).toEqual(["page-skipped", "loaded"]);
+    await settle();
+    expect(h.loaded()).toHaveLength(2);
+    expect(h.positions()).toEqual([0]);
     expect(h.reader.stepCount).toBe(1);
   });
 
   it("opens the book, delivers every event, then rethrows a callback error", async () => {
-    const { book } = makeBook({
-      size: (p) =>
-        Promise.resolve(p === "a.jpg" ? undefined : { width: 1, height: 2 }),
-    });
+    const { book } = makeBook();
     const error = new Error("callback");
     const h = makeReader({
       onEvent: (event) => {
         h.events.push(event);
-        if (event.type === "page-skipped") throw error;
+        if (event.type === "loaded") throw error;
       },
     });
     h.reader.resize(400, 800, 1);
     await expect(h.reader.load(book)).rejects.toBe(error);
-    expect(h.types().slice(0, 2)).toEqual(["page-skipped", "loaded"]);
     expect(h.reader.mode).toBe("page");
-    expect(h.reader.stepCount).toBe(2);
     await settle();
     expect(h.positions()).toEqual([0]);
 
@@ -652,6 +653,33 @@ describe("callbacks", () => {
     h.reader.next();
     await settle();
     expect(h.reader.index).toBe(1);
+  });
+
+  it("reports a callback error from a size that arrives later, and keeps measuring", async () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    try {
+      const { book, sizeCalls } = makeBook({
+        pages: Array.from({ length: 9 }, (_, i) => `p${i}.jpg`),
+        size: (p) =>
+          Promise.resolve(p === "p0.jpg" ? undefined : { width: 1, height: 2 }),
+      });
+      const error = new Error("callback");
+      const h = makeReader({
+        onEvent: (event) => {
+          h.events.push(event);
+          if (event.type === "error") throw error;
+        },
+      });
+      h.reader.resize(400, 800, 1);
+      await h.reader.load(book);
+      await settle();
+      expect(reported.mock.calls).toEqual([[error]]);
+      expect(sizeCalls).toHaveLength(9);
+      expect(h.positions()).toEqual([1]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -905,7 +933,7 @@ describe("setMode", () => {
     await settle();
     expect(h.reader.mode).toBe("guided");
     expect(h.events.some((e) => e.type === "mode")).toBe(false);
-    expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
+    expect(h.errors()).toEqual([]);
   });
 
   it("reads the sizes once, at load, and not again over toggles", async () => {
@@ -1064,23 +1092,18 @@ describe("setMode", () => {
           skip.includes(p) ? undefined : { width: 1000, height: 2000 },
         );
 
-    it("emits page-skipped once per book, before the first mode event", async () => {
+    it("keeps them in the page count, without a word until turned to", async () => {
       const h = await opened({ size: noSize("p2") });
-      h.events.length = 0;
       await switchTo(h, "page");
-      expect(h.types().slice(0, 2)).toEqual(["page-skipped", "mode"]);
-      expect(h.events[0]).toMatchObject({ file: "p2" });
-      expect(h.reader.stepCount).toBe(5);
-      await switchTo(h, "guided");
-      h.events.length = 0;
-      await switchTo(h, "page");
-      expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
+      expect(h.reader.stepCount).toBe(6);
+      expect(h.errors()).toEqual([]);
     });
 
     it("lands on the next usable page when the page was skipped", async () => {
       const h = await opened({ size: noSize("p2") });
       await go(h, 2);
       await switchTo(h, "page");
+      expect(h.errors()).toEqual(["p2"]);
       expect(lastPosition(h)).toMatchObject({ files: ["p3"] });
     });
 
@@ -1095,37 +1118,12 @@ describe("setMode", () => {
       const h = await opened({ size: noSize(...BOOK_PAGES) });
       h.events.length = 0;
       await switchTo(h, "page");
-      expect(h.types()).toEqual(Array(6).fill("page-skipped"));
+      expect(h.errors()).toEqual(["p1"]);
+      expect(h.types()).toEqual(["error"]);
       expect(h.reader.mode).toBe("guided");
       h.reader.next();
       await settle();
       expect(h.reader.index).toBe(1);
-    });
-
-    it("emits the rest of the page-skipped events on the next switch", async () => {
-      let cancelled = false;
-      const h = makeReader({
-        onEvent: (event) => {
-          h.events.push(event);
-          if (event.type === "page-skipped" && !cancelled) {
-            cancelled = true;
-            void h.reader.setMode("guided");
-          }
-        },
-      });
-      h.reader.resize(400, 800, 1);
-      await h.reader.load(guidedBook({ size: noSize("p0", "p5") }).book);
-      await settle();
-      h.events.length = 0;
-      await h.reader.setMode("page");
-      expect(h.types()).toEqual(["page-skipped"]);
-      expect(h.reader.mode).toBe("guided");
-      await h.reader.setMode("page");
-      expect(
-        h.events
-          .slice(0, 3)
-          .map((e) => (e as { file?: string }).file ?? e.type),
-      ).toEqual(["p0", "p5", "mode"]);
     });
   });
 
@@ -1336,6 +1334,7 @@ describe("pages whose header gives no size", () => {
     const { book } = makeBook({ size: noHeader });
     const h = makeReader({ decodeWhole: d.decodeWhole });
     await h.reader.load(book);
+    await settle();
     expect(h.types()).toEqual(["loaded"]);
     expect(h.reader.stepCount).toBe(3);
     expect(d.log).toMatchObject({ calls: 3, opened: 3, closed: 3, active: 0 });
@@ -1368,10 +1367,13 @@ describe("pages whose header gives no size", () => {
           : Promise.resolve({ width: 10, height: 20 }),
     });
     const h = makeReader({ decodeWhole: d.decodeWhole });
+    h.reader.resize(400, 800, 1);
     await h.reader.load(book);
+    await settle();
     expect(d.log.calls).toBe(0);
-    expect(h.rest()[0]).toEqual({
-      type: "page-skipped",
+    h.reader.next();
+    await settle();
+    expect(h.events.find((e) => e.type === "error")).toMatchObject({
       file: "b.jpg",
       cause,
     });
@@ -1382,15 +1384,12 @@ describe("pages whose header gives no size", () => {
     const d = wholeDecoder({ fail: cause });
     const { book } = makeBook({ size: noHeader });
     const h = makeReader({ decodeWhole: d.decodeWhole });
+    h.reader.resize(400, 800, 1);
     await h.reader.load(book);
-    expect(h.rest().slice(0, 3)).toEqual(
-      ["a.jpg", "b.jpg", "c.jpg"].map((file) => ({
-        type: "page-skipped",
-        file,
-        cause,
-      })),
+    await settle();
+    expect(h.events.filter((e) => e.type === "error")).toMatchObject(
+      ["a.jpg", "b.jpg", "c.jpg"].map((file) => ({ file, cause })),
     );
-    expect(h.reader.stepCount).toBe(0);
     expect(d.log.active).toBe(0);
   });
 
@@ -1401,11 +1400,13 @@ describe("pages whose header gives no size", () => {
     });
     const d = wholeDecoder({ size: { width: 0, height: 0 } });
     const h = makeReader({ decodeWhole: d.decodeWhole });
+    h.reader.resize(400, 800, 1);
     await h.reader.load(read.book);
-    expect(h.rest().slice(0, 3)).toMatchObject([
-      { type: "page-skipped", file: "a.jpg", cause: { message: "read a.jpg" } },
-      { type: "page-skipped", file: "b.jpg", cause: undefined },
-      { type: "page-skipped", file: "c.jpg", cause: undefined },
+    await settle();
+    expect(h.events.filter((e) => e.type === "error")).toMatchObject([
+      { file: "a.jpg", cause: { message: "read a.jpg" } },
+      { file: "b.jpg", cause: undefined },
+      { file: "c.jpg", cause: undefined },
     ]);
     expect(d.log).toMatchObject({ calls: 2, closed: 2 });
   });
@@ -1421,7 +1422,7 @@ describe("pages whose header gives no size", () => {
     await b.releasePages();
     await loading;
     expect(d.log.calls).toBe(0);
-    expect(h.events).toEqual([{ type: "measuring", done: 0, total: 3 }]);
+    expect(h.types()).toEqual(["loaded"]);
   });
 
   it("closes the bitmap of a decode that finishes after destroy", async () => {
@@ -1435,7 +1436,7 @@ describe("pages whose header gives no size", () => {
     await d.releaseAll();
     await loading;
     expect(d.log).toMatchObject({ calls: 2, opened: 2, closed: 2, active: 0 });
-    expect(h.events).toEqual([{ type: "measuring", done: 0, total: 3 }]);
+    expect(h.types()).toEqual(["loaded"]);
   });
 });
 
@@ -1614,108 +1615,119 @@ describe("zoom", () => {
   });
 });
 
-describe("measuring page sizes at load", () => {
-  const measuringOf = (h: Harness) =>
-    h.events.flatMap((e) => (e.type === "measuring" ? [e] : []));
-
-  /** A guided book whose size reads wait for their gate. */
-  function gatedBook() {
-    const gates = new Map(BOOK_PAGES.map((p) => [p, deferred<Size>()]));
-    const b = guidedBook({ size: (p) => gates.get(p)!.promise });
-    const resolveAll = () => {
-      for (const gate of gates.values()) gate.resolve({ width: 1, height: 2 });
+describe("opening before the page sizes are known", () => {
+  /** A book of `count` pages whose size reads wait for `give`. */
+  function gated(count: number, walkthrough?: BookOptions["walkthrough"]) {
+    const pages = Array.from({ length: count }, (_, i) => `p${i}`);
+    const gates = new Map(pages.map((p) => [p, deferred<Size>()]));
+    const b = makeBook({
+      pages,
+      walkthrough,
+      size: (p) => gates.get(p)!.promise,
+    });
+    const give = async (...names: string[]) => {
+      for (const name of names) {
+        gates.get(name)!.resolve({ width: 1000, height: 2000 });
+      }
+      await settle();
     };
-    return { ...b, gates, resolveAll };
+    return { ...b, pages, give };
   }
+  const guidedSix = () => guided(BOOK_PAGES);
 
-  it("does not emit loaded for a guided book until the sizes resolve", async () => {
-    const b = gatedBook();
+  it("shows the first page once its size is in, whatever the others do", async () => {
+    const b = gated(20);
     const h = makeReader();
     h.reader.resize(400, 800, 1);
-    const loading = h.reader.load(b.book);
+    await h.reader.load(b.book);
     await settle();
-    expect(h.loaded()).toEqual([]);
-    expect(h.reader.mode).toBeNull();
-    b.gates.get("p0")!.resolve({ width: 1, height: 2 });
+    expect(h.loaded()).toMatchObject([{ mode: "page", stepCount: 20 }]);
+    expect(h.positions()).toEqual([]);
+    await b.give("p0");
+    expect(h.positions()).toEqual([0]);
+    expect(b.pageReads).toEqual(["p0"]);
+  });
+
+  it("shows a guided book without any size", async () => {
+    const b = gated(6, guidedSix);
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
     await settle();
-    expect(h.loaded()).toEqual([]);
-    b.resolveAll();
-    await loading;
-    expect(h.loaded()).toHaveLength(1);
+    expect(h.positions()).toEqual([0]);
+  });
+
+  it("opens page mode at the start given, and measures outward from it", async () => {
+    const b = gated(100);
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book, { start: { mode: "page", index: 50 } });
+    expect(b.sizeCalls).toEqual(["p50", "p51", "p52", "p49", "p53", "p54"]);
+    await b.give("p50");
+    expect(h.positions()).toEqual([50]);
+  });
+
+  it("moves the measuring along on a jump, and waits for that page only", async () => {
+    const b = gated(100);
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    await b.give("p0");
+    h.reader.goTo(70);
+    await b.give("p1", "p2");
+    expect(b.sizeCalls.slice(-2)).toEqual(["p70", "p71"]);
+    await b.give("p70");
+    expect(h.positions()).toEqual([0, 70]);
+  });
+
+  it("moves the measuring along in guided mode too", async () => {
+    const files = Array.from({ length: 40 }, (_, i) => `p${i}`);
+    const b = gated(40, () => guided(files));
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    await settle();
+    h.reader.goTo(30);
+    await b.give("p0");
+    expect(b.sizeCalls.at(-1)).toBe("p30");
+  });
+
+  it("switches to page mode once the landing page is measured", async () => {
+    const b = gated(6, guidedSix);
+    const h = makeReader();
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    await settle();
+    const switching = h.reader.setMode("page");
+    await b.give("p1", "p2");
     expect(h.reader.mode).toBe("guided");
+    // The reader moves on while the switch waits.
+    h.reader.goTo(3);
+    await b.give("p0");
+    expect(h.reader.mode).toBe("guided");
+    await b.give("p3");
+    await switching;
+    expect(h.reader.mode).toBe("page");
+    expect(h.reader.index).toBe(3);
   });
 
-  it("reports progress before loaded, from 0 up to the page count", async () => {
-    const b = gatedBook();
+  it("ends a switch that waits for a size when the book is replaced", async () => {
+    const b = gated(6, guidedSix);
     const h = makeReader();
-    const loading = h.reader.load(b.book);
-    await settle();
-    expect(measuringOf(h)).toEqual([{ type: "measuring", done: 0, total: 6 }]);
-    b.gates.get("p3")!.resolve({ width: 1, height: 2 });
-    await settle();
-    expect(measuringOf(h).map((e) => e.done)).toEqual([0, 1]);
-    b.resolveAll();
-    await loading;
-    const done = measuringOf(h).map((e) => e.done);
-    expect(done).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(measuringOf(h).every((e) => e.total === 6)).toBe(true);
-    const types = h.events.map((e) => e.type);
-    expect(types.lastIndexOf("measuring")).toBeLessThan(
-      types.indexOf("loaded"),
-    );
+    h.reader.resize(400, 800, 1);
+    await h.reader.load(b.book);
+    const switching = h.reader.setMode("page");
+    await h.reader.load(makeBook({ pages: ["z.jpg"] }).book);
+    await switching;
+    expect(h.events.some((e) => e.type === "mode")).toBe(false);
+    expect(h.reader.stepCount).toBe(1);
   });
 
-  it("counts skipped and decode-measured pages exactly once", async () => {
-    const cause = new Error("corrupt");
-    const sizes: Record<string, () => Promise<Size>> = {
-      "a.jpg": () => Promise.resolve({ width: 1, height: 2 }),
-      "b.jpg": () => Promise.reject(cause),
-      "c.jpg": () => Promise.resolve(undefined),
-      "d.jpg": () => Promise.resolve(undefined),
-    };
-    const { book } = makeBook({
-      pages: Object.keys(sizes),
-      size: (p) => sizes[p]!(),
-      failPages: new Set(["d.jpg"]),
-    });
-    const h = makeReader({
-      decodeWhole: () => Promise.resolve({ width: 5, height: 6, close() {} }),
-    });
-    await h.reader.load(book);
-    const done = measuringOf(h).map((e) => e.done);
-    expect(done).toEqual([0, 1, 2, 3, 4]);
-    expect(measuringOf(h).at(-1)).toEqual({
-      type: "measuring",
-      done: 4,
-      total: 4,
-    });
-  });
-
-  it("emits a single event with nothing to measure for a book with no pages", async () => {
-    const { book } = makeBook({ pages: [] });
-    const h = makeReader();
-    await h.reader.load(book);
-    expect(measuringOf(h)).toEqual([{ type: "measuring", done: 0, total: 0 }]);
-    expect(h.types()).toEqual(["loaded"]);
-  });
-
-  it("also measures before a page-mode fallback loads", async () => {
-    const { book } = makeBook();
-    const h = makeReader();
-    await h.reader.load(book);
-    expect(h.loaded()[0]).toMatchObject({ mode: "page" });
-    expect(measuringOf(h).map((e) => e.done)).toEqual([0, 1, 2, 3]);
-    const types = h.events.map((e) => e.type);
-    expect(types.lastIndexOf("measuring")).toBeLessThan(
-      types.indexOf("loaded"),
-    );
-  });
-
-  it("does the first switch to page mode without reading or measuring again", async () => {
-    const d = { decodes: 0 };
+  it("does the first switch to page mode without measuring again", async () => {
+    let decodes = 0;
     const h = makeReader({
       decodeWhole: () => {
-        d.decodes++;
+        decodes++;
         return Promise.resolve({ width: 5, height: 6, close() {} });
       },
     });
@@ -1723,53 +1735,55 @@ describe("measuring page sizes at load", () => {
     h.reader.resize(400, 800, 1);
     await h.reader.load(b.book);
     await settle();
-    const sizeCalls = b.sizeCalls.length;
-    const reads = b.pageReads.length;
-    const decodes = d.decodes;
-    const measuring = measuringOf(h).length;
-    expect(sizeCalls).toBe(6);
+    expect(b.sizeCalls).toHaveLength(6);
     expect(decodes).toBe(6);
-
     await switchTo(h, "page");
     expect(h.reader.mode).toBe("page");
-    expect(b.sizeCalls).toHaveLength(sizeCalls);
-    expect(b.pageReads.length).toBeGreaterThanOrEqual(reads);
-    expect(d.decodes).toBe(decodes);
-    expect(measuringOf(h)).toHaveLength(measuring);
+    expect(b.sizeCalls).toHaveLength(6);
+    expect(decodes).toBe(6);
   });
+});
 
-  it("emits page-skipped on the first switch to page mode, not during load", async () => {
+describe("load start", () => {
+  async function openAt(
+    start: { mode: "guided" | "page"; index: number },
+    walkthrough?: BookOptions["walkthrough"],
+  ) {
+    const { book } = makeBook({ walkthrough });
     const h = makeReader();
     h.reader.resize(400, 800, 1);
-    const b = guidedBook({
-      size: (p) =>
-        Promise.resolve(p === "p2" ? undefined : { width: 1, height: 2 }),
-    });
-    await h.reader.load(b.book);
+    await h.reader.load(book, { start });
     await settle();
-    expect(h.events.some((e) => e.type === "page-skipped")).toBe(false);
-    await switchTo(h, "page");
-    const skipped = h.events.filter((e) => e.type === "page-skipped");
-    expect(skipped).toMatchObject([{ file: "p2" }]);
-    const types = h.events.map((e) => e.type);
-    expect(types.indexOf("page-skipped")).toBeLessThan(types.indexOf("mode"));
+    return h;
+  }
+
+  it("opens a guided book at the step", async () => {
+    const h = await openAt({ mode: "guided", index: 2 }, () => guided());
+    expect(h.positions()).toEqual([2]);
   });
 
-  it("emits no more measuring or loaded for a book that was replaced", async () => {
-    const b = gatedBook();
-    const h = makeReader();
-    const loadA = h.reader.load(b.book);
-    await settle();
-    const before = measuringOf(h).length;
-    const fast = makeBook({ pages: ["z.jpg"], size: undefined });
-    await h.reader.load(fast.book);
-    h.events.length = 0;
-    b.resolveAll();
-    await loadA;
-    await settle();
-    expect(before).toBe(1);
-    expect(h.events).toEqual([]);
-    expect(h.reader.stepCount).toBe(1);
+  it("opens a guided book in page mode, with no fallback", async () => {
+    const h = await openAt({ mode: "page", index: 1 }, () => guided());
+    expect(h.loaded()).toMatchObject([
+      { mode: "page", stepCount: 3, fallback: null },
+    ]);
+    expect(h.reader.canGuide).toBe(true);
+    expect(h.positions()).toEqual([1]);
+  });
+
+  it("starts over when the book cannot be read in that mode", async () => {
+    const h = await openAt({ mode: "guided", index: 2 });
+    expect(h.reader.mode).toBe("page");
+    expect(h.positions()).toEqual([0]);
+  });
+
+  it("clamps an index outside the book", async () => {
+    const late = await openAt({ mode: "page", index: 99 });
+    expect(late.positions()).toEqual([2]);
+    const early = await openAt({ mode: "page", index: -1 });
+    expect(early.positions()).toEqual([0]);
+    const odd = await openAt({ mode: "page", index: 1.5 });
+    expect(odd.positions()).toEqual([0]);
   });
 });
 
@@ -1781,7 +1795,6 @@ describe("measureAtLoad: false", () => {
     await h.reader.load(b.book);
     expect(h.reader.mode).toBe("guided");
     expect(b.sizeCalls).toEqual([]);
-    expect(h.events.some((e) => e.type === "measuring")).toBe(false);
     expect(h.types()[0]).toBe("loaded");
   });
 
@@ -1800,20 +1813,15 @@ describe("measureAtLoad: false", () => {
     await settle();
     expect(b.sizeCalls).toHaveLength(BOOK_PAGES.length);
     expect(h.reader.mode).toBe("page");
-    expect(h.events.some((e) => e.type === "measuring")).toBe(false);
-    expect(
-      h.events.filter((e) => e.type === "page-skipped").map((e) => e.file),
-    ).toEqual(["p2"]);
   });
 
-  it("still reads sizes before loaded for a page-mode book", async () => {
+  it("still reads the sizes of a page-mode book", async () => {
     const { book, sizeCalls } = makeBook();
     const h = makeReader({ measureAtLoad: false });
     await h.reader.load(book);
+    await settle();
     expect(sizeCalls).toHaveLength(3);
     expect(h.reader.mode).toBe("page");
-    expect(h.types()).toEqual(["loaded"]);
-    expect(h.events[0]).toEqual({ type: "measuring", done: 0, total: 3 });
   });
 });
 
