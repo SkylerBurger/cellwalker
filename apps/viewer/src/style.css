@@ -96,6 +96,16 @@ button {
   text-align: center;
 }
 
+/* Over the splash's own text, as large as a page in page mode. */
+#cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #111;
+}
+
 #loading-state h1 {
   margin: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

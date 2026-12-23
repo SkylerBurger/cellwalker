@@ -1,10 +1,11 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
 import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
+import { createCover } from "./cover.js";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
-import { restorePosition } from "./restore-position.js";
+import { findSavedStart } from "./saved-start.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
@@ -30,6 +31,7 @@ const modeButton = el<HTMLButtonElement>("mode-button");
 const position = el("position");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
+const cover = createCover(el<HTMLImageElement>("cover"));
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 
@@ -46,8 +48,11 @@ function showMessage(text: string, tone: "info" | "error" = "info"): void {
 let covered: { toolbar: boolean; emptyState: boolean } | null = null;
 /** Opens that have started and not yet settled. The splash is up while any. */
 let pendingOpens = 0;
+/** A book is open, but its first page is not on screen yet. */
+let awaitingPage = false;
 
 function showLoading(): void {
+  cover.reset();
   if (covered === null) {
     covered = {
       toolbar: toolbar.hasAttribute("hidden"),
@@ -60,11 +65,20 @@ function showLoading(): void {
 }
 
 function hideLoading(): void {
+  awaitingPage = false;
+  cover.reset();
   loadingState.hidden = true;
   if (covered === null) return;
   toolbar.hidden = covered.toolbar;
   emptyState.hidden = covered.emptyState;
   covered = null;
+}
+
+/** The first page is up, or there is none: the splash goes, after the cover. */
+function firstPageSettled(): void {
+  if (!awaitingPage) return;
+  awaitingPage = false;
+  cover.finish(hideLoading);
 }
 
 function updateToolbar(): void {
@@ -87,12 +101,13 @@ function onEvent(event: ReaderEvent): void {
 function handleEvent(event: ReaderEvent): void {
   switch (event.type) {
     case "loaded": {
-      hideLoading();
       const notice = fallbackNotice(event.fallback);
-      if (event.stepCount === 0) showMessage(EMPTY_BOOK_MESSAGE, "error");
-      else {
-        emptyState.hidden = true;
-        toolbar.hidden = false;
+      if (event.stepCount === 0) {
+        hideLoading();
+        showMessage(EMPTY_BOOK_MESSAGE, "error");
+      } else {
+        // The splash stays until the first page is up; this is what it hides.
+        covered = { toolbar: false, emptyState: true };
         if (notice) showMessage(notice);
       }
       updateToolbar();
@@ -106,6 +121,11 @@ function handleEvent(event: ReaderEvent): void {
       if (reader.mode !== null) {
         saver.record({ mode: reader.mode, index: event.index });
       }
+      firstPageSettled();
+      break;
+    case "loading":
+      // Done waiting with nothing shown: no page of the book can be.
+      if (!event.loading && reader.index === null) firstPageSettled();
       break;
     case "error":
       showMessage(PAGE_ERROR_MESSAGE, "error");
@@ -116,7 +136,6 @@ function handleEvent(event: ReaderEvent): void {
 type Cbz = Awaited<ReturnType<typeof openCbz>>;
 const store = createPositionStore(browserStorage());
 const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
-let latestBook: object | null = null;
 
 const reader = new Reader({ canvas, onEvent });
 
@@ -131,23 +150,20 @@ reducedMotion.addEventListener("change", applyReducedMotion);
 
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),
+  findStart: (book) => findSavedStart(book, store),
   reader,
-  onLoading: (book) => {
+  onLoading: (book, { start }) => {
     showLoading();
-    latestBook = book;
+    awaitingPage = true;
+    // Picking a book up again: its cover first, then the page.
+    if (start && start.index > 0) void cover.show(book);
     saver.suspend();
   },
-  onLoaded: (book, file) => {
+  onLoaded: (_book, file, { fingerprint }) => {
     bookName.textContent = file.name;
     document.title = `${file.name} - cellwalker`;
     updateToolbar();
-    void restorePosition({
-      book,
-      reader,
-      store,
-      saver,
-      isCurrent: () => latestBook === book,
-    });
+    if (fingerprint !== undefined) saver.begin(fingerprint);
   },
   onError: (error) => {
     if (!(error instanceof CbzError)) console.error(error);
@@ -156,9 +172,8 @@ const open = createBookOpener<Cbz>({
 });
 
 /**
- * Opens a file behind the splash, which covers `openCbz` as well as measuring.
- * It stays up until every open in flight has settled, so a newer open does not
- * leave it in the wrong state; a `loaded` event also takes it down.
+ * Opens a file behind the splash. It stays up until every open in flight has
+ * settled and the first page of the book is on screen.
  */
 async function openWithSplash(file: File): Promise<boolean> {
   pendingOpens++;
@@ -166,7 +181,7 @@ async function openWithSplash(file: File): Promise<boolean> {
   try {
     return await open(file);
   } finally {
-    if (--pendingOpens === 0) hideLoading();
+    if (--pendingOpens === 0 && !awaitingPage) hideLoading();
   }
 }
 
