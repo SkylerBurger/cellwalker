@@ -117,6 +117,27 @@ describe("loadBook without a walkthrough", () => {
   });
 });
 
+describe("saving a loaded book", () => {
+  it("writes a CBZ that loads with the edited walkthrough", async () => {
+    const book = await load([png("1.png"), png("2.png")]);
+    const edited = {
+      ...book.walkthrough,
+      defaults: { background: "#112233" },
+      views: [{ pages: ["1.png", "2.png"], cells: [] }],
+    };
+    const saved = await book.cbz.writeWalkthrough(edited);
+    await book.cbz.close();
+
+    const back = await loadBook(saved, "book.cbz", { decodeSize: noDecode });
+    expect(back.walkthroughSource).toBe("archive");
+    expect(back.notices).toEqual([]);
+    expect(back.pages.map((p) => p.path)).toEqual(["1.png", "2.png"]);
+    expect(back.walkthrough.defaults).toEqual(edited.defaults);
+    expect(back.walkthrough.views).toEqual(edited.views);
+    await back.cbz.close();
+  });
+});
+
 describe("loadBook errors", () => {
   it("rejects an archive with no pages", async () => {
     await expect(load([{ path: "notes.txt", data: "hi" }])).rejects.toThrow(
