@@ -12,7 +12,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as prettier from "prettier";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { FORMAT_VERSION } from "../src/constants.ts";
 import { WalkthroughSchema } from "../src/schema.ts";
 

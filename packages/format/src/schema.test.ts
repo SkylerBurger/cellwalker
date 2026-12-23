@@ -83,6 +83,23 @@ describe("WalkthroughSchema", () => {
   });
 });
 
+// zod/mini says only "Invalid input" unless a locale is loaded.
+describe("messages", () => {
+  test("say what is wrong", () => {
+    const result = WalkthroughSchema.safeParse({
+      format: "cellwalker-walkthrough",
+      version: "0.1",
+      defaults: { transitionMs: -5 },
+      pages: "none",
+      views: [],
+    });
+    expect(result.error?.issues.map((i) => i.message)).toEqual([
+      "Too small: expected number to be >=0",
+      "Invalid input: expected array, received string",
+    ]);
+  });
+});
+
 describe("WritableWalkthroughSchema", () => {
   const issuesOf = (input: unknown) => {
     const result = WritableWalkthroughSchema.safeParse(input);

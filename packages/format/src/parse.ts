@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type * as z from "zod/mini";
 import { FORMAT_ID, FORMAT_VERSION } from "./constants.js";
 import {
   BoundsSchema,
@@ -112,7 +112,7 @@ class Collector {
     severity: IssueSeverity,
     code: IssueCode,
     base: Path,
-    error: z.ZodError,
+    error: z.core.$ZodError,
     suffix = "",
   ): void {
     for (const issue of error.issues) {
@@ -134,7 +134,7 @@ class Collector {
  */
 function cleanSettings(
   source: Obj,
-  schemas: Record<string, z.ZodType>,
+  schemas: Record<string, z.ZodMiniType>,
   base: Path,
   out: Collector,
 ): Obj {
