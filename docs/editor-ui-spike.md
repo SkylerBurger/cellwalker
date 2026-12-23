@@ -64,7 +64,22 @@ B takes one idea from C: buttons for the polygon being drawn.
   the few SVGs it needs, because it is close to its 60 KB bundle budget. Both ship
   the Lucide license notice.
 
+### Build order
+
+Each issue leaves the editor working, so they can ship one at a time.
+
+1. [#80](https://github.com/SkylerBurger/cellwalker/issues/80): Lucide icons and tooltips
+2. [#81](https://github.com/SkylerBurger/cellwalker/issues/81): Move rare actions into a menu
+3. [#82](https://github.com/SkylerBurger/cellwalker/issues/82): One side panel with Cells, View and Book tabs
+4. [#83](https://github.com/SkylerBurger/cellwalker/issues/83): Tool rail beside the canvas
+5. [#84](https://github.com/SkylerBurger/cellwalker/issues/84): Hide the side panels, with previous and next view buttons
+6. [#85](https://github.com/SkylerBurger/cellwalker/issues/85): Buttons for the polygon being drawn
+7. [#86](https://github.com/SkylerBurger/cellwalker/issues/86): Tablet support, after the redesign
+8. [#87](https://github.com/SkylerBurger/cellwalker/issues/87): Viewer toolbar icons
+
 ### Still open
+
+Both are for [#84](https://github.com/SkylerBurger/cellwalker/issues/84) to settle.
 
 - Whether the previous and next arrows flip for right-to-left books.
 - Whether hidden panels stay hidden the next time the editor opens.
