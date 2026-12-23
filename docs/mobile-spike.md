@@ -42,11 +42,11 @@ files over 2 GiB work.
 
 ### Open time grows with the page count
 
-Opening takes about 15 ms per page, because the viewer reads every page's size
+Opening took about 15 ms per page, because the viewer read every page's size
 first. A small read costs about 44 ms on its own. With 4 at once it averages
-14 ms, and with 8 about 10 ms; 16 and 32 are no faster. The viewer uses 6
-(`PAGE_SIZE_CONCURRENCY`), so more parallel reads would gain little. Showing the
-first page before every size is known would help more.
+14 ms, and with 8 about 10 ms; 16 and 32 are no faster. The viewer uses 6,
+so more parallel reads would gain little. Since CW-71 the viewer shows the first
+page without waiting for the other sizes; these times are from before that.
 
 ### Every page turn drops frames
 
@@ -125,5 +125,5 @@ original file and serves ranged reads to `cbz` through a Blob-like object.
 2. Android release: app icon and splash screen, final app id, signing, back button,
    phone wording on the empty screen, and a check on a low-memory phone.
 3. "Open with cellwalker" from other Android apps.
-4. Open long comics faster by not waiting for every page size.
+4. Open long comics faster by not waiting for every page size (done in CW-71).
 5. iOS spike on a real device, starting with the file picker.

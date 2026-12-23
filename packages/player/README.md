@@ -87,7 +87,13 @@ A book opens in guided mode if it has a walkthrough with at least one playable s
 
 `setMode("page" | "guided")` switches. Nothing happens with no book open, during a load, or for `"guided"` if the book cannot be guided. Asking for the current mode cancels a switch in progress. The switch is animated; see "Mode switches" below. The getters `mode`, `canGuide` (whether guided mode is possible), `index`, `stepCount` and `readingDirection` describe the open book. `mode` is `null` with no book.
 
-By default `load` reads the size of every page, a few at a time, before it emits `loaded`, whichever mode the book opens in, so it can take a while on a large book and the first switch to page mode is instant. It reports its progress as `measuring` events. The `measureAtLoad` option (default `true`) can turn this off: with `measureAtLoad: false`, a book that opens in guided mode emits `loaded` at once with no `measuring` events, and the first `setMode("page")` reads the sizes instead, silently, with the guided view still usable meanwhile and the `page-skipped` events emitted then. A book that opens in page mode needs the sizes to open, so it reads them before `loaded`, with `measuring` events, either way. A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns). A page whose header read fails, or whose full decode fails, is left out of page mode and reported as `page-skipped` with that cause, when the reader first enters page mode (at `loaded` for a book that opens in page mode, not during a guided load). If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
+`load(book, { start: { mode, index } })` opens the book at a saved position instead of its first step. A mode the book cannot be read in is ignored, along with its index, and an index past the end opens the last step.
+
+`load` does not wait for any page. The first `position` event says the first page is on screen. Page mode needs the size of a page before it can show it, so the sizes are read in the background, a few at a time, outward from the current page: nearest first, two pages ahead for every one behind. Moving elsewhere moves the reading there, and turning to a page that is not measured yet waits for that page only (`loading`). For a book opened in guided mode this makes the switch to page mode quick; `measureAtLoad: false` puts it off until the first `setMode("page")`, which then waits for the size of the page it lands on, with the guided view still usable meanwhile.
+
+A page whose header gives no size (some formats, such as AVIF, carry none the reader can read) is read and decoded in full to learn it, at most two at a time and separately from the header reads; `decodeWhole` replaces the decoder (default `createImageBitmap`, and the reader closes what it returns).
+
+Page mode counts every page, so `stepCount` does not change while the sizes come in. A page without a usable size is skipped when the reader gets to it, with an `error` event, like a page that fails to load. When a switch to page mode would land on such a page, the `error` comes with the switch, and `viewIndex` is the page's index. If no page has a usable size, the reader stays in guided mode and `setMode` resolves without a `mode` event. If a switch finds nothing it can show, because every page of the new mode fails to load, the old mode's picture is cleared and the `error` events say why.
 
 ### Keeping the place
 
@@ -107,7 +113,7 @@ The `modeSwitchMs` option sets the duration in ms (default 400). `0`, a negative
 - The `mode` event fires when page to guided starts, and at the swap, the end of the animation, for guided to page.
 - During guided to page, `next()`, `prev()` and `goTo()` are kept and applied in page mode afterwards; `goTo(n)` lands on the page of guided step `n`.
 - `setMode` back to the old mode during an animation reverses it from where it is. `setMode("page")` while guided to page is already animating does nothing: it does not restart the animation and keeps the moves.
-- `reader.targetMode` is the mode the reader is heading for: the mode last asked of `setMode`, from the moment the call returns its promise (so before any await) until the switch ends or is stopped, else the same as `mode`; `null` with no book. Guided to page takes time (page sizes may be read first, then the animation), and `mode` still says `"guided"` until it ends. A host with a toggle should pick the mode to ask for from `targetMode`, so a second press reverses the switch; asking for `"page"` again while heading there does nothing.
+- `reader.targetMode` is the mode the reader is heading for: the mode last asked of `setMode`, from the moment the call returns its promise (so before any await) until the switch ends or is stopped, else the same as `mode`; `null` with no book. Guided to page takes time (the page's size may be read first, then the animation), and `mode` still says `"guided"` until it ends. A host with a toggle should pick the mode to ask for from `targetMode`, so a second press reverses the switch; asking for `"page"` again while heading there does nothing.
 - Page to guided from a zoomed page starts from the zoomed camera, not the fit, unless a page turn is still moving.
 - Double-taps are ignored while anything moves.
 
@@ -125,18 +131,16 @@ For a host that draws over the canvas (the editor's Preview draws edit handles),
 
 `onEvent` receives a `ReaderEvent`. Callbacks may call any method.
 
-| Event                                                                             | When                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ type: "measuring", done, total }`                                              | Page sizes are being read by `load` (not for a guided book with `measureAtLoad: false`). `done` is 0 when it starts, then rises by one per page measured or skipped, ending at `done === total`; a book with no pages gets `done: 0, total: 0`. Never after `loaded`. |
-| `{ type: "loaded", mode, stepCount, issues, fallback, suggestPageMode }`          | A book is open. `stepCount` is 0 if nothing can be shown. Resets the loading state.                                                                                                                                                                                   |
-| `{ type: "mode", mode, stepCount }`                                               | `setMode` took effect. The getters describe the new mode. Resets the loading state.                                                                                                                                                                                   |
-| `{ type: "position", mode, index, stepCount, viewIndex, cellIndex, files, step }` | Playback moves to a step, or shows the first one. `cellIndex` is `null` for a full-page step.                                                                                                                                                                         |
-| `{ type: "page-skipped", file, cause }`                                           | A page is left out of page mode; `cause` is `undefined` if there was no usable size.                                                                                                                                                                                  |
-| `{ type: "loading", loading, index }`                                             | Started or stopped waiting for the pages of a step.                                                                                                                                                                                                                   |
-| `{ type: "error", viewIndex, file, cause }`                                       | A view was skipped because a page failed to load.                                                                                                                                                                                                                     |
-| `{ type: "boundary", edge }`                                                      | The reader tried to go past the first or last step.                                                                                                                                                                                                                   |
-| `{ type: "camera-moving" }`                                                       | The camera starts to move. `restingTransform()` is `null` until `camera-settled`.                                                                                                                                                                                     |
-| `{ type: "camera-settled" }`                                                      | The camera is at rest again. Ask `restingTransform()` for the new mapping.                                                                                                                                                                                            |
+| Event                                                                             | When                                                                                                                      |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: "loaded", mode, stepCount, issues, fallback, suggestPageMode }`          | A book is open; its first page may still be loading. `stepCount` is 0 if the book has no pages. Resets the loading state. |
+| `{ type: "mode", mode, stepCount }`                                               | `setMode` took effect. The getters describe the new mode. Resets the loading state.                                       |
+| `{ type: "position", mode, index, stepCount, viewIndex, cellIndex, files, step }` | Playback moves to a step, or shows the first one. `cellIndex` is `null` for a full-page step.                             |
+| `{ type: "loading", loading, index }`                                             | Started or stopped waiting for the pages of a step.                                                                       |
+| `{ type: "error", viewIndex, file, cause }`                                       | A view was skipped because a page failed to load or has no usable size.                                                   |
+| `{ type: "boundary", edge }`                                                      | The reader tried to go past the first or last step.                                                                       |
+| `{ type: "camera-moving" }`                                                       | The camera starts to move. `restingTransform()` is `null` until `camera-settled`.                                         |
+| `{ type: "camera-settled" }`                                                      | The camera is at rest again. Ask `restingTransform()` for the new mapping.                                                |
 
 `loading`, `error`, `boundary`, `camera-moving` and `camera-settled` are the `Player` events described below. `Player`'s `step` event arrives as `position`, with the mode and the view and cell the step belongs to.
 
@@ -256,21 +260,22 @@ The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a 
 
 ### `new Player(options)`
 
-| Option         | Default                                    | Meaning                                                                      |
-| -------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| `canvas`       | required                                   | The canvas to draw on. Needs a 2D context.                                   |
-| `walkthrough`  | required                                   | A parsed `Walkthrough` from `@cellwalker/format`. It is not validated again. |
-| `source`       | required                                   | The `PageSource` that supplies page images.                                  |
-| `onEvent`      | none                                       | Called with each `PlayerEvent`.                                              |
-| `startIndex`   | `0`                                        | Index of the first step to show.                                             |
-| `missingFiles` | none                                       | Page files absent from the archive. Views that use them are skipped.         |
-| `easing`       | ease-in-out cubic (`easeInOutCubic`)       | Maps progress 0..1 to eased progress.                                        |
-| `padding`      | `0.04`                                     | Margin around the fitted box, as a fraction of the viewport's shorter side.  |
-| `neighbours`   | `1`                                        | Views to keep decoded on each side of the current one.                       |
-| `maxPixels`    | `8000000`                                  | Cap on width x height of one decoded page.                                   |
-| `renderer`     | `CanvasRenderer` on `canvas`               | Any `Renderer`. For tests or another backend.                                |
-| `decode`       | `decodeInWorker`                           | Turns a page's `Blob` and a size request into an `ImageBitmap`.              |
-| `clock`        | `performance.now`, `requestAnimationFrame` | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                   |
+| Option         | Default                                    | Meaning                                                                                                          |
+| -------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `canvas`       | required                                   | The canvas to draw on. Needs a 2D context.                                                                       |
+| `walkthrough`  | required                                   | A parsed `Walkthrough` from `@cellwalker/format`. It is not validated again.                                     |
+| `source`       | required                                   | The `PageSource` that supplies page images.                                                                      |
+| `onEvent`      | none                                       | Called with each `PlayerEvent`.                                                                                  |
+| `startIndex`   | `0`                                        | Index of the first step to show.                                                                                 |
+| `missingFiles` | none                                       | Page files absent from the archive. Views that use them are skipped.                                             |
+| `unmeasured`   | none                                       | Page files whose size in the walkthrough is a stand-in. They count as loading until `setPageSize` or `failPage`. |
+| `easing`       | ease-in-out cubic (`easeInOutCubic`)       | Maps progress 0..1 to eased progress.                                                                            |
+| `padding`      | `0.04`                                     | Margin around the fitted box, as a fraction of the viewport's shorter side.                                      |
+| `neighbours`   | `1`                                        | Views to keep decoded on each side of the current one.                                                           |
+| `maxPixels`    | `8000000`                                  | Cap on width x height of one decoded page.                                                                       |
+| `renderer`     | `CanvasRenderer` on `canvas`               | Any `Renderer`. For tests or another backend.                                                                    |
+| `decode`       | `decodeInWorker`                           | Turns a page's `Blob` and a size request into an `ImageBitmap`.                                                  |
+| `clock`        | `performance.now`, `requestAnimationFrame` | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                                                       |
 
 Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. A cell that cannot be played is skipped, as the spec says for invalid cells (sections 6.2 and 9.2): a polygon with fewer than 3 distinct points, or a cell whose box has no width and no height. "Distinct" follows `alignPolygons`: points closer than 1e-9 of the outline's larger side count as one. A collinear polygon with 3 distinct points is kept. The `showFullPage` rules then apply to the cells that remain, `cellIndex` stays the index in the view's original `cells`, and a view whose cells are all skipped gives one full-view step. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
 
@@ -283,6 +288,7 @@ The duration of a transition comes from the walkthrough (`transitionMs`, 400 ms 
 - `goTo(index)`: moves to a step. Throws `RangeError` if `index` is not a step index.
 - `restingTransform()`: the camera on screen at rest, as a `ViewTransform`, or `null` while a transition runs, before the first step is shown, or while hidden. It follows the reader's zoom. It is a snapshot: ask again after `camera-settled`.
 - `replaceWalkthrough(walkthrough, stepIndex)`: replaces the walkthrough and shows step `stepIndex` of it at once, with no transition and no page reload (pages are kept by file). Emits `camera-settled`. With nothing shown yet, only the steps are replaced. Throws `RangeError` if `stepIndex` is not a step index of the new steps; nothing changes then.
+- `setPageSize(file, size)`, `failPage(file, cause)`: give an `unmeasured` page its real size, so it can load, or mark it as failed, so it is skipped. What is on screen does not change. Only for walkthroughs of whole pages, one per view.
 - `destroy()`: cancels the pending frame, closes every decoded page and stops all events. Calls after it do nothing.
 
 ### `ViewTransform`
