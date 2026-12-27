@@ -6,6 +6,9 @@ import { createBookOpener } from "./open-book.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
 import { findSavedStart } from "./saved-start.js";
+import { layoutFor, layoutZones } from "./tap-zone-layouts.js";
+import { setUpTapZoneSettings } from "./tap-zone-settings.js";
+import { loadTapZones, saveTapZones } from "./tap-zone-store.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
@@ -36,6 +39,7 @@ const loadingState = el("loading-state");
 const cover = createCover(el<HTMLImageElement>("cover"), slideSplashOff);
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
+const settings = el<HTMLDialogElement>("settings");
 
 let messageTimer: ReturnType<typeof setTimeout> | undefined;
 function showMessage(text: string, tone: "info" | "error" = "info"): void {
@@ -171,7 +175,8 @@ function handleEvent(event: ReaderEvent): void {
 }
 
 type Cbz = Awaited<ReturnType<typeof openCbz>>;
-const store = createPositionStore(browserStorage());
+const storage = browserStorage();
+const store = createPositionStore(storage);
 const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
 
 const reader = new Reader({ canvas, onEvent });
@@ -219,6 +224,8 @@ const open = createBookOpener<Cbz>({
  */
 async function openWithSplash(file: File): Promise<boolean> {
   pendingOpens++;
+  // It would cover the splash: a file can be dropped or launched over it.
+  settings.close();
   showLoading();
   try {
     return await open(file);
@@ -246,7 +253,16 @@ window.addEventListener(
   { capture: true },
 );
 
+let tapZones = loadTapZones(storage);
+setUpTapZoneSettings(settings, tapZones, (changed) => {
+  tapZones = changed;
+  saveTapZones(storage, changed);
+});
+el("settings-button").addEventListener("click", () => settings.showModal());
+
 attachInput(canvas, reader, {
+  // Asked at every tap, so a change works at once.
+  tapZones: (direction) => layoutZones(layoutFor(tapZones, direction)),
   onMenu: () => {
     if (emptyState.hidden) toolbar.hidden = !toolbar.hidden;
   },

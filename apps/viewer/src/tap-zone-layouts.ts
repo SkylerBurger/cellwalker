@@ -99,6 +99,15 @@ export function layoutFor(
   return (direction === "rtl" && settings.rtl) || settings.ltr;
 }
 
+/** The settings with the layout for one direction changed. */
+export function withLayout(
+  settings: TapZoneSettings,
+  direction: ReadingDirection,
+  layout: TapZoneLayout,
+): TapZoneSettings {
+  return { ...settings, [direction]: layout };
+}
+
 /**
  * Where to draw the zones on screen. A right-to-left book mirrors the tap
  * point, so a left/right layout shows flipped; top/bottom layouts do not.

@@ -9,6 +9,7 @@ import {
   MIN_MENU_SIZE,
   presetLayout,
   TAP_ZONE_PRESETS,
+  withLayout,
   zonesOnScreen,
 } from "./tap-zone-layouts.js";
 
@@ -100,6 +101,16 @@ describe("layoutFor", () => {
 
   it("is thirds by default", () => {
     expect(layoutFor(DEFAULT_SETTINGS, "rtl").preset).toBe("thirds");
+  });
+});
+
+describe("withLayout", () => {
+  it("changes one direction and leaves the old settings alone", () => {
+    const old = { ltr: presetLayout("thirds"), rtl: null };
+    const layout = presetLayout("two-ls");
+    expect(withLayout(old, "ltr", layout)).toEqual({ ltr: layout, rtl: null });
+    expect(withLayout(old, "rtl", layout)).toEqual({ ...old, rtl: layout });
+    expect(old).toEqual({ ltr: presetLayout("thirds"), rtl: null });
   });
 });
 
