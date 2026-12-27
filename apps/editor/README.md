@@ -4,14 +4,24 @@ The cellwalker editor: open a CBZ, draw and order cells, set playback options, p
 
 ## Saving
 
-**Save** writes `walkthrough.json` into the CBZ and downloads the result under the original file name. The pages are copied as they are, so the comic stays a normal CBZ.
+**Save** writes `walkthrough.json` into the CBZ. The pages are copied as they are, so the comic stays a normal CBZ.
+
+In desktop Chromium browsers such as Chrome and Edge (over HTTPS or on localhost), saving uses the system's save window:
+
+- **The first Save asks where to put the file.** You can change the name or folder, or pick an existing file to overwrite. Later saves go straight to that file, until you open another book or reload the page.
+- **Save as…** in the header's menu asks again. The editor then continues with the new file and shows its name.
+- **Cancelling saves nothing.** The book counts as saved only once the file is fully written.
+- **If writing fails**, your edits and draft are kept and the editor says so. The browser empties an existing file as soon as you pick it, so that file may be empty until a save succeeds. Keep the tab open and save again.
+- **The book is read from a private copy** made when you open it, so overwriting the original is safe. The browser drops the copy after you open another book or close the tab. If there isn't room for it, a notice says so and Save downloads instead.
+
+In other browsers, Save downloads the file under its original name.
 
 - **Duplicates are repaired on open.** A view id, a cell id or a page entry that repeats an earlier one is fixed when the book opens (later duplicates get a new id; repeated page entries are dropped), and a notice says so. The strict format writers refuse duplicates, but because the editor repairs them first, its saves don't fail on them.
 - **Missing pages are kept.** If the walkthrough lists a page that is not in the CBZ, a notice says so on open. Save keeps that entry as it is (without a fresh hash) instead of failing.
 
 ## Import and export JSON
 
-In the header's menu, **Export JSON** downloads the walkthrough on its own. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
+In the header's menu, **Export JSON** saves the walkthrough on its own. It asks where to put it every time, or downloads it where Save would download. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
 
 ## Settings
 
