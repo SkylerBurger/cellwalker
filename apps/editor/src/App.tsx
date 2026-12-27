@@ -6,7 +6,6 @@ import { BookHeader } from "./ui/BookHeader.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { SidePanel } from "./ui/SidePanel.js";
-import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
@@ -33,7 +32,6 @@ export function App() {
           <main className="workspace" inert={status === "loading"}>
             <ThumbnailStrip />
             <div className="stage">
-              <ViewControls />
               <WorkspaceCanvas />
             </div>
             <SidePanel />
