@@ -36,6 +36,7 @@ import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
 import { ToolOverlay } from "./ToolOverlay.js";
 import { ToolRail } from "./ToolRail.js";
+import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
 
@@ -427,6 +428,7 @@ function CanvasStage({
       <div className="canvas">
         <div
           ref={surfaceRef}
+          id={CANVAS_ID}
           className="canvas-surface"
           style={{ cursor }}
           data-tool={panning || spaceDown ? "pan" : tool}

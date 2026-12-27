@@ -5,10 +5,7 @@ import { duplicateCell } from "../state/cell-list-actions.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
-import {
-  closePolygonDraft,
-  polygonDraftIsOpen,
-} from "./polygon-draft-state.js";
+import { getPolygonDraft } from "./polygon-draft-state.js";
 import {
   isClaimedOnly,
   isTextEntryInputType,
@@ -68,7 +65,7 @@ export function runShortcut(id: ShortcutId) {
       return duplicateCell(editorStore, state.selectedCell);
     }
     case "close-polygon":
-      return closePolygonDraft();
+      return getPolygonDraft()?.close();
     case "preview":
       return state.openPreview();
     case "help":
@@ -87,7 +84,7 @@ export function useShortcuts() {
         hasBook: state.book !== null && state.status === "ready",
         tool: state.tool,
         selectedCell: state.selectedCell,
-        polygonDraft: polygonDraftIsOpen(),
+        polygonDraft: getPolygonDraft() !== null,
         target: describeTarget(event.target),
       };
       if (isClaimedOnly(event, context)) return event.preventDefault();

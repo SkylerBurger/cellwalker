@@ -13,13 +13,14 @@ import {
   closedPolygon,
   polygonClick,
 } from "../canvas/polygon-draft.js";
+import { canClose } from "../canvas/shape-edit.js";
 import { viewUnits } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
-import { setPolygonDraftCloser } from "./polygon-draft-state.js";
+import { setPolygonDraft } from "./polygon-draft-state.js";
 import { listenForShift } from "./shift-key.js";
 
 interface Draft {
@@ -94,39 +95,37 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     );
   }, []);
 
+  const cancel = useCallback(() => setStored(null), []);
+
   // Escape cancels the draft.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalIsOpen()) return;
       if (isInCellList(event.target)) return;
-      if (event.key === "Escape" && draftRef.current) setStored(null);
+      if (event.key === "Escape" && draftRef.current) cancel();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [cancel]);
 
   /** Ends the draft and adds the finished shape as a cell, in one edit. */
   const finish = useCallback((view: number, shape: PolygonShape) => {
+    const { status, walkthrough, applyEdit } = editorStore.getState();
+    // The edit would be ignored, so keep the draft: the load may fail.
+    if (status === "loading") return;
     setStored(null);
-    const { walkthrough, applyEdit } = editorStore.getState();
     const cell = walkthrough?.views[view]?.cells.length;
     if (!walkthrough || cell === undefined) return;
     applyEdit(addCell(walkthrough, view, shape), { selectCell: cell });
   }, []);
 
-  // While there is a draft, Enter (a global shortcut) closes it.
-  const hasDraft = draft !== null;
-  useEffect(() => {
-    if (!hasDraft) return;
-    setPolygonDraftCloser(() => {
-      const current = draftRef.current;
-      if (!current) return;
-      const zoom = latest.current.cameraRef.current.zoom;
-      const shape = closedPolygon(current.points, viewUnits(1, zoom));
-      if (shape) finish(current.view, shape);
-    });
-    return () => setPolygonDraftCloser(null);
-  }, [hasDraft, finish]);
+  const close = useCallback(() => {
+    const current = draftRef.current;
+    if (!current) return;
+    const zoom = latest.current.cameraRef.current.zoom;
+    const shape = closedPolygon(current.points, viewUnits(1, zoom));
+    if (shape) finish(current.view, shape);
+  }, [finish]);
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
@@ -178,9 +177,23 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     return true;
   }, []);
 
+  // Publish the draft for the shortcuts and the header. This runs after every
+  // render because zooming can change whether the shape can close.
+  useEffect(() => {
+    if (!draft) return setPolygonDraft(null);
+    const eps = viewUnits(1, latest.current.cameraRef.current.zoom);
+    setPolygonDraft({
+      canClose: canClose(draft.points, eps),
+      undoPoint,
+      close,
+      cancel,
+    });
+  });
+  useEffect(() => () => setPolygonDraft(null), []);
+
   return {
     draft: draft ? { points: draft.points, hover, lock } : null,
-    hasDraft,
+    hasDraft: draft !== null,
     undoPoint,
     onPointerDown,
     onPointerMove,

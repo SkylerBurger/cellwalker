@@ -100,6 +100,9 @@ function toolShortcut(
   };
 }
 
+/** For edits that would drop the polygon being drawn: undo cannot bring it back. */
+const blockedWhileDrawing = (c: ShortcutContext) => c.polygonDraft;
+
 export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "undo",
@@ -108,6 +111,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Edit",
     inCellList: true,
     match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "z"),
+    blocked: blockedWhileDrawing,
   },
   {
     id: "redo",
@@ -119,6 +123,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
       !e.altKey &&
       ((cmdOrCtrl(e) && e.shiftKey && isLetter(e, "z")) ||
         (e.ctrlKey && !e.metaKey && !e.shiftKey && isLetter(e, "y"))),
+    blocked: blockedWhileDrawing,
   },
   {
     id: "duplicate-cell",
@@ -129,8 +134,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     noRepeat: true,
     match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "d"),
     when: (c) => c.selectedCell !== null,
-    // The edit would drop the draft, and undo could not bring it back.
-    blocked: (c) => c.polygonDraft,
+    blocked: blockedWhileDrawing,
   },
   {
     id: "delete-cell",
