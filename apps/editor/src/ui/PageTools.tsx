@@ -98,7 +98,7 @@ export function PageTools() {
         <>
           <p id={noteId} className="page-tools-note">
             These change the comic’s own pages when you save. Drag a grip to
-            move a page.
+            move a page, or use its trash button to delete it.
           </p>
           <InsertPageButton />
         </>
