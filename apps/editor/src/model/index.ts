@@ -48,6 +48,12 @@ export {
   type StripMoveResult,
 } from "./page-order.js";
 export {
+  findPageJump,
+  viewPageNumbers,
+  type PageJump,
+  type PageJumpInput,
+} from "./page-jump.js";
+export {
   carryViewIdentity,
   viewIdentity,
   viewNumber,
