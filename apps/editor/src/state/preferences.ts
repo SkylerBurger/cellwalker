@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { clampWidth, PANEL_WIDTH_LIMITS } from "./panel-width.js";
 
 // Choices that belong to the user, not the book, so they stay out of the
 // walkthrough, the editor store, undo history and autosave.
@@ -21,9 +22,13 @@ export interface PanelPreferences {
   side: boolean;
 }
 
+/** Each panel's width in rem, or null if the user never resized it. */
+export type PanelWidths = Record<keyof PanelPreferences, number | null>;
+
 export interface Preferences {
   badges: BadgePreferences;
   panels: PanelPreferences;
+  panelWidths: PanelWidths;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -35,6 +40,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     selectedColor: null,
   },
   panels: { pages: true, side: true },
+  panelWidths: { pages: null, side: null },
 };
 
 export const PREFERENCES_KEY = "cellwalker-editor:preferences";
@@ -61,6 +67,12 @@ function asColor(value: unknown): string | null {
     : null;
 }
 
+function asWidth(value: unknown, panel: keyof PanelWidths): number | null {
+  return typeof value === "number" && Number.isFinite(value)
+    ? clampWidth(value, PANEL_WIDTH_LIMITS[panel])
+    : null;
+}
+
 /**
  * Reads the stored string. Never throws: each field is checked on its own, so
  * one bad value does not lose the others.
@@ -76,6 +88,7 @@ export function parsePreferences(text: string | null): Preferences {
   }
   const badges = asRecord(asRecord(json).badges);
   const panels = asRecord(asRecord(json).panels);
+  const widths = asRecord(asRecord(json).panelWidths);
   const defaults = DEFAULT_PREFERENCES.badges;
   return {
     badges: {
@@ -89,6 +102,10 @@ export function parsePreferences(text: string | null): Preferences {
       pages: asBoolean(panels.pages, DEFAULT_PREFERENCES.panels.pages),
       side: asBoolean(panels.side, DEFAULT_PREFERENCES.panels.side),
     },
+    panelWidths: {
+      pages: asWidth(widths.pages, "pages"),
+      side: asWidth(widths.side, "side"),
+    },
   };
 }
 
@@ -99,6 +116,8 @@ export interface PreferencesActions {
   updateBadges(changes: Partial<BadgePreferences>): void;
   /** Merges the given panel states and saves. */
   updatePanels(changes: Partial<PanelPreferences>): void;
+  /** Merges the given panel widths and saves. Null goes back to the default. */
+  updatePanelWidths(changes: Partial<PanelWidths>): void;
 }
 
 export type PreferencesStore = StoreApi<Preferences & PreferencesActions>;
@@ -117,8 +136,8 @@ export function createPreferencesStore(
   return createStore<Preferences & PreferencesActions>()((set, get) => {
     /** Writes every preference: they share one key. */
     function save() {
-      const { badges, panels } = get();
-      const all: Preferences = { badges, panels };
+      const { badges, panels, panelWidths } = get();
+      const all: Preferences = { badges, panels, panelWidths };
       try {
         storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
       } catch {
@@ -134,6 +153,10 @@ export function createPreferencesStore(
       },
       updatePanels(changes) {
         set({ panels: { ...get().panels, ...changes } });
+        save();
+      },
+      updatePanelWidths(changes) {
+        set({ panelWidths: { ...get().panelWidths, ...changes } });
         save();
       },
     };
