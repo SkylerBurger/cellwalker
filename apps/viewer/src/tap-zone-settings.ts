@@ -78,10 +78,21 @@ export function setUpTapZoneSettings(
     };
   }
 
+  const ownRtl = find<HTMLInputElement>("#own-rtl");
+  const rtlControls = find("#rtl-zones .controls");
   const renderLtr = connect("ltr");
+  const renderRtl = connect("rtl");
   function render(): void {
     renderLtr();
+    renderRtl();
+    ownRtl.checked = settings.rtl !== null;
+    rtlControls.hidden = settings.rtl === null;
   }
+
+  // A layout of its own starts as the one it had: the other, mirrored.
+  ownRtl.addEventListener("change", () =>
+    change({ ...settings, rtl: ownRtl.checked ? settings.ltr : null }),
+  );
 
   find("#reset-zones").addEventListener("click", () =>
     change(DEFAULT_SETTINGS),

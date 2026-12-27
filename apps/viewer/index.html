@@ -64,14 +64,44 @@
     <dialog id="settings" aria-labelledby="settings-title">
       <h2 id="settings-title">Tap zones</h2>
       <p>Choose what tapping each part of the screen does, in every book.</p>
-      <div id="ltr-zones" class="zones">
+      <div
+        id="ltr-zones"
+        class="zones"
+        role="group"
+        aria-labelledby="ltr-title"
+      >
         <div class="preview" aria-hidden="true"></div>
-        <div class="controls">
-          <label
-            >Layout
-            <select></select
-          ></label>
-          <label>Menu size <input type="range" /></label>
+        <div>
+          <h3 id="ltr-title">Left-to-right books</h3>
+          <div class="controls">
+            <label
+              >Layout
+              <select></select
+            ></label>
+            <label>Menu size <input type="range" /></label>
+          </div>
+        </div>
+      </div>
+      <div
+        id="rtl-zones"
+        class="zones"
+        role="group"
+        aria-labelledby="rtl-title"
+      >
+        <div class="preview" aria-hidden="true"></div>
+        <div>
+          <h3 id="rtl-title">Right-to-left books</h3>
+          <label>
+            <input id="own-rtl" type="checkbox" />
+            Use a different layout for right-to-left books
+          </label>
+          <div class="controls" hidden>
+            <label
+              >Layout
+              <select></select
+            ></label>
+            <label>Menu size <input type="range" /></label>
+          </div>
         </div>
       </div>
       <p class="key">
