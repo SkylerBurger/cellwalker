@@ -547,8 +547,15 @@ h1 {
   background: color-mix(in srgb, Canvas 90%, transparent);
 }
 
+/* Tight, so both toolbars fit side by side on a 1024 px wide tablet. */
 .canvas-toolbar .button {
   min-width: 2.25rem;
+  padding-inline: 0.5rem;
+}
+
+.canvas-toolbar .icon {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .canvas-zoom {

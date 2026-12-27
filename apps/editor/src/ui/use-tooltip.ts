@@ -64,7 +64,11 @@ function createTooltip() {
         timer = setTimeout(() => show(anchor), HOVER_DELAY_MS);
       },
       onPointerLeave: hideSoon,
-      onPointerDown: hide,
+      onPointerDown() {
+        clearTimeout(timer);
+        // It may be the last button's, still waiting to hide.
+        hideShown?.();
+      },
       onFocus(event: FocusEvent<HTMLElement>) {
         if (event.currentTarget.matches(":focus-visible"))
           show(event.currentTarget);
