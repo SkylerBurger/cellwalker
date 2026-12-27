@@ -1,5 +1,5 @@
 import type { DeletePageBlock } from "../model/index.js";
-import { cellCount } from "./view-text.js";
+import { CAN_UNDO, cellCount } from "./view-text.js";
 
 // The words of the button and dialog that delete a page.
 
@@ -37,7 +37,7 @@ export function deletePageBody(
   removedCells: number,
 ): string {
   const cells = removedCells > 0 ? ` and its ${cellCount(removedCells)}` : "";
-  return `This removes “${file}”${cells}. The file you save will no longer have this image. You can undo this while the comic is open.`;
+  return `This removes “${file}”${cells}. The file you save will no longer have this image. ${CAN_UNDO}`;
 }
 
 export const deletePageButton = (removedCells: number) =>

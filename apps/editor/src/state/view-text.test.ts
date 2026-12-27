@@ -49,7 +49,9 @@ describe("messages", () => {
     expect(removalSentence(3)).toBe(
       "3 cells will be removed because they cross the gutter between two pages or use a shape this app doesn't know how to move.",
     );
-    expect(confirmBody(2)).toMatch(/This can't be undone\.$/);
+    expect(confirmBody(2)).toMatch(
+      / You can undo this while the comic is open\.$/,
+    );
   });
 
   it("puts the count on the buttons", () => {
@@ -76,17 +78,19 @@ describe("dropped settings texts", () => {
 
   it("covers cells only, settings only and both", () => {
     expect(confirmBody(0, 2)).toBe(
-      "The full-page or custom settings of 2 views will be lost. This can't be undone.",
+      "The full-page or custom settings of 2 views will be lost. You can undo this while the comic is open.",
     );
     expect(confirmBody(1, 1)).toBe(
-      `${removalSentence(1)} ${droppedSettingsSentence(1)} This can't be undone.`,
+      `${removalSentence(1)} ${droppedSettingsSentence(1)} You can undo this while the comic is open.`,
     );
-    expect(confirmBody(2)).toBe(`${removalSentence(2)} This can't be undone.`);
+    expect(confirmBody(2)).toBe(
+      `${removalSentence(2)} You can undo this while the comic is open.`,
+    );
     expect(autoPairRemovalNote(0, 1)).toBe(
-      "The full-page or custom settings of 1 view will be lost. This can't be undone.",
+      "The full-page or custom settings of 1 view will be lost. You can undo this while the comic is open.",
     );
     expect(autoPairRemovalNote(2, 3)).toBe(
-      `${removalSentence(2)} ${droppedSettingsSentence(3)} This can't be undone.`,
+      `${removalSentence(2)} ${droppedSettingsSentence(3)} You can undo this while the comic is open.`,
     );
   });
 

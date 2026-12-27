@@ -84,7 +84,8 @@ export function droppedSettingsSentence(dropped: number): string {
   return `The full-page or custom settings of ${plural(dropped, "view", "views")} will be lost.`;
 }
 
-export const CANT_UNDO = "This can't be undone.";
+/** Said wherever an edit asks first. The undo history goes with the book. */
+export const CAN_UNDO = "You can undo this while the comic is open.";
 
 /** What an edit would lose, as sentences (cells first, then settings). */
 function lossSentences(removed: number, dropped: number): string {
@@ -98,7 +99,7 @@ function lossSentences(removed: number, dropped: number): string {
 
 /** Body of the confirmation dialog. */
 export function confirmBody(removed: number, dropped = 0): string {
-  return `${lossSentences(removed, dropped)} ${CANT_UNDO}`;
+  return `${lossSentences(removed, dropped)} ${CAN_UNDO}`;
 }
 
 /** What the confirming button says is lost, e.g. "remove 2 cells and lose settings". */
@@ -140,7 +141,7 @@ export const AUTOPAIR_NO_CHANGE =
   "Nothing would change: the pages are already paired this way.";
 
 export function autoPairRemovalNote(removed: number, dropped = 0): string {
-  return `${lossSentences(removed, dropped)} ${CANT_UNDO}`;
+  return `${lossSentences(removed, dropped)} ${CAN_UNDO}`;
 }
 
 export const MAX_PREVIEW_VIEWS = 12;
