@@ -21,7 +21,7 @@ Settings control how the player draws and animates a view:
 - **Transition (ms)**: how long the move to the next cell takes.
 - **Show full page**: never, before the cells, after the cells, or before and after.
 
-Set them for the whole book in the book settings panel, or override them for one view in the view settings. A view setting set to **Inherit from book** follows the book value. A value that equals the built-in default is still stored, so it stays fixed if the default changes later.
+Set them for the whole book in the side panel's **Book** tab, or override them for one view in its **View** tab. A view setting set to **Inherit from book** follows the book value. A value that equals the built-in default is still stored, so it stays fixed if the default changes later.
 
 The player resolves each setting from the most specific level that has a value: cell, then view, then book, then the built-in default. The editor sets book and view values; cell values already in a file are kept.
 

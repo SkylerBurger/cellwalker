@@ -1,6 +1,5 @@
 import { Save } from "lucide-react";
 import { useEditor } from "../state/app-store.js";
-import { BookSettings } from "./BookSettings.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
 import { PreviewButton } from "./PreviewButton.js";
@@ -27,7 +26,6 @@ export function BookHeader() {
           : "no walkthrough found, started a new one"}
       </p>
       <HistoryButtons />
-      <BookSettings />
       <PreviewButton />
       <button
         type="button"

@@ -3,10 +3,9 @@ import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
-import { CellList } from "./ui/CellList.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
-import { ViewControls } from "./ui/ViewControls.js";
+import { SidePanel } from "./ui/SidePanel.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
@@ -33,10 +32,9 @@ export function App() {
           <main className="workspace" inert={status === "loading"}>
             <ThumbnailStrip />
             <div className="stage">
-              <ViewControls />
               <WorkspaceCanvas />
             </div>
-            <CellList />
+            <SidePanel />
           </main>
         </>
       ) : (
