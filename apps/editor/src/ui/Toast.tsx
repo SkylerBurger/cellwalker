@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LoadedBook } from "../book/load-book.js";
 import { openedMessage } from "../book/messages.js";
-
-const TOAST_MS = 5000;
+import { startToastTimer } from "./toast-timer.js";
 
 /**
  * Says briefly whether the book just opened came with a walkthrough. The
@@ -10,13 +9,12 @@ const TOAST_MS = 5000;
  * text added to one, but often miss one that arrives with its text.
  */
 export function Toast({ book }: { book: LoadedBook | null }) {
-  // The book whose message has had its time. Saving and importing keep the
-  // same book object, so they don't bring the message back.
+  // The book whose message has had its time, or was cut short. Saving and
+  // importing keep the same book object, so they don't bring it back.
   const [finished, setFinished] = useState<LoadedBook | null>(null);
   useEffect(() => {
     if (!book) return;
-    const timer = setTimeout(() => setFinished(book), TOAST_MS);
-    return () => clearTimeout(timer);
+    return startToastTimer(() => setFinished(book));
   }, [book]);
 
   const message =

@@ -232,9 +232,15 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Fills the space that keeps the buttons after it at the right. */
+/*
+ * Fills the space that keeps the buttons after it at the right. Nothing else in
+ * the header can shrink, so in a narrow window this is cut off to fit them.
+ */
 .book-facts {
-  flex: 1 0 auto;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
   opacity: 0.8;
