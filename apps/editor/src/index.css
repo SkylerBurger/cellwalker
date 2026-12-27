@@ -304,9 +304,28 @@ h1 {
   }
 }
 
-@media (max-width: 900px) {
+/* Fits a tablet held upright, with the pages panel hidden. */
+@media (max-width: 960px) {
+  .book-header {
+    padding-inline: 0.5rem;
+  }
+
+  .view-stepper {
+    gap: 0.25rem;
+  }
+
+  .page-field-label,
   .page-field-count {
     display: none;
+  }
+
+  /* Leaves the icon. Still the button's name for screen readers. */
+  .preview-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

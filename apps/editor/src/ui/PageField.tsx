@@ -61,12 +61,15 @@ export function PageField({
     <div className="page-field">
       <label htmlFor={PAGE_FIELD_ID}>
         <span className="visually-hidden">Go to page</span>
-        <span aria-hidden="true">Page</span>
+        <span className="page-field-label" aria-hidden="true">
+          Page
+        </span>
       </label>
       <input
         id={PAGE_FIELD_ID}
         type="text"
-        inputMode="numeric"
+        // No numeric inputMode: the iPhone's number pad has no Return key.
+        enterKeyHint="go"
         autoComplete="off"
         // Room for a spread's two numbers, so the header does not shift.
         style={{ width: `${2 * String(count).length + 2}ch` }}

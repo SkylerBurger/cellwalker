@@ -45,7 +45,7 @@ export function PreviewButton() {
         onClick={() => editorStore.getState().openPreview()}
       >
         <Play className="icon" aria-hidden="true" />
-        Preview
+        <span className="preview-label">Preview</span>
       </button>
       {shown && (
         <PreviewOverlay

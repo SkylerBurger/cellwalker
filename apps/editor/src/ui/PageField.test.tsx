@@ -29,6 +29,13 @@ describe("PageField", () => {
     expect(html).toContain("<kbd>G</kbd>");
   });
 
+  it("asks for a keyboard that can submit", () => {
+    const input = inputOf(render("1", 5));
+    expect(input).toMatch(/enterkeyhint="go"/i);
+    // The iPhone's number pad has no Return key.
+    expect(input).not.toMatch(/inputmode/i);
+  });
+
   it("starts without an error", () => {
     const html = render("1", 5);
     expect(inputOf(html)).toContain('aria-invalid="false"');
