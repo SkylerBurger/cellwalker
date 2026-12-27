@@ -36,6 +36,7 @@ MyComic.cbz
 - Readers **SHOULD** match the name case-insensitively at the root, and **MUST NOT** look for it in subfolders.
 - Writers **MUST** copy every other entry of the archive unchanged (byte for byte) when adding or replacing the walkthrough, and **MUST NOT** leave more than one `walkthrough.json` entry.
 - A writer **MAY** rename page entries when the user asks to change the page order. It **MUST** then update every page reference in the walkthrough to match, and **MUST** still keep the contents of every entry unchanged.
+- A writer **MAY** add page entries when the user asks to insert a page, and **MAY** leave out a page it added itself when the user undoes that. It **MUST NOT** change the contents of any other entry.
 
 ### 2.2 Sidecar file (optional)
 

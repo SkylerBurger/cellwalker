@@ -2,9 +2,13 @@
 
 The cellwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
-## Reordering pages
+## Editing pages
 
-Drag the grip on an item in the thumbnail strip to move it. With the keyboard, focus the grip and press Space or Enter to pick the item up, the arrow keys to move it, Space or Enter to drop it, or Esc to cancel. One drop is one undo step.
+Most of the editor only changes the walkthrough. The controls that change the comic's own pages are behind **Edit pages**, at the top of the pages panel. It is off each time you open a book. Turning it off hides the controls and keeps the changes you made.
+
+### Reordering pages
+
+With **Edit pages** on, drag the grip on an item in the thumbnail strip to move it. With the keyboard, focus the grip and press Space or Enter to pick the item up, the arrow keys to move it, Space or Enter to drop it, or Esc to cancel. One drop is one undo step.
 
 - **A view moves as a whole**, with its cells. To move one page of a spread, split the spread first.
 - **Pages that are not in the walkthrough** can be moved too.
@@ -14,9 +18,19 @@ Drag the grip on an item in the thumbnail strip to move it. With the keyboard, f
 - **JSON exported before a reorder doesn't fit the saved comic afterwards**, because the same names now belong to other pages. Export includes a hash of each page, so importing such a file shows a warning. Files without hashes can't be checked.
 - **Exported JSON holds the order of the views, not of the page files.** Importing it into the original comic doesn't rename any pages.
 
+### Inserting a blank page
+
+With **Edit pages** on, **Insert blank page…** adds a white or black page before or after the selected view, for example to fix spreads that are off by one.
+
+- **It becomes its own view**, and no other view changes. Use **Pair with next page** or **Auto-pair…** to put it in a spread. To insert between the two pages of a spread, split the spread first.
+- **Size:** choose between the size of the nearest single page and that of the nearest wide page. If the book has no wide page, wide is two single pages side by side. If it has only wide pages, single is half of one.
+- **Saving adds the page to the CBZ as a small PNG.** Its name sorts between its neighbors (`012a.png` after `012.jpg`), so the other pages usually keep their names. If there is no such name, pages are renamed as after a reorder. Existing images don't change.
+- **Only undo removes it.** Undo also works after a save: the next save then leaves the page out. Once you open the saved comic again, it is a page like any other. Deleting pages is planned in [#110](https://github.com/SkylerBurger/cellwalker/issues/110).
+- **`ComicInfo.xml` is not updated**, so page positions in it can be wrong after an insert too.
+
 ## Saving
 
-**Save** writes `walkthrough.json` into the CBZ. The page images are copied as they are, so the comic stays a normal CBZ. Pages are renamed only if you [reordered them](#reordering-pages).
+**Save** writes `walkthrough.json` into the CBZ. The page images are copied as they are, so the comic stays a normal CBZ. Pages are added or renamed only if you [edited the pages](#editing-pages).
 
 In desktop Chromium browsers such as Chrome and Edge (over HTTPS or on localhost), saving uses the system's save window:
 
@@ -67,8 +81,8 @@ In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adj
 
 While you edit, the editor saves your work in progress as a draft about a second after your last change. When the tab is hidden or closing, a pending draft is written right away. This is best effort: a browser may still end the page before the write completes. While you have unsaved edits, the browser also asks before you leave the page.
 
-- **What is stored:** the walkthrough, the page order if you changed it, the CBZ's file name and the time of the draft. The comic's pages are not copied.
-- **Where:** in your browser's IndexedDB (database `cellwalker-editor`), keyed by a fingerprint of the CBZ's page list. Saving a new `walkthrough.json` into the file doesn't change the fingerprint, so the draft still matches the saved file. Saving a new page order does change it, and the editor moves on to the new one.
+- **What is stored:** the walkthrough, the page order if you changed it, the color and size of blank pages you inserted, the CBZ's file name and the time of the draft. The comic's pages are not copied.
+- **Where:** in your browser's IndexedDB (database `cellwalker-editor`), keyed by a fingerprint of the CBZ's page list. Saving a new `walkthrough.json` into the file doesn't change the fingerprint, so the draft still matches the saved file. Saving a new page order or a blank page does change it, and the editor moves on to the new one.
 - **On open:** if a draft exists for the book, a banner shows when it was saved, with **Restore** and **Discard**.
 - **When it is cleared:** after a successful Save, or when you choose Discard. Save leaves a draft you haven't decided on alone. Importing a walkthrough while the banner is showing replaces that draft with the import.
 - **Per browser:** drafts live in one browser profile on one machine. They don't follow you to another browser or device, and clearing site data removes them. If IndexedDB isn't available, autosave is off and nothing else changes.
