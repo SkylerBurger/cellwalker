@@ -16,10 +16,36 @@
   </head>
   <body>
     <canvas id="player-canvas"></canvas>
+    <!-- Icons from Lucide 1.96.0. License: public/lucide-license.txt -->
     <header id="toolbar" hidden>
-      <button id="open-button" type="button">Open</button>
+      <button id="open-button" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+          />
+        </svg>
+        <span>Open</span>
+      </button>
       <span id="book-name"></span>
-      <button id="mode-button" type="button" hidden></button>
+      <button id="mode-button" type="button" hidden>
+        <svg id="page-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="18" height="7" x="3" y="3" rx="1" />
+          <rect width="9" height="7" x="3" y="14" rx="1" />
+          <rect width="5" height="7" x="16" y="14" rx="1" />
+        </svg>
+        <svg
+          id="guided-icon"
+          class="icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" />
+          <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" />
+          <circle cx="13" cy="7" r="1" fill="currentColor" />
+          <rect x="8" y="2" width="14" height="14" rx="2" />
+        </svg>
+        <span id="mode-label"></span>
+      </button>
       <span id="position"></span>
     </header>
     <main id="empty-state">

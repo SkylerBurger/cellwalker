@@ -27,6 +27,9 @@ const canvas = el<HTMLCanvasElement>("player-canvas");
 const toolbar = el("toolbar");
 const bookName = el("book-name");
 const modeButton = el<HTMLButtonElement>("mode-button");
+const modeLabel = el("mode-label");
+const pageIcon = el("page-icon");
+const guidedIcon = el("guided-icon");
 const position = el("position");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
@@ -103,7 +106,12 @@ function updateToolbar(): void {
   // The toggle follows where the reader is heading, so it can reverse a switch.
   const mode = reader.targetMode;
   modeButton.hidden = mode === null || !showModeToggle(reader.canGuide);
-  if (mode !== null) modeButton.textContent = modeToggleLabel(mode);
+  if (mode !== null) {
+    modeLabel.textContent = modeToggleLabel(mode);
+    // SVG elements have no `hidden` property, only the attribute.
+    pageIcon.toggleAttribute("hidden", otherMode(mode) !== "page");
+    guidedIcon.toggleAttribute("hidden", otherMode(mode) !== "guided");
+  }
   position.textContent = formatPosition(reader.index, reader.stepCount);
 }
 

@@ -36,9 +36,18 @@ The app icons come from `public/icon.svg`. To regenerate the PNGs after changing
 pnpm --filter @cellwalker/viewer pwa-assets
 ```
 
+The toolbar icons are [Lucide](https://lucide.dev) SVGs, copied into `index.html` to keep the bundle small. The chosen icons are listed in [the UI spike](../../docs/editor-ui-spike.md#icon-shopping-list).
+
+## Licenses
+
+The build ships two notices. Deploy both with the app.
+
+- `lucide-license.txt`, from `public/`: the Lucide icons. Update it if you copy icons from a newer Lucide release.
+- `third-party-licenses.md`, written by the build: every bundled npm package. It can't list Lucide, because the icons are copied in by hand.
+
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 57 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 58 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 
