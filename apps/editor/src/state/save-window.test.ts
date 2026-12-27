@@ -57,8 +57,11 @@ async function setup(overrides: Partial<LoadedBook> = {}) {
       return Promise.resolve();
     },
   } as unknown as DraftStore;
+  const load = vi.fn((f: File) =>
+    Promise.resolve(f.name === "other.cbz" ? other : book),
+  );
   const store = createEditorStore({
-    loadBook: (f) => Promise.resolve(f.name === "other.cbz" ? other : book),
+    loadBook: load,
     saveWindow: { pick, write },
     download,
     drafts,
@@ -79,6 +82,8 @@ async function setup(overrides: Partial<LoadedBook> = {}) {
   return {
     store,
     book,
+    other,
+    load,
     writeWalkthrough,
     pick,
     write,
@@ -283,6 +288,113 @@ describe("save through the save window", () => {
       "book.cbz",
       "walkthrough.json",
     ]);
+  });
+});
+
+describe("when a save goes wrong", () => {
+  const openOther = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.store.getState().open({ name: "other.cbz" } as File);
+
+  it("counts files being written, also after another book opened", async () => {
+    const t = await setup();
+    let finish!: () => void;
+    t.write.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const saving = t.store.getState().save();
+    await settle();
+    await openOther(t);
+    expect(t.store.getState()).toMatchObject({
+      edited: false,
+      saving: false,
+      writingFiles: 1,
+    });
+    finish();
+    await saving;
+    expect(t.store.getState().writingFiles).toBe(0);
+
+    t.write.mockRejectedValueOnce(new Error("disk full"));
+    await t.store.getState().save();
+    expect(t.store.getState().writingFiles).toBe(0);
+  });
+
+  it("downloads when the browser refuses to open the window", async () => {
+    const t = await setup();
+    await t.edit();
+    t.pick.mockRejectedValue(new DOMException("no", "SecurityError"));
+    await t.store.getState().save();
+    await t.store.getState().exportJson();
+    expect(t.download.mock.calls.map((c) => c[1])).toEqual([
+      "book.cbz",
+      "walkthrough.json",
+    ]);
+    expect(t.write).not.toHaveBeenCalled();
+    expect(t.store.getState()).toMatchObject({ edited: false, error: null });
+  });
+
+  it("keeps the warning when a book that was loading opens", async () => {
+    const t = await setup();
+    let fail!: (error: Error) => void;
+    t.write.mockReturnValueOnce(new Promise((_, r) => (fail = r)));
+    const saving = t.store.getState().save();
+    await settle();
+    let load!: () => void;
+    t.load.mockImplementationOnce(
+      () => new Promise((r) => (load = () => r(t.other))),
+    );
+    const opening = openOther(t);
+    fail(new Error("disk full"));
+    await saving;
+    expect(t.store.getState().status).toBe("loading");
+    load();
+    await opening;
+    expect(t.store.getState().book).toBe(t.other);
+    expect(t.store.getState().error).toMatch(/"new.cbz".*may now be empty\.$/);
+
+    t.store.getState().dismissError();
+    await t.store.getState().open({ name: "book.cbz" } as File);
+    expect(t.store.getState().error).toBeNull();
+  });
+
+  it("stores a draft again when the earlier save had deleted it", async () => {
+    const t = await setup();
+    await t.edit();
+    await t.store.getState().save();
+    await settle();
+    expect(t.saved.size).toBe(0);
+    t.write.mockRejectedValueOnce(new Error("disk full"));
+    await t.store.getState().saveAs();
+    await settle();
+    expect(t.saved.has("fp-book.cbz")).toBe(true);
+  });
+
+  it("stores that draft even if another book is open by then", async () => {
+    const t = await setup();
+    let fail!: (error: Error) => void;
+    t.write.mockReturnValueOnce(new Promise((_, r) => (fail = r)));
+    const saving = t.store.getState().save();
+    await settle();
+    await openOther(t);
+    fail(new Error("disk full"));
+    await saving;
+    await settle();
+    expect([...t.saved.keys()]).toEqual(["fp-book.cbz"]);
+    expect(t.store.getState().edited).toBe(false);
+  });
+
+  it("keeps warning until a write to the emptied file completes", async () => {
+    const t = await setup();
+    t.write.mockRejectedValueOnce(new Error("disk full"));
+    await t.store.getState().save();
+    t.write.mockRejectedValueOnce(new Error("disk full"));
+    await t.store.getState().save();
+    expect(t.pick).toHaveBeenCalledTimes(1);
+    expect(t.store.getState().error).toMatch(/may now be empty/);
+
+    await t.store.getState().save();
+    expect(t.store.getState().error).toBeNull();
+    // The file is whole now, so a later failure leaves it as it was.
+    t.write.mockRejectedValueOnce(new Error("disk full"));
+    await t.store.getState().save();
+    expect(t.store.getState().error).toMatch(/could not be saved/);
   });
 });
 

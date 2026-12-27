@@ -21,6 +21,14 @@ describe("supportsSaveWindow", () => {
     expect(supportsSaveWindow({})).toBe(false);
     expect(supportsSaveWindow(failing("AbortError"))).toBe(true);
   });
+
+  it("is false on Android, even with the picker", () => {
+    const { showSaveFilePicker } = failing("AbortError");
+    const on = (userAgent: string) =>
+      supportsSaveWindow({ showSaveFilePicker, navigator: { userAgent } });
+    expect(on("Mozilla/5.0 (Linux; Android 10; K) Chrome/140.0")).toBe(false);
+    expect(on("Mozilla/5.0 (Windows NT 10.0) Chrome/140.0")).toBe(true);
+  });
 });
 
 describe("pickSaveFile", () => {

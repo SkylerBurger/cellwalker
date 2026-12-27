@@ -28,13 +28,23 @@ type ShowSaveFilePicker = (options: {
 /** The browser globals used here. TypeScript's DOM types lack the picker. */
 export interface SaveWindowHost {
   showSaveFilePicker?: ShowSaveFilePicker;
-  navigator?: { userActivation?: { isActive: boolean } };
+  navigator?: {
+    userActivation?: { isActive: boolean };
+    userAgent?: string;
+  };
 }
 
 const browser = () => globalThis as unknown as SaveWindowHost;
 
+/**
+ * False on Android even where Chrome has the picker: saving through it is
+ * untested there, and a failed write may damage the file.
+ */
 export function supportsSaveWindow(host: SaveWindowHost = browser()): boolean {
-  return typeof host.showSaveFilePicker === "function";
+  return (
+    typeof host.showSaveFilePicker === "function" &&
+    !/\bAndroid\b/i.test(host.navigator?.userAgent ?? "")
+  );
 }
 
 export type PickSaveResult =

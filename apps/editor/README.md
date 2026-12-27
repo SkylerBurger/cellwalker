@@ -13,8 +13,10 @@ In desktop Chromium browsers such as Chrome and Edge (over HTTPS or on localhost
 - **Cancelling saves nothing.** The book counts as saved only once the file is fully written.
 - **If writing fails**, your edits and draft are kept and the editor says so. The browser empties an existing file as soon as you pick it, so that file may be empty until a save succeeds. Keep the tab open and save again.
 - **The book is read from a private copy** made when you open it, so overwriting the original is safe. The browser drops the copy after you open another book or close the tab. If there isn't room for it, a notice says so and Save downloads instead.
+- **Closing the tab while a file is being written** asks first, since that file could be left empty.
+- **If the browser refuses to open the window**, Save downloads the file.
 
-In other browsers, Save downloads the file under its original name.
+In other browsers, and in Chrome on Android, Save downloads the file under its original name.
 
 - **Duplicates are repaired on open.** A view id, a cell id or a page entry that repeats an earlier one is fixed when the book opens (later duplicates get a new id; repeated page entries are dropped), and a notice says so. The strict format writers refuse duplicates, but because the editor repairs them first, its saves don't fail on them.
 - **Missing pages are kept.** If the walkthrough lists a page that is not in the CBZ, a notice says so on open. Save keeps that entry as it is (without a fresh hash) instead of failing.

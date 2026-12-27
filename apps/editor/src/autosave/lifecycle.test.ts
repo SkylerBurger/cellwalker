@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { installLeaveHandlers } from "./lifecycle.js";
 
-function setup(edited: boolean) {
+function setup(edited: boolean, writingFiles = 0) {
   const handlers = new Map<string, (event: never) => void>();
   const target = {
     addEventListener: (type: string, fn: (event: never) => void) =>
@@ -10,7 +10,7 @@ function setup(edited: boolean) {
   const doc = { ...target, visibilityState: "visible" };
   const flushDraft = vi.fn();
   installLeaveHandlers(
-    { getState: () => ({ edited, flushDraft }) },
+    { getState: () => ({ edited, writingFiles, flushDraft }) },
     doc,
     target,
   );
@@ -35,7 +35,7 @@ describe("installLeaveHandlers", () => {
     expect(flushDraft).toHaveBeenCalledTimes(1);
   });
 
-  it("asks before leaving only while there are unsaved edits", () => {
+  it("asks before leaving only with unsaved edits or a file being written", () => {
     const edited = { preventDefault: vi.fn(), returnValue: undefined };
     setup(true).fire("beforeunload", edited);
     expect(edited.preventDefault).toHaveBeenCalled();
@@ -44,5 +44,9 @@ describe("installLeaveHandlers", () => {
     const clean = { preventDefault: vi.fn() };
     setup(false).fire("beforeunload", clean);
     expect(clean.preventDefault).not.toHaveBeenCalled();
+
+    const writing = { preventDefault: vi.fn() };
+    setup(false, 1).fire("beforeunload", writing);
+    expect(writing.preventDefault).toHaveBeenCalled();
   });
 });

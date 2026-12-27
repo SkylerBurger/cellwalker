@@ -69,6 +69,11 @@ export interface EditorState {
   edited: boolean;
   /** True while Save is building the CBZ, asking where to put it or writing it. */
   saving: boolean;
+  /**
+   * How many files are being written through the save window, for any book.
+   * Leaving the page now could leave one of them empty.
+   */
+  writingFiles: number;
   notices: Notice[];
   /** The active canvas tool. Kept when a book is opened. */
   tool: Tool;
@@ -283,6 +288,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     ? createAutosave({ drafts: deps.drafts, delayMs: deps.autosaveDelayMs })
     : undefined;
   const now = deps.now ?? Date.now;
+  /** Files picked in the save window that no write has completed yet. */
+  const incomplete = new WeakSet<SaveTarget>();
+  /** A warning about a damaged file, until it is dismissed or made good. */
+  let damage: string | undefined;
   /** The book whose "autosave is unavailable" notice was already shown. */
   let noticedBook: LoadedBook | null = null;
   /** The Save in progress, if any, and the book it writes. */
@@ -341,9 +350,55 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         : book.cbz.writeWalkthrough(walkthrough);
     }
 
+    /** Writes a file, counted in `writingFiles` while it runs. */
+    async function writeFile(
+      saveWindow: SaveWindow,
+      target: SaveTarget,
+      blob: Blob,
+    ) {
+      set((s) => ({ writingFiles: s.writingFiles + 1 }));
+      try {
+        await saveWindow.write(target, blob);
+        incomplete.delete(target);
+      } finally {
+        set((s) => ({ writingFiles: s.writingFiles - 1 }));
+      }
+    }
+
+    /**
+     * Reports a write that may have left `name` empty. Shown even if another
+     * book is open by now, and kept if one is loading (see `open`).
+     */
+    function reportDamage(name: string, canRetry: boolean) {
+      damage = describeWriteError(name, false);
+      set({ error: describeWriteError(name, canRetry) });
+    }
+
+    /** Keeps unsaved work safe after the file it was going to was damaged. */
+    function keepDraftOf(
+      book: LoadedBook,
+      walkthrough: Walkthrough,
+      fingerprint: string | null,
+    ) {
+      if (get().book === book) {
+        // The only intact copy may be in this tab, so warn before leaving it.
+        set({ edited: true });
+        scheduleAutosave();
+        autosave?.flush();
+      } else if (autosave && fingerprint) {
+        // A stored draft is newer than what was being saved, so it wins.
+        const draft = { walkthrough, fileName: book.fileName, savedAt: now() };
+        autosave
+          .run(async (d) => {
+            if (!(await d.get(fingerprint))) await d.put(fingerprint, draft);
+          })
+          .catch(() => {});
+      }
+    }
+
     /**
      * Writes the CBZ through the save window, or straight to the file chosen
-     * before. Resolves to the file's name, or undefined if nothing was saved.
+     * before. If the browser refuses to open the window, it is downloaded.
      */
     async function writeThroughWindow(
       saveWindow: SaveWindow,
@@ -351,52 +406,52 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       walkthrough: Walkthrough,
       blob: Blob,
       ask: boolean,
-    ): Promise<string | undefined> {
-      const known = ask ? undefined : targets.get(book);
-      if (known) {
+    ): Promise<{ saved: false } | { saved: true; name?: string }> {
+      const { fingerprint } =
+        get().book === book ? get() : { fingerprint: null };
+      let target = ask ? undefined : targets.get(book);
+      if (!target) {
+        // Don't ask about a book that was replaced while its CBZ was built.
+        if (get().book !== book) return { saved: false };
+        const name = get().fileName ?? book.fileName;
+        let picked: PickSaveResult;
         try {
-          await saveWindow.write(known, blob);
-        } catch (error) {
-          // Ask again next time instead of failing on the same file forever.
-          if (isTargetLost(error)) targets.delete(book);
-          throw error;
+          picked = await saveWindow.pick(name, CBZ_FILE_TYPE);
+        } catch {
+          // Nothing was picked, so no file was emptied.
+          (deps.download ?? downloadBlob)(blob, name);
+          return { saved: true };
         }
-        return known.name;
+        if (picked.kind === "cancelled") return { saved: false };
+        if (picked.kind === "needs-click") {
+          if (get().book !== book) return { saved: false };
+          const notice = nextNoticeId++;
+          ready = { book, walkthrough, blob, notice };
+          set((s) => ({
+            notices: [...s.notices, { id: notice, text: SAVE_NEEDS_CLICK }],
+          }));
+          return { saved: false };
+        }
+        // An existing file is empty from here until a write is done, so a
+        // failure keeps it as the target: saving again fills it.
+        target = picked.target;
+        targets.set(book, target);
+        incomplete.add(target);
       }
 
-      // Don't ask about a book that was replaced while its CBZ was built.
-      if (get().book !== book) return undefined;
-      const picked = await saveWindow.pick(
-        get().fileName ?? book.fileName,
-        CBZ_FILE_TYPE,
-      );
-      if (picked.kind === "cancelled") return undefined;
-      if (picked.kind === "needs-click") {
-        if (get().book !== book) return undefined;
-        const notice = nextNoticeId++;
-        ready = { book, walkthrough, blob, notice };
-        set((s) => ({
-          notices: [...s.notices, { id: notice, text: SAVE_NEEDS_CLICK }],
-        }));
-        return undefined;
-      }
-
-      // An existing file is empty from here until the write is done, so a
-      // failure keeps it as the target: saving again fills it.
-      const { target } = picked;
-      targets.set(book, target);
       try {
-        await saveWindow.write(target, blob);
+        await writeFile(saveWindow, target, blob);
       } catch (error) {
+        // Ask again next time instead of failing on the same file forever.
         if (isTargetLost(error)) targets.delete(book);
-        const current = get().book === book;
-        // Shown even if another book is open by now: a file may be damaged.
-        set({ error: describeWriteError(target.name, current) });
-        // The only intact copy may be in this tab, so warn before leaving it.
-        if (current) set({ edited: true });
-        return undefined;
+        // A file that was written before still has its old contents.
+        if (!incomplete.has(target)) throw error;
+        const { book: current, status } = get();
+        reportDamage(target.name, current === book && status !== "loading");
+        keepDraftOf(book, walkthrough, fingerprint);
+        return { saved: false };
       }
-      return target.name;
+      return { saved: true, name: target.name };
     }
 
     async function runSave(ask: boolean) {
@@ -412,14 +467,15 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           const saveWindow = saveWindowFor(book);
           let savedName: string | undefined;
           if (saveWindow) {
-            savedName = await writeThroughWindow(
+            const result = await writeThroughWindow(
               saveWindow,
               book,
               walkthrough,
               blob,
               mustAsk,
             );
-            if (savedName === undefined) return;
+            if (!result.saved) return;
+            savedName = result.name;
           } else {
             (deps.download ?? downloadBlob)(blob, book.fileName);
           }
@@ -427,8 +483,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           // Another book may be open by now; only its own state is touched.
           if (get().book !== book) return;
           // Also clears the error of a failed write that this one made good.
-          if (savedName !== undefined)
+          if (savedName !== undefined) {
+            damage = undefined;
             set({ fileName: savedName, error: null });
+          }
           // Edits made while writing are not in the file, so they stay unsaved.
           if (get().walkthrough === walkthrough) set({ edited: false });
           const now = get();
@@ -459,6 +517,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       selectedView: 0,
       edited: false,
       saving: false,
+      writingFiles: 0,
       notices: [],
       tool: "select",
       selectedCell: null,
@@ -474,7 +533,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         inFlight?.abort();
         const controller = new AbortController();
         inFlight = controller;
-        set({ status: "loading", error: null });
+        // A warning raised while an earlier open was loading is kept.
+        if (get().status !== "loading") damage = undefined;
+        set({ status: "loading", error: damage ?? null });
 
         let loaded: LoadedBook;
         try {
@@ -484,7 +545,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           if (mine !== latest) return;
           set({
             status: get().book ? "ready" : "empty",
-            error: describeLoadError(error),
+            error: [damage, describeLoadError(error)].filter(Boolean).join(" "),
           });
           return;
         }
@@ -502,7 +563,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         // `book.walkthrough` stays the as-loaded document.
         set({
           status: "ready",
-          error: null,
+          // A file damaged while this book loaded must not go unnoticed.
+          error: damage ?? null,
           book: loaded,
           fileName: loaded.fileName,
           walkthrough: ensureCellIds(
@@ -662,25 +724,30 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           });
           return;
         }
-        let target: SaveTarget | undefined;
-        try {
-          const saveWindow = saveWindowFor(book);
-          if (!saveWindow) {
+        const download = () => {
+          try {
             (deps.download ?? downloadBlob)(blob, name);
-            return;
-          }
-          const picked = await saveWindow.pick(name, JSON_FILE_TYPE);
-          if (picked.kind === "cancelled") return;
-          if (picked.kind === "needs-click") {
+          } catch {
             set({ error: failed });
-            return;
           }
-          target = picked.target;
-          await saveWindow.write(target, blob);
+        };
+        const saveWindow = saveWindowFor(book);
+        if (!saveWindow) return download();
+        let picked: PickSaveResult;
+        try {
+          picked = await saveWindow.pick(name, JSON_FILE_TYPE);
         } catch {
-          set({
-            error: target ? describeWriteError(target.name, false) : failed,
-          });
+          return download();
+        }
+        if (picked.kind === "cancelled") return;
+        if (picked.kind === "needs-click") {
+          set({ error: failed });
+          return;
+        }
+        try {
+          await writeFile(saveWindow, picked.target, blob);
+        } catch {
+          reportDamage(picked.target.name, false);
         }
       },
 
@@ -742,6 +809,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       },
 
       dismissError() {
+        damage = undefined;
         set({ error: null });
       },
 
