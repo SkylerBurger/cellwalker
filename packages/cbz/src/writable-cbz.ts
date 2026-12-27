@@ -2,6 +2,7 @@ import {
   BlobReader,
   BlobWriter,
   Uint8ArrayReader,
+  Uint8ArrayWriter,
   ZipWriter,
 } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import type { FileEntry } from "@zip.js/zip.js/lib/zip-core-custom.js";
@@ -13,6 +14,7 @@ import type { Walkthrough } from "@cellwalker/format";
 import { CbzError, openArchive } from "./cbz.js";
 import type { Cbz, OpenCbzOptions } from "./cbz.js";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
+import { planPageRenames } from "./page-renames.js";
 import { isPagePath } from "./pages.js";
 import { sha256Hex } from "./sha256.js";
 
@@ -23,7 +25,8 @@ import { sha256Hex } from "./sha256.js";
 export interface WritableCbz extends Cbz {
   /**
    * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
-   * CBZ is not modified. Every other entry (pages, `ComicInfo.xml`, nested
+   * CBZ is not modified. With `options.pageOrder`, pages are renamed so that
+   * they sort in that order (see `pageRenames`). Every other entry (pages, `ComicInfo.xml`, nested
    * `walkthrough.json`, directories) and the archive comment are copied as-is,
    * without recompression. If several entries share a filename, only the last
    * copy is kept (as when reading). Every root `walkthrough.json` entry,
@@ -33,7 +36,8 @@ export interface WritableCbz extends Cbz {
    * ids), before any page is read. Unless `options.fingerprints` is `false`,
    * the `sha256` of every file listed in `walkthrough.pages` is recomputed on a
    * copy, including files that are not in `pages` (such as `.bmp`); the
-   * argument is never mutated. `sha256` is left out, dropping any existing
+   * argument is never mutated and uses the names in this CBZ, even if pages are
+   * renamed: the copy gets the new ones. `sha256` is left out, dropping any existing
    * value, for a file larger than `maxPageBytes` and for a non-page file that
    * cannot be read. A listed file that is not in the CBZ, or is the root
    * `walkthrough.json`, is kept as it is. Rejects with a `CbzError`: `closed`,
@@ -47,6 +51,19 @@ export interface WritableCbz extends Cbz {
     walkthrough: Walkthrough,
     options?: WriteWalkthroughOptions,
   ): Promise<Blob>;
+
+  /**
+   * The names `writeWalkthrough` gives to pages when called with this
+   * walkthrough and `pageOrder`: old path to new path, for the pages whose name
+   * changes. Empty if the pages are already in that order. The existing names
+   * are reused in the new order and each page keeps its own extension, or, if
+   * those names would clash or sort wrongly, all pages get plain numbers.
+   * Throws a `RangeError` unless `pageOrder` lists every page exactly once.
+   */
+  pageRenames(
+    walkthrough: Walkthrough,
+    pageOrder: readonly string[],
+  ): ReadonlyMap<string, string>;
 }
 
 export interface WriteWalkthroughOptions {
@@ -56,6 +73,13 @@ export interface WriteWalkthroughOptions {
    * `false`, the walkthrough is written exactly as given. Defaults to `true`.
    */
   fingerprints?: boolean;
+  /**
+   * The paths of all pages, each once, in the reading order to save. Pages are
+   * renamed to sort that way, both in the CBZ and in the walkthrough; their
+   * data is copied raw. Rejects with a `RangeError` if a page is missing,
+   * unknown or repeated. Leave it out to keep every name.
+   */
+  pageOrder?: readonly string[];
 }
 
 /** Like `openCbz`, with `writeWalkthrough` added. */
@@ -79,6 +103,25 @@ export async function openWritableCbz(
     }
   }
 
+  function pageRenames(
+    walkthrough: Walkthrough,
+    pageOrder: readonly string[],
+  ): ReadonlyMap<string, string> {
+    const listed = new Set(pageOrder);
+    if (
+      pageOrder.length !== cbz.pages.length ||
+      listed.size !== pageOrder.length ||
+      !cbz.pages.every((page) => listed.has(page.path))
+    ) {
+      throw new RangeError("pageOrder must list every page exactly once");
+    }
+    // A listed file that is not in the CBZ keeps its name, so no page may take it.
+    const missing = walkthrough.pages
+      .map((page) => page.file)
+      .filter((file) => !listed.has(file));
+    return planPageRenames(pageOrder, missing);
+  }
+
   async function writeWalkthrough(
     walkthrough: Walkthrough,
     options: WriteWalkthroughOptions = {},
@@ -97,6 +140,10 @@ export async function openWritableCbz(
         { cause: checked.error },
       );
     }
+
+    const renames = options.pageOrder
+      ? pageRenames(walkthrough, options.pageOrder)
+      : new Map<string, string>();
 
     let output = walkthrough;
     if (options.fingerprints !== false) {
@@ -117,6 +164,7 @@ export async function openWritableCbz(
       }
       output = { ...walkthrough, pages };
     }
+    output = renamePages(output, renames);
     const json = new TextEncoder().encode(serializeWalkthrough(output));
 
     try {
@@ -126,9 +174,14 @@ export async function openWritableCbz(
       await writer.appendZip(new BlobReader(blob), {
         filter: (entry) =>
           lastOffsetByName.get(entry.filename) === entry.offset &&
+          !renames.has(entry.filename) &&
           (entry.directory || !isWalkthroughPath(entry.filename)),
         readerOptions: { useWebWorkers: false },
       });
+      // `appendZip` can't rename, so these are copied one by one, still raw.
+      for (const [from, to] of renames) {
+        await copyEntryAs(writer, filesByPath.get(from)!, to);
+      }
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {
         useWebWorkers: false,
       });
@@ -160,5 +213,39 @@ export async function openWritableCbz(
     }
   }
 
-  return { ...cbz, writeWalkthrough };
+  return { ...cbz, writeWalkthrough, pageRenames };
+}
+
+/** Copy an entry's stored bytes and metadata under another name. */
+async function copyEntryAs(
+  writer: ZipWriter<Blob>,
+  entry: FileEntry,
+  name: string,
+): Promise<void> {
+  const raw = await entry.getData(new Uint8ArrayWriter(), {
+    passThrough: true,
+    useWebWorkers: false,
+  });
+  await writer.add(name, new Uint8ArrayReader(raw), {
+    entry,
+    passThrough: true,
+    useWebWorkers: false,
+  });
+}
+
+/** The walkthrough with every page file given its new name, if it has one. */
+export function renamePages(
+  walkthrough: Walkthrough,
+  renames: ReadonlyMap<string, string>,
+): Walkthrough {
+  if (renames.size === 0) return walkthrough;
+  const renamed = (file: string) => renames.get(file) ?? file;
+  return {
+    ...walkthrough,
+    pages: walkthrough.pages.map((p) => ({ ...p, file: renamed(p.file) })),
+    views: walkthrough.views.map((v) => ({
+      ...v,
+      pages: v.pages.map(renamed),
+    })),
+  };
 }

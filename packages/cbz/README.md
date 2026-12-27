@@ -116,6 +116,18 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
 `WriteWalkthroughOptions`:
 
 - `fingerprints`: default `true`. See above.
+- `pageOrder`: the paths of all pages, each once, in the reading order to save.
+  Pages are renamed to sort that way, in the CBZ and in the walkthrough, and
+  their data is copied raw. The existing names are reused in the new order and
+  each page keeps its own extension. If those names would clash or sort wrongly,
+  every page gets a plain number instead. Renaming changes `fingerprint()`.
+  `ComicInfo.xml` is not updated, so any page positions in it can be wrong
+  afterwards. Rejects with a `RangeError` if a page is missing, unknown or
+  repeated.
+
+`pageRenames(walkthrough, pageOrder)` returns the names such a write uses, as a
+map from old to new path, and `renamePages(walkthrough, renames)` applies them to
+a walkthrough.
 
 ### `CbzPage`
 
