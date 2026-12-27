@@ -530,11 +530,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       }
       const inBook = new Set(book.pages.map((p) => p.path));
       const addedPages = new Map<string, Blob>();
+      const addedPageEntries = new Map<string, string>();
       for (const path of pageOrder) {
         const image = inBook.has(path)
           ? undefined
           : await extraPageImage(path, extraPages);
         if (image) addedPages.set(path, image);
+        const entry = extraPages.deletedPages.get(path)?.comicInfoEntry;
+        if (image && entry) addedPageEntries.set(path, entry);
       }
       // Only undone blank pages and deleted pages can be missing (see `EditorState`).
       const ordered = new Set(pageOrder);
@@ -555,6 +558,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         changedPages: changed ? pageOrder : null,
         blob: await book.cbz.writeWalkthrough(walkthrough, {
           pageOrder,
+          addedPageEntries,
           ...changes,
         }),
       };
@@ -587,12 +591,21 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       const { blankPages } = get();
       const leftOut = new Map<string, DeletedPage>();
       const lost = new Set<string>();
-      for (const { path } of book.pages) {
-        if (saved.has(path) || blankPages.has(path)) continue;
+      const gone = book.pages.filter(
+        ({ path }) => !saved.has(path) && !blankPages.has(path),
+      );
+      if (gone.length === 0) return { leftOut, lost };
+      const entries = await book.cbz.comicInfoEntries();
+      for (const { path } of gone) {
+        const comicInfoEntry = entries.get(path);
         const size = sizes.get(path);
         try {
           const image = await book.cbz.readPage(path);
-          leftOut.set(path, { image, ...(size && { size }) });
+          leftOut.set(path, {
+            image,
+            ...(size && { size }),
+            ...(comicInfoEntry && { comicInfoEntry }),
+          });
         } catch (error) {
           if (!isUnreadablePage(error)) throw error;
           lost.add(path);
