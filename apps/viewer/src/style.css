@@ -93,7 +93,7 @@ button {
   stroke-linejoin: round;
 }
 
-#settings {
+dialog {
   box-sizing: border-box;
   width: 26rem;
   max-width: calc(100vw - 2rem);
@@ -104,18 +104,43 @@ button {
   color: inherit;
 }
 
-#settings::backdrop {
+dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
 
-#settings h2 {
+dialog h2 {
   margin: 0;
   font-size: 1.1rem;
 }
 
-#settings form {
+dialog form {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+}
+
+/* Near the top, clear of a phone's on-screen keyboard. */
+#page-jump {
+  width: 20rem;
+  margin-top: 4rem;
+}
+
+#page-jump p {
+  flex-basis: 100%;
+  margin: 0.75rem 0 0;
+}
+
+#page-jump input {
+  width: 5rem;
+  padding: 0.35rem;
+  font: inherit;
+}
+
+/* Keeps its line when empty, so the buttons do not move. */
+#page-jump #page-jump-error {
+  min-height: 1.5em;
+  margin-bottom: 0.5rem;
+  color: #ff9c9c;
 }
 
 .zones {
