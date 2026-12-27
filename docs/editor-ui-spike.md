@@ -87,6 +87,20 @@ Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
 - Hidden panels stay hidden the next time the editor opens. The choice is kept in
   the browser with the other preferences.
 
+### Polygon buttons
+
+Settled in [#85](https://github.com/SkylerBurger/cellwalker/issues/85).
+
+- Undo last point (`undo-2`), Close shape (`check`) and Cancel (`x`) show an icon and
+  text, after a "Drawing polygon" title. The text tells Undo last point apart from
+  Undo, which has the same icon.
+- In windows up to 1250 px wide, the title, the page and view counts and the previous
+  and next view buttons are hidden while drawing. Up to 1600 px, the title is also
+  hidden when the previous and next view buttons are there.
+- Using a button returns focus to the canvas, so Backspace and Enter keep working.
+- Undo and Redo are off while drawing, because they could drop the unfinished polygon
+  for good.
+
 The rest of this document lists the UI as it was before the redesign. It was made by
 reading the code, not by testing on a device.
 
