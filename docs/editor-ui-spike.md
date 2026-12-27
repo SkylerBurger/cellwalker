@@ -31,17 +31,17 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 ## Chosen layout
 
-| Area                  | What it holds                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page count                          |
-| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                 |
-| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                 |
-| Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                |
-| Pages panel (left)    | Thumbnails and Add as view, as today                                                                                         |
-| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                                            |
-| Side panel, Cells tab | The cell list, as today                                                                                                      |
-| Side panel, View tab  | Pair with next page or Split spread, and the view's background, transition and full page settings                            |
-| Side panel, Book tab  | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair |
+| Area                  | What it holds                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page count                                       |
+| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                              |
+| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                              |
+| Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |
+| Pages panel (left)    | Thumbnails and Add as view, as today                                                                                                      |
+| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                                                         |
+| Side panel, Cells tab | The cell list, as today                                                                                                                   |
+| Side panel, View tab  | The view's page numbers and file names, Pair with next page or Split spread, and the view's background, transition and full page settings |
+| Side panel, Book tab  | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair              |
 
 - **Previous and next view** do the same as PageUp and PageDown, and show
   "View 2 of 4" between them. They exist because hiding the pages panel would
@@ -90,6 +90,19 @@ Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
   flips for right-to-left books.
 - Hidden panels stay hidden the next time the editor opens. The choice is kept in
   the browser with the other preferences.
+
+### Resizable panels and thumbnail captions
+
+Settled in [#101](https://github.com/SkylerBurger/cellwalker/issues/101).
+
+- Each panel's inner edge is a handle: drag it, or focus it and use the arrow keys,
+  Home and End. A double click goes back to the default width, and Esc cancels a drag.
+- The pages panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
+  more than 30% of the window. Widths are kept with the other preferences.
+- Thumbnails grow and shrink with the pages panel.
+- Captions show page numbers, not file names. The View tab lists the file names, so
+  they don't depend on a tooltip that touch users can't open. A missing page's
+  caption is its file name, because it has no number.
 
 ### Polygon buttons
 

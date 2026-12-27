@@ -7,6 +7,7 @@ import {
   autoPairRemovalNote,
   describeLayout,
   droppedSettingsSentence,
+  pageCaptions,
   removalSentence,
 } from "./view-text.js";
 
@@ -16,6 +17,29 @@ const singles = (n: number) =>
     names(n).map(narrow),
     names(n).map((f) => view([f])),
   );
+
+describe("pageCaptions", () => {
+  const page = (number: number | null, file = `p${number}.jpg`) => ({
+    file,
+    number,
+  });
+
+  it.each([
+    ["one page", [page(5)], ["Page 5"]],
+    ["neighbours", [page(5), page(6)], ["Pages 5–6"]],
+    ["an rtl pair in screen order", [page(6), page(5)], ["Pages 5–6"]],
+    ["pages apart", [page(5), page(9)], ["Pages 5 and 9"]],
+    ["a missing page", [page(null, "x.jpg")], ["x.jpg"]],
+    ["half a pair", [page(null, "x.jpg"), page(6)], ["Page 6", "x.jpg"]],
+    [
+      "both missing",
+      [page(null, "x.jpg"), page(null, "y.jpg")],
+      ["x.jpg", "y.jpg"],
+    ],
+  ])("captions %s", (_, pages, expected) => {
+    expect(pageCaptions(pages)).toEqual(expected);
+  });
+});
 
 describe("messages", () => {
   it("uses the singular and plural correctly", () => {

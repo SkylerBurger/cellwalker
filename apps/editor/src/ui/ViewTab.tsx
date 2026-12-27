@@ -13,7 +13,28 @@ import { LayoutChip } from "./LayoutChip.js";
 import { useViewEdits } from "./use-view-edits.js";
 import { ViewSettings } from "./ViewSettings.js";
 
-/** The selected view: pair or split it, and override the book's settings. */
+/** The view's pages in reading order, with their file names. */
+function ViewPages({ files }: { files: readonly string[] }) {
+  const pages = useEditor((s) => s.book?.pages);
+  return (
+    <ul className="view-pages" aria-label="Pages in this view">
+      {files.map((file, i) => {
+        const index = pages?.findIndex((page) => page.path === file) ?? -1;
+        return (
+          // A view can list the same page twice.
+          <li key={`${i}:${file}`}>
+            <span className="view-page-number">
+              {index < 0 ? "Missing page" : `Page ${index + 1}`}
+            </span>{" "}
+            <span className="view-page-file">{file}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The selected view: its pages, pair or split it, and override the book's settings. */
 export function ViewTab() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
@@ -47,6 +68,7 @@ export function ViewTab() {
           View {selected + 1}{" "}
           <LayoutChip kind={layoutKind(walkthrough, view)} />
         </h2>
+        <ViewPages files={view.pages} />
         {canSplit ? (
           <button
             key="split"

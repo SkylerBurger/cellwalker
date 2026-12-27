@@ -18,16 +18,16 @@ import {
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
-import { THUMBNAIL_CSS_HEIGHT } from "../thumbnails/render.js";
-import { LAYOUT_LABELS } from "../state/view-text.js";
+import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
-import { PANEL_IDS } from "./panel-ids.js";
+import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
   VisibilityContext,
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
+import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
 
 /** Used for pages whose size is unknown. */
@@ -35,9 +35,6 @@ const FALLBACK_ASPECT = 2 / 3;
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
-
-const pageLabel = (page: StripPage) =>
-  page.number === null ? page.file : `${page.number} (${page.file})`;
 
 function Thumb({ page }: { page: StripPage }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -62,15 +59,12 @@ function Thumb({ page }: { page: StripPage }) {
   );
 }
 
-const PageNames = ({ pages }: { pages: StripPage[] }) => (
-  <>
-    {pages.map((page) => (
-      <span key={page.file} className="strip-name" title={page.file}>
-        {pageLabel(page)}
-      </span>
-    ))}
-  </>
-);
+const PageNames = ({ pages }: { pages: StripPage[] }) =>
+  pageCaptions(pages).map((line, i) => (
+    <span key={`${i}:${line}`} className="strip-name">
+      {line}
+    </span>
+  ));
 
 const ViewItem = memo(function ViewItem({
   item,
@@ -98,8 +92,9 @@ const ViewItem = memo(function ViewItem({
         onClick={() => onSelect(item.viewIndex)}
       >
         <span className="strip-pages">
-          {item.pages.map((page) => (
-            <Thumb key={page.file} page={page} />
+          {/* A view can list the same page twice. */}
+          {item.pages.map((page, i) => (
+            <Thumb key={`${i}:${page.file}`} page={page} />
           ))}
         </span>
         <span className="strip-caption">
@@ -166,6 +161,7 @@ function StripList() {
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
+  const rememberPlace = useSteadyScroll(listRef);
   const build = useState(createStripBuilder)[0];
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
@@ -194,7 +190,8 @@ function StripList() {
     listRef.current
       ?.querySelector(`[data-view-index="${selected}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [selected, walkthrough, open]);
+    rememberPlace();
+  }, [selected, walkthrough, open, rememberPlace]);
 
   const onSelect = useCallback(
     (index: number) => editorStore.getState().selectView(index),
@@ -239,9 +236,6 @@ function StripList() {
         }}
         className="strip-list"
         aria-label="Views"
-        style={
-          { "--thumb-height": `${THUMBNAIL_CSS_HEIGHT}px` } as CSSProperties
-        }
         onKeyDown={onKeyDown}
       >
         {items.map((item) =>
@@ -263,18 +257,17 @@ function StripList() {
 
 export function ThumbnailStrip() {
   const cbz = useEditor((s) => s.book?.cbz);
-  const open = usePreferences((s) => s.panels.pages);
   if (!cbz) return null;
   return (
-    <nav
-      id={PANEL_IDS.pages}
+    <ResizablePanel
+      panel="pages"
+      as="nav"
       className="strip"
-      aria-label="Pages and views"
-      hidden={!open}
+      label="Pages and views"
     >
       <ThumbnailProviderGate cbz={cbz}>
         <StripList />
       </ThumbnailProviderGate>
-    </nav>
+    </ResizablePanel>
   );
 }

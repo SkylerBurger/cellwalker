@@ -674,10 +674,48 @@ h1 {
 
 .strip {
   flex: none;
+  position: relative;
+  /* Above the tool rail: some browsers make a size container its own layer,
+     which would trap the resize handle under the rail. */
+  z-index: 1;
+  box-sizing: border-box;
   width: 16rem;
+  /* The cap must match widthLimits in panel-width.ts. */
+  max-width: max(11rem, 30vw);
+  /* Thumbnails take their size from the panel: see .strip-pages. */
+  container-type: inline-size;
   display: flex;
   min-height: 0;
   border-right: 1px solid var(--border);
+}
+
+/* Beside the panel, not over it, so it never covers the scrollbar. No wider
+   than the tool rail's padding, so it never covers the rail's buttons. */
+.resize-handle {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 0.375rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle-pages {
+  left: 100%;
+}
+
+.resize-handle-side {
+  right: 100%;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.resize-handle:focus-visible {
+  outline: none;
+  background: var(--accent);
 }
 
 .strip-list {
@@ -716,7 +754,8 @@ h1 {
 .strip-pages {
   display: flex;
   justify-content: center;
-  height: var(--thumb-height);
+  /* Grows and shrinks with the panel: 140px at its default width. */
+  height: 54.9cqi;
 }
 
 .thumb {
@@ -755,11 +794,14 @@ h1 {
   font-size: 0.8rem;
 }
 
+/* In a narrow panel the cell count moves to its own line. */
 .strip-title {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0 0.5rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .strip-heading,
@@ -773,6 +815,23 @@ h1 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.view-pages {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.view-page-number {
+  font-weight: 600;
+}
+
+.view-page-file {
+  overflow-wrap: anywhere;
 }
 
 /* Told apart by fill and border as well as by text, not by hue alone. */
@@ -800,10 +859,9 @@ h1 {
   opacity: 0.8;
 }
 
+/* A missing page's file name wraps, as nothing else shows the whole name. */
 .strip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   opacity: 0.8;
 }
 
@@ -817,6 +875,7 @@ h1 {
 
 .strip-add {
   width: 100%;
+  padding-inline: 0.4rem;
   margin-top: 0.4rem;
 }
 
@@ -875,7 +934,11 @@ h1 {
 
 .side-panel {
   flex: none;
+  position: relative;
+  box-sizing: border-box;
   width: 17rem;
+  /* The cap must match widthLimits in panel-width.ts. */
+  max-width: max(14rem, 30vw);
   display: flex;
   flex-direction: column;
   min-height: 0;

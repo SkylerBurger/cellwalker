@@ -88,6 +88,7 @@ describe("parsePreferences", () => {
     expect(parsePreferences(text)).toEqual({
       badges: chosen,
       panels: DEFAULT_PREFERENCES.panels,
+      panelWidths: DEFAULT_PREFERENCES.panelWidths,
     });
   });
 
@@ -101,7 +102,18 @@ describe("parsePreferences", () => {
     expect(parsePreferences(text)).toEqual({
       badges: chosen,
       panels: { pages: true, side: true },
+      panelWidths: DEFAULT_PREFERENCES.panelWidths,
     });
+  });
+
+  it.each([
+    ["good widths", { pages: 20, side: 15.5 }, { pages: 20, side: 15.5 }],
+    ["widths out of range", { pages: 1, side: 99 }, { pages: 11, side: 28 }],
+    ["one bad width", { pages: "20", side: 20 }, { pages: null, side: 20 }],
+    ["no widths", undefined, { pages: null, side: null }],
+  ])("reads %s", (_, panelWidths, expected) => {
+    const text = JSON.stringify({ panelWidths });
+    expect(parsePreferences(text).panelWidths).toEqual(expected);
   });
 });
 
@@ -127,16 +139,20 @@ describe("createPreferencesStore", () => {
     expect(createPreferencesStore(storage).getState().badges).toEqual(expected);
   });
 
-  it("saves badges and panels without losing either", () => {
+  it("saves badges, panels and widths without losing any", () => {
     const storage = memoryStorage();
-    const { updateBadges, updatePanels } =
+    const { updateBadges, updatePanels, updatePanelWidths } =
       createPreferencesStore(storage).getState();
     updatePanels({ pages: false });
     updateBadges(chosen);
+    updatePanelWidths({ pages: 20 });
+    updatePanelWidths({ side: 18 });
     updatePanels({ side: false });
+    updatePanelWidths({ side: null });
     expect(createPreferencesStore(storage).getState()).toMatchObject({
       badges: chosen,
       panels: { pages: false, side: false },
+      panelWidths: { pages: 20, side: null },
     });
   });
 

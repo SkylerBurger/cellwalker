@@ -25,6 +25,30 @@ export const LAYOUT_LABELS: Record<
   pair: { short: "Pair", long: "Two pages paired" },
 };
 
+interface CaptionPage {
+  file: string;
+  /** Position in the archive, or null if the archive has no such page. */
+  number: number | null;
+}
+
+/**
+ * The lines under a thumbnail: "Page 5", "Pages 5–6" or, if they are not
+ * neighbours, "Pages 5 and 9". Missing pages have no number, so each gets a
+ * line with its file name.
+ */
+export function pageCaptions(pages: readonly CaptionPage[]): string[] {
+  const numbers = pages
+    .flatMap((page) => page.number ?? [])
+    .sort((a, b) => a - b);
+  const missing = pages.filter((page) => page.number === null);
+  const lines = missing.map((page) => page.file);
+  const [first, second] = numbers;
+  if (first === undefined) return lines;
+  if (second === undefined) return [`Page ${first}`, ...lines];
+  const joiner = numbers.length === 2 && second === first + 1 ? "–" : " and ";
+  return [`Pages ${numbers.join(joiner)}`, ...lines];
+}
+
 const WHY_REMOVED =
   "cross the gutter between two pages or use a shape this app doesn't know how to move";
 const WHY_REMOVED_ONE =
