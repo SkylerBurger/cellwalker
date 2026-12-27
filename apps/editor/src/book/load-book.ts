@@ -28,6 +28,12 @@ export interface LoadedBook {
   cbz: WritableCbz;
   /** The blob the CBZ was opened from. */
   file: Blob;
+  /**
+   * True if `file` is a copy that nothing on disk can change. Only such a book
+   * may be saved through the save window, which can overwrite the original.
+   */
+  privateCopy?: boolean;
+  /** The name it was opened under; the store's `fileName` follows saves. */
   fileName: string;
   /** Archive pages in reading order. */
   pages: readonly CbzPage[];

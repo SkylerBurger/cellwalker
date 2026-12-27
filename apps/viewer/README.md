@@ -38,7 +38,7 @@ The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the fir
 
 ## Icons
 
-The app icons come from `public/icon.svg`. To regenerate the PNGs after changing it:
+The app icons come from `public/icon.svg`. The editor has its own copy in `apps/editor/public/icon.svg`, so change both. To regenerate the PNGs after changing it:
 
 ```
 pnpm --filter @cellwalker/viewer pwa-assets

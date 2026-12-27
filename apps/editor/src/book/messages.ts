@@ -83,6 +83,10 @@ export function unusableWalkthroughNotice(reason: string): string {
   return `The walkthrough in this file can't be used (${reason}). A new one was started, and saving will replace the old one.`;
 }
 
+export function noPrivateCopyNotice(): string {
+  return "There was not enough room to make a working copy of this file, so Save will download it instead of asking where to save.";
+}
+
 export const UNUSABLE_REASONS = {
   newerVersion:
     "it was made with a newer version of the format, so try a newer version of this app",

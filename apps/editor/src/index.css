@@ -170,6 +170,11 @@ h1 {
   text-align: center;
 }
 
+.empty-icon {
+  width: 8rem;
+  height: 8rem;
+}
+
 .empty p {
   margin: 0;
 }

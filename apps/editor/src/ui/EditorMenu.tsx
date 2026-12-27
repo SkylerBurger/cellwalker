@@ -4,11 +4,18 @@ import {
   FolderOpen,
   Keyboard,
   Menu as MenuIcon,
+  SavePen,
   Settings,
 } from "lucide-react";
 import { useState } from "react";
 import { BOOK_FILE_ACCEPT } from "../book/pick-file.js";
-import { editorStore, requestImport, requestOpen } from "../state/app-store.js";
+import {
+  editorStore,
+  requestImport,
+  requestOpen,
+  useEditor,
+} from "../state/app-store.js";
+import { selectCanSaveAs } from "../state/editor-store.js";
 import { Menu, MenuItem, MenuSeparator } from "./Menu.js";
 import { PreferencesDialog } from "./PreferencesDialog.js";
 import { shortcutKeys } from "./shortcuts.js";
@@ -27,6 +34,7 @@ async function importFile(file: File) {
 
 /** The header's menu of rarely used actions. */
 export function EditorMenu() {
+  const canSaveAs = useEditor(selectCanSaveAs);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const book = useFilePicker(BOOK_FILE_ACCEPT, requestOpen);
   const json = useFilePicker(
@@ -42,6 +50,13 @@ export function EditorMenu() {
           icon={FolderOpen}
           onSelect={book.openPicker}
         />
+        {canSaveAs && (
+          <MenuItem
+            label="Save as…"
+            icon={SavePen}
+            onSelect={() => void editorStore.getState().saveAs()}
+          />
+        )}
         <MenuItem
           label="Import JSON"
           icon={FileUp}
@@ -50,7 +65,7 @@ export function EditorMenu() {
         <MenuItem
           label="Export JSON"
           icon={FileDown}
-          onSelect={() => editorStore.getState().exportJson()}
+          onSelect={() => void editorStore.getState().exportJson()}
         />
         <MenuSeparator />
         <MenuItem
