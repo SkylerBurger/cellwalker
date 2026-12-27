@@ -304,7 +304,9 @@ function showFullscreen(): void {
   enterIcon.toggleAttribute("hidden", active);
   leaveIcon.toggleAttribute("hidden", !active);
 }
-fullscreenButton.hidden = !fullscreen.supported;
+// Capacitor's Android shell says it can, then cancels every request.
+fullscreenButton.hidden =
+  !fullscreen.supported || import.meta.env.MODE === "mobile";
 showFullscreen();
 fullscreen.subscribe(() => {
   showFullscreen();
