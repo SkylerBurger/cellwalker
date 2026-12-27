@@ -85,14 +85,21 @@ export interface EditorState {
   pageOrder: readonly string[] | null;
   /**
    * Every blank page inserted since the book was opened (or restored with a
-   * draft), by path, whether undone or not. Only these pages may be missing from
-   * the page order, or in it without being in the archive, so no other page of
-   * the comic can get lost. Never shrinks while the book is open.
+   * draft), by path, whether undone or not. Only these pages and `deletedPages`
+   * may be missing from the page order, or in it without being in the archive,
+   * so no other page of the comic can get lost. Never shrinks while the book is
+   * open.
    */
   blankPages: ReadonlyMap<string, BlankPage>;
   /**
+   * The path of every page of the comic deleted since the book was opened (or
+   * restored with a draft), whether undone or not. Never shrinks while the book
+   * is open.
+   */
+  deletedPages: ReadonlySet<string>;
+  /**
    * True while the pages panel shows the controls that change the comic's own
-   * pages (reorder, insert). Off when a book is opened.
+   * pages (reorder, insert, delete). Off when a book is opened.
    */
   editingPages: boolean;
   selectedView: number;
@@ -140,6 +147,13 @@ export const pageOrderOf = (
 ): readonly string[] => s.pageOrder ?? s.book?.pages.map((p) => p.path) ?? [];
 
 const NO_BLANK_PAGES: ReadonlyMap<string, BlankPage> = new Map();
+const NO_DELETED_PAGES: ReadonlySet<string> = new Set();
+
+/** The pages that a page order may have or leave out (see `EditorState`). */
+interface OptionalPages {
+  blankPages?: ReadonlyMap<string, BlankPage>;
+  deletedPages?: ReadonlySet<string>;
+}
 
 /** The known page sizes by path, inserted blank pages included. */
 export function pageSizesOf({
@@ -160,11 +174,15 @@ export function pageSizesOf({
 function storedPageOrder(
   book: LoadedBook,
   order: readonly string[] | null | undefined,
-  blankPages: ReadonlyMap<string, BlankPage>,
+  { blankPages, deletedPages }: OptionalPages,
 ): readonly string[] | null {
   if (!order) return null;
+  const optional = {
+    has: (file: string) =>
+      (blankPages?.has(file) || deletedPages?.has(file)) ?? false,
+  };
   const archive = book.pages.map((p) => p.path);
-  return isPageOrderOf(order, archive, blankPages) &&
+  return isPageOrderOf(order, archive, optional) &&
     !samePageOrder(order, archive)
     ? order
     : null;
@@ -253,6 +271,8 @@ export interface ApplyEditOptions {
   pageOrder?: readonly string[];
   /** The blank page that the edit inserts, which `pageOrder` then lists. */
   blankPage?: BlankPage & { file: string };
+  /** The page that the edit deletes, which `pageOrder` then leaves out. */
+  deletedPage?: string;
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
   /**
@@ -441,11 +461,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             !samePageOrder(
               pageOrderOf({
                 book,
-                pageOrder: storedPageOrder(
-                  book,
-                  found.pageOrder,
-                  found.blankPages ?? NO_BLANK_PAGES,
-                ),
+                pageOrder: storedPageOrder(book, found.pageOrder, found),
               }),
               pageOrderOf(get()),
             ));
@@ -584,7 +600,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pageOrderOf({ book, pageOrder: order ?? null }).map(
             (path) => renames.get(path) ?? path,
           ),
-          blanks,
+          { blankPages: blanks, deletedPages: s.deletedPages },
         );
       const renamed = new Map<Walkthrough, Walkthrough>();
       const newNames = (doc: Walkthrough) => {
@@ -854,6 +870,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       walkthrough: null,
       pageOrder: null,
       blankPages: NO_BLANK_PAGES,
+      deletedPages: NO_DELETED_PAGES,
       editingPages: false,
       selectedView: 0,
       edited: false,
@@ -914,6 +931,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           ),
           pageOrder: null,
           blankPages: NO_BLANK_PAGES,
+          deletedPages: NO_DELETED_PAGES,
           editingPages: false,
           selectedView: 0,
           edited: false,
@@ -946,13 +964,21 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (state.status === "loading" || !state.book) {
           return;
         }
-        let { blankPages } = state;
+        let { blankPages, deletedPages } = state;
         if (options?.blankPage) {
           const { file, ...blank } = options.blankPage;
           blankPages = new Map([...blankPages, [file, blank]]);
         }
+        const deleted = options?.deletedPage;
+        // A blank page may come and go anyway.
+        if (deleted !== undefined && !blankPages.has(deleted)) {
+          deletedPages = new Set([...deletedPages, deleted]);
+        }
         const pageOrder = options?.pageOrder
-          ? storedPageOrder(state.book, options.pageOrder, blankPages)
+          ? storedPageOrder(state.book, options.pageOrder, {
+              blankPages,
+              deletedPages,
+            })
           : state.pageOrder;
         if (
           walkthrough === state.walkthrough &&
@@ -993,6 +1019,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough,
           pageOrder,
           blankPages,
+          deletedPages,
           edited: true,
           selectedView,
           selectedCell,
@@ -1119,7 +1146,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       },
 
       importJson(text) {
-        const { book, status, blankPages } = get();
+        const { book, status, blankPages, deletedPages } = get();
         if (!book || status === "loading") return;
         const sizes = pageSizesOf(get());
         const readWith = (order: readonly string[]) =>
@@ -1137,6 +1164,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             read.walkthrough,
             book.pages.map((p) => p.path),
             blankPages,
+            deletedPages,
           );
           // Its notices tell which pages are missing.
           if (!samePageOrder(order, current)) read = readWith(order);
@@ -1150,7 +1178,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(read.walkthrough).walkthrough,
           ),
-          pageOrder: storedPageOrder(book, order, blankPages),
+          pageOrder: storedPageOrder(book, order, get()),
           selectedView: 0,
           selectedCell: null,
           edited: true,
@@ -1182,12 +1210,20 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           ...get().blankPages,
           ...(pendingDraft.blankPages ?? NO_BLANK_PAGES),
         ]);
+        const deletedPages = new Set([
+          ...get().deletedPages,
+          ...(pendingDraft.deletedPages ?? NO_DELETED_PAGES),
+        ]);
         set({
           walkthrough: ensureCellIds(
             repairDuplicates(pendingDraft.walkthrough).walkthrough,
           ),
-          pageOrder: storedPageOrder(book, pendingDraft.pageOrder, blankPages),
+          pageOrder: storedPageOrder(book, pendingDraft.pageOrder, {
+            blankPages,
+            deletedPages,
+          }),
           blankPages,
+          deletedPages,
           edited: true,
           selectedView: 0,
           selectedCell: null,
@@ -1246,6 +1282,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             walkthrough: s.walkthrough,
             ...(s.pageOrder && { pageOrder: s.pageOrder }),
             ...(s.blankPages.size > 0 && { blankPages: s.blankPages }),
+            ...(s.deletedPages.size > 0 && { deletedPages: s.deletedPages }),
             fileName: s.fileName ?? book.fileName,
             savedAt: now(),
           },

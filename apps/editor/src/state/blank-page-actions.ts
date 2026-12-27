@@ -73,12 +73,13 @@ export function insertBlankPage(
   }
   const { width, height } = place.sizes[choice.size];
   const order = pageOrderOf(state);
-  // Undone blank pages can come back with redo, and an undecided draft gets
+  // Undone blank pages and deleted pages can come back, and an undecided draft gets
   // renamed along with this book, so none of their names is free.
   const file = insertedPageName(order, place.pageIndex, [
     ...book.pages.map((p) => p.path),
     ...walkthrough.pages.map((p) => p.file),
     ...blankPages.keys(),
+    ...state.deletedPages.keys(),
     ...(pendingDraft?.walkthrough.pages.map((p) => p.file) ?? []),
     ...(pendingDraft?.blankPages?.keys() ?? []),
   ]);

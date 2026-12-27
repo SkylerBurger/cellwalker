@@ -8,6 +8,8 @@ export interface Draft {
   pageOrder?: readonly string[];
   /** The blank pages the author inserted, if any (see `EditorState`). */
   blankPages?: ReadonlyMap<string, BlankPage>;
+  /** The pages the author deleted, if any (see `EditorState`). */
+  deletedPages?: ReadonlySet<string>;
   fileName: string;
   /** Milliseconds since the epoch. */
   savedAt: number;

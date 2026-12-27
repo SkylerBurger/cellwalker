@@ -29,25 +29,31 @@ export function isPageOrderOf(
 
 /**
  * The page order after `doc` is imported. `order` is the current one, `archive`
- * the CBZ's own pages, and `blankPages` the inserted ones, undone or not. An
- * unsaved blank page that `doc` does not list goes, since the import clears the
- * undo history that could remove it. A blank page that was undone but that `doc`
- * uses comes back: next to its neighbor in the views, else at its place in the
- * archive. Every other page stays where it is.
+ * the CBZ's own pages, `blankPages` the inserted ones, undone or not, and
+ * `deletedPages` the deleted ones, undone or not. An unsaved blank page that
+ * `doc` does not list goes, since the import clears the undo history that could
+ * remove it. A blank page that was undone, or a page that was deleted, comes
+ * back if `doc` uses it: next to its neighbor in the views, else at its place in
+ * the archive. Every other page stays where it is.
  */
 export function importedPageOrder(
   order: readonly string[],
   doc: Walkthrough,
   archive: readonly string[],
   blankPages: { has(file: string): boolean },
+  deletedPages: { has(file: string): boolean } = new Set(),
 ): readonly string[] {
   const shown = doc.views.flatMap((v) => v.pages);
   const used = new Set([...doc.pages.map((p) => p.file), ...shown]);
   const inArchive = new Set(archive);
-  const next = order.filter((file) => inArchive.has(file) || used.has(file));
+  const next = order.filter(
+    (file) => inArchive.has(file) || used.has(file) || deletedPages.has(file),
+  );
+  const canReturn = (file: string) =>
+    blankPages.has(file) || deletedPages.has(file);
   for (const sequence of [shown, archive]) {
     sequence.forEach((file, i) => {
-      if (!used.has(file) || !blankPages.has(file) || next.includes(file)) {
+      if (!used.has(file) || !canReturn(file) || next.includes(file)) {
         return;
       }
       const before = sequence.slice(0, i).findLast((f) => next.includes(f));
