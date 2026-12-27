@@ -66,6 +66,7 @@ describe("parsePreferences", () => {
   it.each([
     ["system", "system"],
     ["light", "light"],
+    ["sepia", "sepia"],
     ["dark", "dark"],
     ["blue", "system"],
     [true, "system"],

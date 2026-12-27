@@ -23,7 +23,7 @@ const fail = () => {
 };
 const blocked = { getItem: fail, setItem: fail } as unknown as Storage;
 
-const themes: Theme[] = ["system", "light", "dark"];
+const themes: Theme[] = ["system", "light", "sepia", "dark"];
 
 describe("theme store", () => {
   it.each(themes)("round-trips %s", (theme) => {
@@ -48,7 +48,7 @@ describe("theme store", () => {
 function fakePage() {
   // As in index.html: dark.
   const dataset: Record<string, string | undefined> = { theme: "dark" };
-  const metas = [{ media: "not all" }, { media: "all" }];
+  const metas = [{ media: "not all" }, { media: "not all" }, { media: "all" }];
   const doc: ThemeDocument = {
     documentElement: { dataset },
     querySelectorAll: () => metas,
@@ -61,10 +61,12 @@ const expected: Record<Theme, string[]> = {
   system: [
     "system",
     "(prefers-color-scheme: light)",
+    "not all",
     "(prefers-color-scheme: dark)",
   ],
-  light: ["light", "all", "not all"],
-  dark: ["dark", "not all", "all"],
+  light: ["light", "all", "not all", "not all"],
+  sepia: ["sepia", "not all", "all", "not all"],
+  dark: ["dark", "not all", "not all", "all"],
 };
 
 describe("applyTheme", () => {
@@ -89,7 +91,11 @@ describe("index.html", () => {
   it("starts out dark, without the script", () => {
     expect(html).toContain('<html lang="en" data-theme="dark">');
     const medias = [...html.matchAll(/name="theme-color"[^>]*media="(.*?)"/g)];
-    expect(medias.map((match) => match[1])).toEqual(["not all", "all"]);
+    expect(medias.map((match) => match[1])).toEqual([
+      "not all",
+      "not all",
+      "all",
+    ]);
   });
 
   it.each(themes)("shows a stored %s as applyTheme does", (theme) => {

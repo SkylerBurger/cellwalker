@@ -1,5 +1,5 @@
 /** "system" follows the device's light or dark setting. */
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "sepia" | "dark";
 
 export const THEME_KEY = "cellwalker-viewer:theme";
 
@@ -7,7 +7,9 @@ export const THEME_KEY = "cellwalker-viewer:theme";
 export function loadTheme(storage: Storage | null): Theme {
   try {
     const saved = storage?.getItem(THEME_KEY);
-    if (saved === "system" || saved === "light") return saved;
+    if (saved === "system" || saved === "light" || saved === "sepia") {
+      return saved;
+    }
   } catch {
     // Storage is blocked.
   }
@@ -34,15 +36,12 @@ export interface ThemeDocument {
  */
 export function applyTheme(theme: Theme, doc: ThemeDocument): void {
   doc.documentElement.dataset.theme = theme;
-  // One tag for light, then one for dark. The browser uses the one that matches.
-  const names = ["light", "dark"];
+  // One tag per look, in this order. The browser uses the one that matches.
+  const looks = ["light", "sepia", "dark"];
   for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) {
-    const name = names.shift();
-    meta.media =
-      theme === "system"
-        ? `(prefers-color-scheme: ${name})`
-        : theme === name
-          ? "all"
-          : "not all";
+    const look = looks.shift();
+    if (theme !== "system") meta.media = look === theme ? "all" : "not all";
+    else if (look === "sepia") meta.media = "not all";
+    else meta.media = `(prefers-color-scheme: ${look})`;
   }
 }

@@ -8,7 +8,7 @@ const DARK = "(prefers-color-scheme: dark)";
 
 function fakePage() {
   const dataset: Record<string, string | undefined> = {};
-  const metas = [{ media: LIGHT }, { media: DARK }];
+  const metas = [{ media: LIGHT }, { media: "not all" }, { media: DARK }];
   const doc: ThemeDocument = {
     documentElement: { dataset },
     querySelectorAll: () => metas,
@@ -21,9 +21,10 @@ function fakePage() {
 }
 
 const cases: [Theme, { theme: string | undefined; media: string[] }][] = [
-  ["system", { theme: undefined, media: [LIGHT, DARK] }],
-  ["light", { theme: "light", media: ["all", "not all"] }],
-  ["dark", { theme: "dark", media: ["not all", "all"] }],
+  ["system", { theme: undefined, media: [LIGHT, "not all", DARK] }],
+  ["light", { theme: "light", media: ["all", "not all", "not all"] }],
+  ["sepia", { theme: "sepia", media: ["not all", "all", "not all"] }],
+  ["dark", { theme: "dark", media: ["not all", "not all", "all"] }],
 ];
 
 describe("applyTheme", () => {

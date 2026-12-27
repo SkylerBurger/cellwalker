@@ -5,7 +5,7 @@ import { clampWidth, PANEL_WIDTH_LIMITS } from "./panel-width.js";
 // walkthrough, the editor store, undo history and autosave.
 
 /** "system" follows the device's light or dark setting. */
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "sepia" | "dark";
 
 export type BadgeSize = "small" | "medium" | "large";
 
@@ -61,7 +61,9 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 function asTheme(value: unknown): Theme {
-  return value === "light" || value === "dark" ? value : "system";
+  return value === "light" || value === "sepia" || value === "dark"
+    ? value
+    : "system";
 }
 
 function asSize(value: unknown, fallback: BadgeSize): BadgeSize {

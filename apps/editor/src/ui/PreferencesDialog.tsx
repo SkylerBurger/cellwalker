@@ -7,6 +7,7 @@ import { Modal } from "./Modal.js";
 const THEME_LABELS: Record<Theme, string> = {
   system: "System",
   light: "Light",
+  sepia: "Sepia",
   dark: "Dark",
 };
 
@@ -38,6 +39,7 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
                 type="radio"
                 name={themeName}
                 checked={theme === choice}
+                data-autofocus={theme === choice ? true : undefined}
                 onChange={() => updateTheme(choice)}
               />
               <span>{THEME_LABELS[choice]}</span>

@@ -14,18 +14,12 @@ export interface ThemeDocument {
 export function applyTheme(theme: Theme, doc: ThemeDocument): void {
   if (theme === "system") delete doc.documentElement.dataset.theme;
   else doc.documentElement.dataset.theme = theme;
-  // One tag for light, then one for dark. The browser uses the one that matches.
-  const [light, dark] = doc.querySelectorAll('meta[name="theme-color"]');
-  if (!light || !dark) return;
-  const system = theme === "system";
-  light.media = system
-    ? "(prefers-color-scheme: light)"
-    : theme === "light"
-      ? "all"
-      : "not all";
-  dark.media = system
-    ? "(prefers-color-scheme: dark)"
-    : theme === "dark"
-      ? "all"
-      : "not all";
+  // One tag per look, in this order. The browser uses the one that matches.
+  const looks = ["light", "sepia", "dark"];
+  for (const meta of doc.querySelectorAll('meta[name="theme-color"]')) {
+    const look = looks.shift();
+    if (theme !== "system") meta.media = look === theme ? "all" : "not all";
+    else if (look === "sepia") meta.media = "not all";
+    else meta.media = `(prefers-color-scheme: ${look})`;
+  }
 }

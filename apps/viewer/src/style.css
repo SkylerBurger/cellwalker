@@ -1,12 +1,28 @@
 :root {
   color-scheme: dark;
   --page: light-dark(#f5f5f5, #111);
-  --border: light-dark(#767676, #666);
+  --border: light-dark(#767676, #6e6e6e);
   --muted: light-dark(#5c5c5c, #999);
+  --text: light-dark(#1a1a1a, #eee);
+  --dialog: light-dark(#fff, #1c1c1c);
+  --button: light-dark(#fff, #2a2a2a);
+  --toolbar: light-dark(rgb(255 255 255 / 0.85), rgb(0 0 0 / 0.7));
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
+}
+
+/* Warm paper: the light theme with colors of its own. */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --page: #f4ecd8;
+  --border: #85735a;
+  --muted: #6b5840;
+  --text: #3b2d1c;
+  --dialog: #fbf6e9;
+  --button: #fbf6e9;
+  --toolbar: rgb(244 236 216 / 0.92);
 }
 
 :root[data-theme="system"] {
@@ -19,7 +35,7 @@ body {
   height: 100%;
   overflow: hidden;
   background: var(--page);
-  color: light-dark(#1a1a1a, #eee);
+  color: var(--text);
   font-family: system-ui, sans-serif;
 }
 
@@ -47,7 +63,7 @@ body {
   padding: max(0.4rem, env(safe-area-inset-top))
     max(0.75rem, env(safe-area-inset-right)) 0.4rem
     max(0.75rem, env(safe-area-inset-left));
-  background: light-dark(rgb(255 255 255 / 0.85), rgb(0 0 0 / 0.7));
+  background: var(--toolbar);
   font-size: 0.9rem;
 }
 
@@ -62,7 +78,7 @@ button {
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: light-dark(#fff, #2a2a2a);
+  background: var(--button);
   color: inherit;
   font: inherit;
 }
@@ -115,7 +131,7 @@ dialog {
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: light-dark(#fff, #1c1c1c);
+  background: var(--dialog);
   color: inherit;
 }
 
