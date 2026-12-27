@@ -1,0 +1,84 @@
+import { Columns2, SquareSplitHorizontal } from "lucide-react";
+import { useId, useRef } from "react";
+import { layoutKind } from "../model/index.js";
+import { useEditor } from "../state/app-store.js";
+import {
+  pairAvailability,
+  planPair,
+  planSplit,
+  primaryAction,
+} from "../state/view-actions.js";
+import { LayoutChip } from "./LayoutChip.js";
+import { useViewEdits } from "./use-view-edits.js";
+import { ViewSettings } from "./ViewSettings.js";
+
+/** The selected view: pair or split it, and override the book's settings. */
+export function ViewTab() {
+  const walkthrough = useEditor((s) => s.walkthrough);
+  const selected = useEditor((s) => s.selectedView);
+  const container = useRef<HTMLDivElement>(null);
+  const reasonId = useId();
+  const { request, dialog } = useViewEdits(container);
+
+  const view = walkthrough?.views[selected];
+  if (!walkthrough || !view) {
+    return (
+      <p className="panel-empty">
+        No view selected. Add a page from the strip to make one.
+      </p>
+    );
+  }
+
+  const canSplit = primaryAction(walkthrough, selected) === "split";
+  const availability = canSplit
+    ? null
+    : pairAvailability(walkthrough, selected);
+  const reason = availability && !availability.ok ? availability.reason : null;
+
+  return (
+    <>
+      <div ref={container} className="panel-body">
+        <h2 className="current-view">
+          View {selected + 1}{" "}
+          <LayoutChip kind={layoutKind(walkthrough, view)} />
+        </h2>
+        {canSplit ? (
+          <button
+            key="split"
+            type="button"
+            className="button button-labelled"
+            onClick={(e) =>
+              request(planSplit(walkthrough, selected), e.currentTarget)
+            }
+          >
+            <SquareSplitHorizontal className="icon" aria-hidden="true" />
+            Split spread
+          </button>
+        ) : (
+          <button
+            key="pair"
+            type="button"
+            className="button button-labelled"
+            // Not `disabled`, so it can take focus after a split.
+            aria-disabled={reason !== null || undefined}
+            aria-describedby={reason !== null ? reasonId : undefined}
+            onClick={(e) => {
+              if (reason !== null) return;
+              request(planPair(walkthrough, selected), e.currentTarget);
+            }}
+          >
+            <Columns2 className="icon" aria-hidden="true" />
+            Pair with next page
+          </button>
+        )}
+        {reason !== null && (
+          <p id={reasonId} className="controls-reason">
+            {reason}
+          </p>
+        )}
+        <ViewSettings index={selected} />
+      </div>
+      {dialog}
+    </>
+  );
+}

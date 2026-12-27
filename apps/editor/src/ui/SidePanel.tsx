@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useEditor } from "../state/app-store.js";
 import { CellList } from "./CellList.js";
 import { Tabs, type TabItem } from "./Tabs.js";
+import { ViewTab } from "./ViewTab.js";
 
-type SidePanelTab = "cells";
+type SidePanelTab = "cells" | "view";
 
 /**
  * The panel beside the canvas. Only the user changes the tab: selecting or
@@ -25,6 +26,7 @@ export function SidePanel() {
       ),
       content: <CellList />,
     },
+    { id: "view", label: "View", content: <ViewTab /> },
   ];
 
   return (
