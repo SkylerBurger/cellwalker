@@ -1,3 +1,4 @@
+import { Play } from "lucide-react";
 import { useState } from "react";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { shouldRestoreSelection } from "../preview/preview-book.js";
@@ -31,11 +32,12 @@ export function PreviewButton() {
     <>
       <button
         type="button"
-        className="button"
+        className="button button-labelled"
         disabled={!book || !walkthrough || walkthrough.views.length === 0}
         aria-haspopup="dialog"
         onClick={() => editorStore.getState().openPreview()}
       >
+        <Play className="icon" aria-hidden="true" />
         Preview
       </button>
       {shown && (

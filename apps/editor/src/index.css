@@ -42,10 +42,18 @@ h1 {
   cursor: not-allowed;
 }
 
-.button-icon {
+.button-icon,
+.button-labelled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.button-labelled {
+  gap: 0.4rem;
+}
+
+.button-icon {
   padding: 0.4rem 0.5rem;
 }
 
@@ -541,11 +549,6 @@ h1 {
 
 .canvas-toolbar .button {
   min-width: 2.25rem;
-}
-
-.canvas-toolbar .button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .canvas-zoom {
