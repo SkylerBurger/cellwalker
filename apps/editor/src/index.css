@@ -869,6 +869,41 @@ h1 {
   padding: 0.4rem;
 }
 
+.strip-item {
+  position: relative;
+}
+
+.strip-item.is-dragging {
+  opacity: 0.7;
+  z-index: 1;
+}
+
+.strip-grip {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  display: inline-flex;
+  padding: 0.35rem 0.25rem;
+  color: inherit;
+  background: color-mix(in srgb, Canvas 80%, transparent);
+  border: 0;
+  border-radius: 0.25rem;
+  opacity: 0.7;
+  cursor: grab;
+  touch-action: none;
+}
+
+.strip-grip:hover,
+.strip-grip:focus-visible {
+  opacity: 1;
+  background: Canvas;
+}
+
+.strip-grip .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 .strip-unused-page {
   opacity: 0.5;
 }
