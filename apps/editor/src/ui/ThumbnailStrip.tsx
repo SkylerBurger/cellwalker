@@ -101,7 +101,6 @@ const ViewItem = memo(function ViewItem({
   const { ref, handleRef, isDragging } = useSortable({
     id: item.key,
     index,
-    // Without its grip, the whole item could be dragged.
     disabled: !editing,
   });
   const n = item.viewIndex + 1;
@@ -112,7 +111,9 @@ const ViewItem = memo(function ViewItem({
     (item.cellCount > 0 ? `, ${plural(item.cellCount, "cell", "cells")}` : "");
   return (
     <li
-      ref={ref}
+      // Without its grip, the whole item would be the drag handle, and be
+      // announced as a disabled button.
+      ref={editing ? ref : undefined}
       className={itemClass("strip-item", isDragging)}
       data-view-index={item.viewIndex}
     >
@@ -171,12 +172,14 @@ const UnusedItem = memo(function UnusedItem({
   const { ref, handleRef, isDragging } = useSortable({
     id: item.key,
     index,
-    // Without its grip, the whole item could be dragged.
     disabled: !editing,
   });
   const reasonId = `unused-reason-${item.page.number}`;
   return (
-    <li ref={ref} className={itemClass("strip-item strip-unused", isDragging)}>
+    <li
+      ref={editing ? ref : undefined}
+      className={itemClass("strip-item strip-unused", isDragging)}
+    >
       <div className="strip-unused-page">
         <span className="strip-pages">
           <Thumb page={item.page} />

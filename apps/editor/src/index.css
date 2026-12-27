@@ -454,6 +454,26 @@ h1 {
   word-break: break-word;
 }
 
+.choice {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.choice-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.15rem;
+}
+
+.choice-detail {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

@@ -37,7 +37,8 @@ async function setup(
     ...(options.openCbz && { openCbz: options.openCbz }),
   });
   await store.getState().open((options.file ?? comic()) as File);
-  await settle();
+  // The draft lookup is done once the fingerprint is known.
+  await vi.waitFor(() => expect(store.getState().fingerprint).not.toBeNull());
   const get = store.getState;
   return {
     store,
