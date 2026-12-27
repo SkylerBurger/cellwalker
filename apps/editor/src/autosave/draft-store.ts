@@ -1,10 +1,13 @@
 import type { Walkthrough } from "@cellwalker/format";
+import type { BlankPage } from "../model/index.js";
 
 /** Unsaved work for one book. */
 export interface Draft {
   walkthrough: Walkthrough;
   /** The page order, if the author changed it (see `EditorState`). */
   pageOrder?: readonly string[];
+  /** The blank pages the author inserted, if any (see `EditorState`). */
+  blankPages?: ReadonlyMap<string, BlankPage>;
   fileName: string;
   /** Milliseconds since the epoch. */
   savedAt: number;

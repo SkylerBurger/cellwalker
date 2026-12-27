@@ -1,4 +1,9 @@
-import { CbzError, renamePages, type WritableCbz } from "@cellwalker/cbz";
+import {
+  CbzError,
+  renamePages,
+  type PageSize,
+  type WritableCbz,
+} from "@cellwalker/cbz";
 import { serializeWalkthrough, type Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave } from "../autosave/autosave.js";
@@ -21,6 +26,7 @@ import {
   isPageOrderOf,
   repairDuplicates,
   samePageOrder,
+  type BlankPage,
   type EditResult,
 } from "../model/index.js";
 
@@ -75,6 +81,13 @@ export interface EditorState {
    * while that is the archive's own order. Read it with `pageOrderOf`.
    */
   pageOrder: readonly string[] | null;
+  /**
+   * Every blank page inserted since the book was opened (or restored with a
+   * draft), by path, whether undone or not. Only these pages may be missing from
+   * the page order, or in it without being in the archive, so no other page of
+   * the comic can get lost. Never shrinks while the book is open.
+   */
+  blankPages: ReadonlyMap<string, BlankPage>;
   selectedView: number;
   /** True once an edit changed the walkthrough or the page order since the book was opened. */
   edited: boolean;
@@ -119,14 +132,28 @@ export const pageOrderOf = (
   s: Pick<EditorState, "book" | "pageOrder">,
 ): readonly string[] => s.pageOrder ?? s.book?.pages.map((p) => p.path) ?? [];
 
+const NO_BLANK_PAGES: ReadonlyMap<string, BlankPage> = new Map();
+
+/** The known page sizes by path, inserted blank pages included. */
+export function pageSizesOf({
+  book,
+  blankPages,
+}: Pick<EditorState, "book" | "blankPages">): ReadonlyMap<string, PageSize> {
+  if (!book) return blankPages;
+  if (blankPages.size === 0) return book.sizes;
+  return new Map<string, PageSize>([...blankPages, ...book.sizes]);
+}
+
 /** `order` as stored: null if it is the archive's own or not of this book. */
 function storedPageOrder(
   book: LoadedBook,
   order: readonly string[] | null | undefined,
+  blankPages: ReadonlyMap<string, BlankPage>,
 ): readonly string[] | null {
   if (!order) return null;
   const archive = book.pages.map((p) => p.path);
-  return isPageOrderOf(order, archive) && !samePageOrder(order, archive)
+  return isPageOrderOf(order, archive, blankPages) &&
+    !samePageOrder(order, archive)
     ? order
     : null;
 }
@@ -211,6 +238,8 @@ export interface ApplyEditOptions {
   select?: number;
   /** The page order that goes with the edit. Left out, it does not change. */
   pageOrder?: readonly string[];
+  /** The blank page that the edit inserts, which `pageOrder` then lists. */
+  blankPage?: BlankPage & { file: string };
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
   /**
@@ -396,7 +425,11 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             !samePageOrder(
               pageOrderOf({
                 book,
-                pageOrder: storedPageOrder(book, found.pageOrder),
+                pageOrder: storedPageOrder(
+                  book,
+                  found.pageOrder,
+                  found.blankPages ?? NO_BLANK_PAGES,
+                ),
               }),
               pageOrderOf(get()),
             ));
@@ -489,6 +522,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pageOrderOf({ book, pageOrder: order ?? null }).map(
             (path) => renames.get(path) ?? path,
           ),
+          NO_BLANK_PAGES,
         );
       const renamed = new Map<Walkthrough, Walkthrough>();
       const newNames = (doc: Walkthrough) => {
@@ -740,6 +774,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       fileName: null,
       walkthrough: null,
       pageOrder: null,
+      blankPages: NO_BLANK_PAGES,
       selectedView: 0,
       edited: false,
       saving: false,
@@ -798,6 +833,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             repairDuplicates(loaded.walkthrough).walkthrough,
           ),
           pageOrder: null,
+          blankPages: NO_BLANK_PAGES,
           selectedView: 0,
           edited: false,
           saving: false,
@@ -829,8 +865,13 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (state.status === "loading" || !state.book) {
           return;
         }
+        let { blankPages } = state;
+        if (options?.blankPage) {
+          const { file, ...blank } = options.blankPage;
+          blankPages = new Map([...blankPages, [file, blank]]);
+        }
         const pageOrder = options?.pageOrder
-          ? storedPageOrder(state.book, options.pageOrder)
+          ? storedPageOrder(state.book, options.pageOrder, blankPages)
           : state.pageOrder;
         if (
           walkthrough === state.walkthrough &&
@@ -870,6 +911,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         set({
           walkthrough,
           pageOrder,
+          blankPages,
           edited: true,
           selectedView,
           selectedCell,
@@ -1033,7 +1075,12 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(pendingDraft.walkthrough).walkthrough,
           ),
-          pageOrder: storedPageOrder(book, pendingDraft.pageOrder),
+          pageOrder: storedPageOrder(
+            book,
+            pendingDraft.pageOrder,
+            pendingDraft.blankPages ?? NO_BLANK_PAGES,
+          ),
+          blankPages: pendingDraft.blankPages ?? NO_BLANK_PAGES,
           edited: true,
           selectedView: 0,
           selectedCell: null,
@@ -1091,6 +1138,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           draft: {
             walkthrough: s.walkthrough,
             ...(s.pageOrder && { pageOrder: s.pageOrder }),
+            ...(s.blankPages.size > 0 && { blankPages: s.blankPages }),
             fileName: s.fileName ?? book.fileName,
             savedAt: now(),
           },

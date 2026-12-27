@@ -33,6 +33,14 @@ export {
   type StripViewItem,
 } from "./strip.js";
 export {
+  blankPageSizes,
+  insertPageAsView,
+  pageInsertionIndex,
+  type BlankPage,
+  type BlankPageSizes,
+  type InsertSide,
+} from "./blank-pages.js";
+export {
   isPageOrderOf,
   moveStripItem,
   samePageOrder,

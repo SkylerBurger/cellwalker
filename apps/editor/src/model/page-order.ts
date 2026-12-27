@@ -9,16 +9,21 @@ export function samePageOrder(
   return a.length === b.length && a.every((file, i) => file === b[i]);
 }
 
-/** True if `order` lists every one of `pages` exactly once. */
+/**
+ * True if `order` lists every one of `pages` exactly once and nothing else,
+ * except that any of the `optional` pages may be in it or not.
+ */
 export function isPageOrderOf(
   order: readonly string[],
   pages: readonly string[],
+  optional: { has(file: string): boolean } = new Set(),
 ): boolean {
   const listed = new Set(order);
+  const known = new Set(pages);
   return (
-    order.length === pages.length &&
     listed.size === order.length &&
-    pages.every((file) => listed.has(file))
+    order.every((file) => known.has(file) || optional.has(file)) &&
+    pages.every((file) => listed.has(file) || optional.has(file))
   );
 }
 
