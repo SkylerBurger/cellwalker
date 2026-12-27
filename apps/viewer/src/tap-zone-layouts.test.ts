@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { tapActionAt } from "@cellwalker/player";
 import {
+  DEFAULT_SETTINGS,
   findPreset,
+  layoutFor,
+  layoutZones,
+  MAX_MENU_SIZE,
+  MIN_MENU_SIZE,
+  presetLayout,
   TAP_ZONE_PRESETS,
   zonesOnScreen,
-} from "./tap-zone-presets.js";
+} from "./tap-zone-layouts.js";
 
+const presetZones = (id: string) => layoutZones(presetLayout(id));
 const actionAt = (id: string, x: number, y: number) =>
-  tapActionAt(findPreset(id).zones, x, y, "ltr");
+  tapActionAt(presetZones(id), x, y, "ltr");
 
 describe("TAP_ZONE_PRESETS", () => {
   it("has unique ids, thirds first", () => {
@@ -16,17 +23,31 @@ describe("TAP_ZONE_PRESETS", () => {
     expect(ids[0]).toBe("thirds");
   });
 
-  it("covers the whole surface, with all three actions", () => {
-    for (const preset of TAP_ZONE_PRESETS) {
-      const seen = new Set<string>();
-      for (let i = 0; i <= 20; i++) {
-        for (let j = 0; j <= 20; j++) {
-          const action = tapActionAt(preset.zones, i / 20, j / 20, "ltr");
-          expect(action, `${preset.id} at ${i},${j}`).not.toBeNull();
-          seen.add(action!);
+  it("covers the whole surface, with all three actions, at every size", () => {
+    for (const { id, size: own } of TAP_ZONE_PRESETS) {
+      for (const size of [MIN_MENU_SIZE, own, MAX_MENU_SIZE]) {
+        const zones = layoutZones({ preset: id, size });
+        const seen = new Set<string>();
+        for (let i = 0; i <= 20; i++) {
+          for (let j = 0; j <= 20; j++) {
+            const action = tapActionAt(zones, i / 20, j / 20, "ltr");
+            expect(action, `${id} ${size} at ${i},${j}`).not.toBeNull();
+            seen.add(action!);
+          }
         }
+        expect([...seen].sort(), `${id} ${size}`).toEqual([
+          "menu",
+          "next",
+          "previous",
+        ]);
       }
-      expect([...seen].sort(), preset.id).toEqual(["menu", "next", "previous"]);
+    }
+  });
+
+  it("has sizes the slider can show", () => {
+    for (const { size } of TAP_ZONE_PRESETS) {
+      expect(size).toBeGreaterThanOrEqual(MIN_MENU_SIZE);
+      expect(size).toBeLessThanOrEqual(MAX_MENU_SIZE);
     }
   });
 
@@ -57,8 +78,33 @@ describe("findPreset", () => {
   });
 });
 
+describe("layoutZones", () => {
+  it("sizes the menu, and shares the rest evenly", () => {
+    const [previous, menu, next] = layoutZones({ preset: "thirds", size: 50 });
+    expect(previous).toMatchObject({ x: 0, w: 0.25 });
+    expect(menu).toMatchObject({ x: 0.25, w: 0.5 });
+    expect(next).toMatchObject({ x: 0.75, w: 0.25 });
+  });
+});
+
+describe("layoutFor", () => {
+  const ltr = presetLayout("two-ls");
+  const rtl = presetLayout("top-bottom");
+
+  it("uses the one layout for both directions unless there are two", () => {
+    expect(layoutFor({ ltr, rtl: null }, "ltr")).toBe(ltr);
+    expect(layoutFor({ ltr, rtl: null }, "rtl")).toBe(ltr);
+    expect(layoutFor({ ltr, rtl }, "ltr")).toBe(ltr);
+    expect(layoutFor({ ltr, rtl }, "rtl")).toBe(rtl);
+  });
+
+  it("is thirds by default", () => {
+    expect(layoutFor(DEFAULT_SETTINGS, "rtl").preset).toBe("thirds");
+  });
+});
+
 describe("zonesOnScreen", () => {
-  const zones = findPreset("narrow-centre").zones;
+  const zones = presetZones("narrow-centre");
 
   it("leaves a left-to-right layout as it is", () => {
     expect(zonesOnScreen(zones, "ltr")).toEqual(zones);
@@ -69,24 +115,20 @@ describe("zonesOnScreen", () => {
     expect(previous!.x).toBeCloseTo(0.6);
     expect(previous!.w).toBe(0.4);
     expect(previous!.action).toBe("previous");
-    const rows = zonesOnScreen(findPreset("top-bottom").zones, "rtl");
-    expect(rows.map((z) => [z.x, z.y])).toEqual([
-      [0, 0],
-      [0, 1 / 3],
-      [0, 2 / 3],
-    ]);
+    const rows = zonesOnScreen(presetZones("top-bottom"), "rtl");
+    expect(rows).toEqual(presetZones("top-bottom"));
   });
 
   it("matches what a tap does: the zone drawn under the finger is the one hit", () => {
     for (const preset of TAP_ZONE_PRESETS) {
-      const drawn = zonesOnScreen(preset.zones, "rtl");
+      const drawn = zonesOnScreen(presetZones(preset.id), "rtl");
       for (const [x, y] of [
         [0.05, 0.5],
         [0.5, 0.05],
         [0.95, 0.5],
         [0.5, 0.95],
       ] as const) {
-        const hit = tapActionAt(preset.zones, x, y, "rtl");
+        const hit = tapActionAt(presetZones(preset.id), x, y, "rtl");
         const shown = drawn.find(
           (z) => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h,
         );

@@ -22,9 +22,11 @@ import { StatusMessage } from "./status-message.js";
 import {
   DEFAULT_PRESET_ID,
   findPreset,
+  layoutZones,
+  presetLayout,
   TAP_ZONE_PRESETS,
   zonesOnScreen,
-} from "./tap-zone-presets.js";
+} from "../tap-zone-layouts.js";
 import { withTransitionMs } from "./walkthrough-tools.js";
 
 /** Pause after a transition before auto-play moves on. */
@@ -525,7 +527,7 @@ function onMenu(): void {
 function attachZones(): void {
   detachInput?.();
   detachInput = attachInput(stage, inputTarget, {
-    tapZones: findPreset(presetId).zones,
+    tapZones: layoutZones(presetLayout(presetId)),
     onMenu,
     doubleTap: {
       enabled: doubleTapBox.checked,
@@ -543,7 +545,7 @@ function refreshZoneOverlay(): void {
   zoneOverlay.replaceChildren();
   if (zoneOverlay.hidden) return;
   for (const zone of zonesOnScreen(
-    findPreset(presetId).zones,
+    layoutZones(presetLayout(presetId)),
     readingDirection,
   )) {
     const box = document.createElement("div");
