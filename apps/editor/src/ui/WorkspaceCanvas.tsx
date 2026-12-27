@@ -159,6 +159,12 @@ function CanvasStage({
   const lastFitKey = useRef<FitKey | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [panning, setPanning] = useState(false);
+  /**
+   * The focus outline is hidden from the first click in the canvas until Tab
+   * brings the focus back to it. `:focus-visible` can't tell: it also matches
+   * when a script moves the focus, as a click here does.
+   */
+  const [pointerUsed, setPointerUsed] = useState(false);
 
   const sceneWidth = scene?.width ?? 1;
   const layoutKey = scene?.layoutKey ?? "";
@@ -290,6 +296,28 @@ function CanvasStage({
     return () => surface.removeEventListener("wheel", onWheel);
   }, [zoomBy, panBy, screenPoint]);
 
+  useEffect(() => {
+    let tabbing = false;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      tabbing =
+        event.key === "Tab" &&
+        !(event.altKey || event.ctrlKey || event.metaKey);
+    };
+    const onPointerDown = () => (tabbing = false);
+    const onFocusIn = (event: FocusEvent) => {
+      if (tabbing && event.target === surfaceRef.current) setPointerUsed(false);
+    };
+    // Capturing, so that nothing can stop them on the way.
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("focusin", onFocusIn, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("focusin", onFocusIn, true);
+    };
+  }, []);
+
   // Space turns a drag into a pan. Typing and buttons elsewhere keep space.
   useEffect(() => {
     // Noted as focus arrives: a key press makes the focused element match
@@ -347,6 +375,7 @@ function CanvasStage({
     setPanning(false);
   };
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    setPointerUsed(true);
     surfaceRef.current?.focus({ preventScroll: true });
     const middle = event.button === 1;
     if (!middle && !(event.button === 0 && spaceDown)) {
@@ -446,6 +475,7 @@ function CanvasStage({
           className="canvas-surface"
           style={{ cursor }}
           data-tool={panning || spaceDown ? "pan" : tool}
+          data-pointer-used={pointerUsed || undefined}
           tabIndex={0}
           role="group"
           aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing to move only horizontally or vertically."

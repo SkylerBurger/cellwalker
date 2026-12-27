@@ -580,6 +580,11 @@ h1 {
   outline-offset: -3px;
 }
 
+/* No outline while the author works with the mouse: see WorkspaceCanvas.tsx. */
+.canvas-surface[data-pointer-used]:focus-visible {
+  outline: none;
+}
+
 .canvas-svg {
   display: block;
 }
