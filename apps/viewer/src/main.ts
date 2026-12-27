@@ -243,12 +243,15 @@ new ResizeObserver(resize).observe(canvas);
 window.addEventListener("resize", resize);
 resize();
 
-// The splash hides the page, so keys must not turn it. Capturing on the window
-// comes before the reader's own listener on the document.
+// The splash hides the page, so keys must not turn it. Nor behind the settings,
+// where focus can be on the body (the dialog handles keys inside it). Capturing
+// on the window comes before the reader's own listener on the document.
 window.addEventListener(
   "keydown",
   (event) => {
-    if (!loadingState.hidden) event.stopPropagation();
+    const behindSettings =
+      settings.open && !settings.contains(event.target as Node);
+    if (!loadingState.hidden || behindSettings) event.stopPropagation();
   },
   { capture: true },
 );
