@@ -24,6 +24,14 @@ While a book opens, a splash shows the name "cellwalker" and a spinner until the
 
 The viewer remembers the mode and step for each book in `localStorage`, keyed by the CBZ's fingerprint. It keeps the 200 most recently read books. The position stays in that browser; it does not sync between browsers or devices.
 
+## Tap zones
+
+The sliders button in the toolbar opens the tap-zone settings: which parts of the screen go to the previous page or step, open the menu, or go to the next. There are four layouts (thirds, two Ls, narrow centre, top and bottom), and a slider sets the size of the menu zone. Right-to-left books use the same layout mirrored, unless you give them one of their own.
+
+The choice applies to every book at once and is saved in `localStorage` in that browser. If the saved data is missing or damaged, the viewer uses thirds. Every layout has a menu zone of at least 15% of the screen's width or height (both, for two Ls), so the toolbar can always be reached.
+
+The dialog's markup is in `index.html`, which does not count toward the bundle budget.
+
 ## Offline and installing
 
 The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the first visit it works offline: the service worker precaches the app shell only, never your comics. The manifest uses a relative `start_url` and `scope`, so hosting under a sub-path only needs Vite's `base` set. Install it from the browser's install prompt or menu.
@@ -47,7 +55,7 @@ The build ships two notices. Deploy both with the app.
 
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 58 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 59 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 
