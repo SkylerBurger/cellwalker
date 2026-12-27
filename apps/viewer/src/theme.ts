@@ -45,3 +45,22 @@ export function applyTheme(theme: Theme, doc: ThemeDocument): void {
     else meta.media = `(prefers-color-scheme: ${look})`;
   }
 }
+
+/** What Capacitor's Android shell adds to `window`; browsers have none of it. */
+export interface CapacitorWindow {
+  Capacitor?: {
+    Plugins?: {
+      SystemBars?: { setStyle(options: { style: string }): Promise<void> };
+    };
+  };
+}
+
+/**
+ * Keeps the Android app's clock and battery icons readable over the page.
+ * Capacitor would match them to the phone's theme, not to the chosen one.
+ */
+export function styleSystemBars(theme: Theme, win: CapacitorWindow): void {
+  const style =
+    theme === "system" ? "DEFAULT" : theme === "dark" ? "DARK" : "LIGHT";
+  void win.Capacitor?.Plugins?.SystemBars?.setStyle({ style });
+}

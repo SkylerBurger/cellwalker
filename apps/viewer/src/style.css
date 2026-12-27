@@ -268,6 +268,8 @@ dialog form {
   gap: 1rem;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Over the canvas, which stays black after a book that could not be shown. */
+  background: var(--page);
   text-align: center;
 }
 

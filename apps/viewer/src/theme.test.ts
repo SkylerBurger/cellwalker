@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import html from "../index.html?raw";
 import {
   THEME_KEY,
   applyTheme,
   loadTheme,
   saveTheme,
+  styleSystemBars,
   type Theme,
   type ThemeDocument,
 } from "./theme.js";
@@ -76,6 +77,25 @@ describe("applyTheme", () => {
       applyTheme(theme, page.doc);
       expect(page.shown()).toEqual(expected[theme]);
     }
+  });
+});
+
+describe("styleSystemBars", () => {
+  it.each([
+    ["system", "DEFAULT"],
+    ["light", "LIGHT"],
+    ["sepia", "LIGHT"],
+    ["dark", "DARK"],
+  ] as const)("asks for the bars of %s", (theme, style) => {
+    const setStyle = vi.fn(() => Promise.resolve());
+    styleSystemBars(theme, {
+      Capacitor: { Plugins: { SystemBars: { setStyle } } },
+    });
+    expect(setStyle.mock.calls).toEqual([[{ style }]]);
+  });
+
+  it("does nothing in a browser", () => {
+    expect(() => styleSystemBars("light", {})).not.toThrow();
   });
 });
 

@@ -15,7 +15,14 @@ import { findSavedStart } from "./saved-start.js";
 import { layoutFor, layoutZones } from "./tap-zone-layouts.js";
 import { setUpTapZoneSettings } from "./tap-zone-settings.js";
 import { loadTapZones, saveTapZones } from "./tap-zone-store.js";
-import { applyTheme, loadTheme, saveTheme, type Theme } from "./theme.js";
+import {
+  applyTheme,
+  loadTheme,
+  saveTheme,
+  styleSystemBars,
+  type CapacitorWindow,
+  type Theme,
+} from "./theme.js";
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
@@ -291,12 +298,15 @@ setUpTapZoneSettings(settings, tapZones, (changed) => {
   saveTapZones(storage, changed);
 });
 
-// The script in index.html has already applied it.
+// The script in index.html has already applied it to the page.
+const theme = loadTheme(storage);
+styleSystemBars(theme, window as CapacitorWindow);
 const themePicker = settings.querySelector<HTMLSelectElement>("#theme select")!;
-themePicker.value = loadTheme(storage);
+themePicker.value = theme;
 themePicker.addEventListener("change", () => {
   const theme = themePicker.value as Theme;
   applyTheme(theme, document);
+  styleSystemBars(theme, window as CapacitorWindow);
   saveTheme(storage, theme);
 });
 el("settings-button").addEventListener("click", () => settings.showModal());
