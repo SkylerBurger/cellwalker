@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { documentTitle, pageCount, viewCount } from "./book-details.js";
+import {
+  documentTitle,
+  pageCount,
+  pageJumpError,
+  viewCount,
+} from "./book-details.js";
 
 describe("book details", () => {
   it("counts pages and views", () => {
@@ -14,6 +19,16 @@ describe("book details", () => {
       "1 view",
       "18 views",
     ]);
+  });
+
+  it("says why a page number led nowhere", () => {
+    const range = "Enter a page from 1 to 240";
+    expect(pageJumpError({ kind: "view", viewIndex: 3 }, 240)).toBeNull();
+    expect(pageJumpError({ kind: "not-a-number" }, 240)).toBe(range);
+    expect(pageJumpError({ kind: "out-of-range" }, 240)).toBe(range);
+    expect(pageJumpError({ kind: "unused", page: 12 }, 240)).toBe(
+      "Page 12 isn’t in the walkthrough",
+    );
   });
 
   it("puts the file name first in the browser tab's title", () => {

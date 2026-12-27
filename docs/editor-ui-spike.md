@@ -33,7 +33,7 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 | Area                  | What it holds                                                                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page count                                       |
+| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page number field and page count                 |
 | Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                              |
 | Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                              |
 | Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |

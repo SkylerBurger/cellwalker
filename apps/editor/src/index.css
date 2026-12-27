@@ -232,18 +232,39 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * Fills the space that keeps the buttons after it at the right. Nothing else in
- * the header can shrink, so in a narrow window this is cut off to fit them.
- */
-.book-facts {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Fills the space that keeps the buttons after it at the right. */
+.page-field {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   white-space: nowrap;
-  margin: 0;
-  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-field input {
+  font: inherit;
+  font-variant-numeric: inherit;
+  text-align: center;
+}
+
+.page-field input[aria-invalid="true"] {
+  outline: 2px solid #dc2626;
+}
+
+/* Hangs over the workspace, so the header does not change size. */
+.page-field-error {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #dc2626;
+  border-radius: 0.375rem;
+  background: Canvas;
+  color: CanvasText;
+  font-size: 0.875rem;
 }
 
 .polygon-buttons {
@@ -251,7 +272,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  /* Stays at the right when .book-facts is hidden. */
+  /* Stays at the right when .page-field is hidden. */
   margin-left: auto;
   white-space: nowrap;
 }
@@ -272,13 +293,49 @@ h1 {
   }
 }
 
+/* The page field can't shrink, so make room for the polygon buttons beside it. */
+@media (max-width: 1400px) {
+  .book-header:has(.polygon-buttons) {
+    gap: 0.5rem;
+  }
+
+  .book-header:has(.polygon-buttons) .page-field-count {
+    display: none;
+  }
+}
+
+/* Fits a tablet held upright, with the pages panel hidden. */
+@media (max-width: 960px) {
+  .book-header {
+    padding-inline: 0.5rem;
+  }
+
+  .view-stepper {
+    gap: 0.25rem;
+  }
+
+  .page-field-label,
+  .page-field-count {
+    display: none;
+  }
+
+  /* Leaves the icon. Still the button's name for screen readers. */
+  .preview-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* Makes room for the polygon buttons. Changing view would drop the draft. */
 @media (max-width: 1250px) {
   .book-header {
     gap: 0.5rem;
   }
 
-  .book-header:has(.polygon-buttons) :is(.book-facts, .view-stepper),
+  .book-header:has(.polygon-buttons) :is(.page-field, .view-stepper),
   .polygon-buttons-title {
     display: none;
   }
