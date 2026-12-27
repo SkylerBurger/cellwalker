@@ -1,4 +1,11 @@
-import { memo, useCallback, useContext, useEffect, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   effectiveDirection,
@@ -8,6 +15,7 @@ import {
 import { editorStore, useEditor } from "../state/app-store.js";
 import { viewLabel } from "../state/view-text.js";
 import { focusCanvas } from "./canvas-focus.js";
+import { gridKeyTarget } from "./grid-keys.js";
 import { Modal } from "./Modal.js";
 import { PageNames, Thumb } from "./Thumb.js";
 import {
@@ -22,10 +30,13 @@ const close = () => editorStore.getState().closeGrid();
 const ViewTile = memo(function ViewTile({
   item,
   selected,
+  tabStop,
   onPick,
 }: {
   item: StripViewItem;
   selected: boolean;
+  /** Whether Tab reaches it: one tile at a time, moved by the arrow keys. */
+  tabStop: boolean;
   onPick(viewIndex: number): void;
 }) {
   return (
@@ -35,6 +46,8 @@ const ViewTile = memo(function ViewTile({
         className="grid-tile"
         aria-current={selected ? "true" : undefined}
         aria-label={viewLabel(item)}
+        tabIndex={tabStop ? 0 : -1}
+        data-view-index={item.viewIndex}
         data-autofocus={selected ? true : undefined}
         onClick={() => onPick(item.viewIndex)}
       >
@@ -76,6 +89,8 @@ function PageGrid() {
   const rtl = useEditor(
     (s) => s.walkthrough && effectiveDirection(s.walkthrough) === "rtl",
   );
+  /** The view the keyboard is at. Moving it does not select the view. */
+  const [active, setActive] = useState(selected);
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
 
@@ -86,16 +101,40 @@ function PageGrid() {
     requestAnimationFrame(focusCanvas);
   }, []);
 
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const list = event.currentTarget;
+    const tiles = [...list.querySelectorAll<HTMLElement>(".grid-tile")];
+    const target = gridKeyTarget({
+      key: event.key,
+      current: tiles.findIndex((tile) => tile === document.activeElement),
+      tiles: tiles.map((tile) => tile.getBoundingClientRect()),
+      viewHeight: list.parentElement?.clientHeight ?? 0,
+      rtl: rtl === true,
+    });
+    const tile = target === null ? undefined : tiles[target];
+    if (!tile) return;
+    event.preventDefault();
+    setActive(Number(tile.dataset.viewIndex));
+    tile.focus({ preventScroll: true });
+    tile.scrollIntoView({ block: "nearest" });
+  }
+
   return (
     <VisibilityContext.Provider value={hub}>
       <div ref={(element) => hub.setRoot(element)} className="grid-scroll">
-        <ol className={rtl ? "grid-list grid-rtl" : "grid-list"}>
+        <ol
+          className={rtl ? "grid-list grid-rtl" : "grid-list"}
+          onKeyDown={onKeyDown}
+        >
           {items.map((item) =>
             item.kind === "view" ? (
               <ViewTile
                 key={item.key}
                 item={item}
                 selected={item.viewIndex === selected}
+                tabStop={item.viewIndex === active}
                 onPick={onPick}
               />
             ) : (
