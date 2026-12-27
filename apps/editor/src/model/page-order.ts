@@ -34,7 +34,7 @@ export function isPageOrderOf(
  * `doc` does not list goes, since the import clears the undo history that could
  * remove it. A blank page that was undone, or a page that was deleted, comes
  * back if `doc` uses it: next to its neighbor in the views, else at its place in
- * the archive. Every other page stays where it is.
+ * the archive, else next to its neighbor in the pages `doc` lists. Every other page stays where it is.
  */
 export function importedPageOrder(
   order: readonly string[],
@@ -51,7 +51,9 @@ export function importedPageOrder(
   );
   const canReturn = (file: string) =>
     blankPages.has(file) || deletedPages.has(file);
-  for (const sequence of [shown, archive]) {
+  // Pages that no view shows and a save left out are in neither of the first two.
+  const listed = doc.pages.map((p) => p.file);
+  for (const sequence of [shown, archive, listed]) {
     sequence.forEach((file, i) => {
       if (!used.has(file) || !canReturn(file) || next.includes(file)) {
         return;

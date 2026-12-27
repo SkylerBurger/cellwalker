@@ -1,4 +1,4 @@
-import { openWritableCbz, type WritableCbz } from "@cellwalker/cbz";
+import { CbzError, openWritableCbz, type WritableCbz } from "@cellwalker/cbz";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -177,7 +177,7 @@ describe("saving after a page was deleted", () => {
     expect(await t.save()).toEqual(withBlank);
   });
 
-  it("keeps the old book open if the image can't be read", async () => {
+  it("keeps the old book open if reading the image fails for now", async () => {
     const original = await contents(comic());
     const t = await setup();
     const { book } = t.get();
@@ -186,6 +186,66 @@ describe("saving after a page was deleted", () => {
     expect((await t.save()).names).toEqual(["1.png", "3.png"]);
     expect(t.get().book).toBe(book);
     t.get().undo();
+    expect(await t.save()).toEqual(original);
+  });
+
+  it("goes on without undo of a page whose image is damaged", async () => {
+    const stored = new Map<string, Draft>();
+    const t = await setup({ drafts: memoryDrafts(stored) });
+    const { book } = t.get();
+    vi.spyOn(book!.cbz, "readPage").mockRejectedValue(
+      new CbzError("corrupt-page", "damaged"),
+    );
+    t.addCell();
+    t.remove("2.png");
+    t.addCell();
+    t.addCell();
+    t.get().undo();
+    await t.save();
+    expect(t.get().book).not.toBe(book);
+    expect(t.get().notices.map((n) => n.text)).toEqual([
+      "The image of “2.png” could not be read, so deleting that page can’t be undone.",
+    ]);
+    // Only the edits after the delete are left, in both directions.
+    expect(t.get().past).toHaveLength(1);
+    expect(t.get().future).toHaveLength(1);
+    t.get().redo();
+    await settle();
+
+    // Work done since is found when the saved file is opened again.
+    const later = await setup({
+      file: t.written[0]!,
+      drafts: memoryDrafts(stored),
+    });
+    await vi.waitFor(() => expect(later.get().pendingDraft).not.toBeNull());
+    later.get().restoreDraft();
+    expect(await later.save()).toMatchObject({
+      names: ["1.png", "3.png"],
+      cells: [3, 0],
+    });
+  });
+
+  it("keeps the old book if a damaged page is back before the save ends", async () => {
+    const original = await contents(comic());
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const t = await setup({
+      openCbz: async (blob) => {
+        await held;
+        return openWritableCbz(blob);
+      },
+    });
+    const { book } = t.get();
+    vi.spyOn(book!.cbz, "readPage").mockRejectedValue(
+      new CbzError("corrupt-page", "damaged"),
+    );
+    t.remove("2.png");
+    const saving = t.get().save();
+    await vi.waitFor(() => expect(t.get().edited).toBe(false));
+    t.get().undo();
+    release();
+    await saving;
+    expect(t.get().book).toBe(book);
     expect(await t.save()).toEqual(original);
   });
 
@@ -237,7 +297,84 @@ describe("saving after a page was deleted", () => {
   });
 });
 
+describe("an import after a page was deleted and saved", () => {
+  it("brings back a page that it lists but shows in no view", async () => {
+    const t = await setup();
+    const { walkthrough } = t.get();
+    t.get().applyEdit({
+      walkthrough: {
+        ...walkthrough!,
+        views: walkthrough!.views.filter((v) => v.pages[0] !== "2.png"),
+      },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    const json = JSON.stringify(t.get().walkthrough);
+    const before = await t.save();
+    t.remove("2.png");
+    await t.save();
+    t.get().importJson(json);
+    expect(t.get().notices).toEqual([]);
+    expect(await t.save()).toEqual(before);
+  });
+});
+
 describe("drafts of a book with a deleted page", () => {
+  it("keeps its name from a blank page inserted before the draft is restored", async () => {
+    const stored = new Map<string, Draft>();
+    const file = comic(["1.png", "1a.png", "2.png"]);
+    const original = await contents(file);
+    const t = await setup({ file, drafts: memoryDrafts(stored) });
+    const { walkthrough } = t.get();
+    // Neither listed nor shown, so only the draft's deleted pages name it.
+    t.get().applyEdit({
+      walkthrough: {
+        ...walkthrough!,
+        pages: walkthrough!.pages.filter((p) => p.file !== "1a.png"),
+        views: walkthrough!.views.filter((v) => v.pages[0] !== "1a.png"),
+      },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    await t.save();
+    t.remove("1a.png");
+    await t.save();
+    t.get().undo();
+    await settle();
+
+    const later = await setup({
+      file: t.written.at(-1)!,
+      drafts: memoryDrafts(stored),
+    });
+    expect(later.get().pendingDraft).not.toBeNull();
+    insertBlankPage(later.store, {
+      color: "white",
+      side: "after",
+      size: "single",
+    });
+    expect([...later.get().blankPages.keys()]).not.toContain("1a.png");
+    later.get().restoreDraft();
+    expect((await later.save()).images).toEqual(original.images);
+  });
+
+  it("keeps an undecided draft's cells if a page it has is damaged", async () => {
+    const stored = new Map<string, Draft>();
+    const first = await setup({ drafts: memoryDrafts(stored) });
+    first.addCell();
+    await settle();
+    const t = await setup({ drafts: memoryDrafts(stored) });
+    vi.spyOn(t.get().book!.cbz, "readPage").mockRejectedValue(
+      new CbzError("corrupt-page", "damaged"),
+    );
+    t.remove("2.png");
+    await t.save();
+    t.get().restoreDraft();
+    expect(await t.save()).toMatchObject({
+      names: ["1.png", "3.png"],
+      cells: [1, 0, 0],
+    });
+  });
+
   it("has the image of a page that came back after a save", async () => {
     const original = await contents(comic());
     const drafts = await openDraftStore(new IDBFactory());

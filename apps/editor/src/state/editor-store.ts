@@ -99,7 +99,8 @@ export interface EditorState {
    * Every page of the comic deleted since the book was opened (or restored with
    * a draft), by path, whether undone or not. A save that leaves one out puts
    * its image here, so the archive or this always has it and undo can bring it
-   * back. Never shrinks while the book is open.
+   * back. If the image is damaged, the page goes from here and from the undo
+   * history instead.
    */
   deletedPages: ReadonlyMap<string, DeletedPage>;
   /**
@@ -406,6 +407,14 @@ const SAVE_NEEDS_CLICK =
 const changedPagesNotice = (count: number) =>
   `${count === 1 ? "1 page is" : `${count} pages are`} not the same as when this walkthrough was exported. If pages were reordered since then, its cells can be on the wrong pages.`;
 
+const lostPageNotice = (file: string) =>
+  `The image of “${file}” could not be read, so deleting that page can’t be undone.`;
+
+/** Reading the page fails every time, so there is no use in trying again. */
+const isUnreadablePage = (error: unknown) =>
+  error instanceof CbzError &&
+  ["corrupt-page", "unsupported-page", "page-too-large"].includes(error.code);
+
 /** The chosen file was moved or deleted, or access to it was taken away. */
 const isTargetLost = (error: unknown) =>
   error instanceof Error &&
@@ -557,30 +566,44 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       ];
     }
 
-    /** The pages of `book` that a save leaves out and that can't be drawn again. */
+    /**
+     * The pages of `book` that a save leaves out and that can't be drawn again,
+     * and the paths of those whose image is damaged or too large to read.
+     */
     async function readLeftOut(
       book: LoadedBook,
       savedPages: readonly string[],
       sizes: ReadonlyMap<string, PageSize>,
-    ): Promise<ReadonlyMap<string, DeletedPage>> {
+    ): Promise<{
+      leftOut: ReadonlyMap<string, DeletedPage>;
+      lost: ReadonlySet<string>;
+    }> {
       const saved = new Set(savedPages);
       const { blankPages } = get();
-      const pages = new Map<string, DeletedPage>();
+      const leftOut = new Map<string, DeletedPage>();
+      const lost = new Set<string>();
       for (const { path } of book.pages) {
         if (saved.has(path) || blankPages.has(path)) continue;
         const size = sizes.get(path);
-        const image = await book.cbz.readPage(path);
-        pages.set(path, { image, ...(size && { size }) });
+        try {
+          const image = await book.cbz.readPage(path);
+          leftOut.set(path, { image, ...(size && { size }) });
+        } catch (error) {
+          if (!isUnreadablePage(error)) throw error;
+          lost.add(path);
+        }
       }
-      return pages;
+      return { leftOut, lost };
     }
 
     /**
      * After a save that renamed, added or left out pages, puts the saved copy
      * in place of the open book, so that drafts, exports and later saves match the file. The
      * document, undo history and any undecided draft get the new names, and the
-     * images left out are kept for undo. If the copy can't be opened or such an
-     * image can't be read, the old book stays: it still saves correctly.
+     * images left out are kept for undo. Undo steps that need an image which is
+     * damaged go, since staying with the old book would store drafts where the
+     * saved file does not find them. If the copy can't be opened or anything else
+     * fails, the old book does stay: it still saves correctly.
      */
     async function switchToSaved(
       book: LoadedBook,
@@ -597,8 +620,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       let saved: LoadedBook | undefined;
       let newFingerprint: string | null;
       let leftOut: ReadonlyMap<string, DeletedPage>;
+      let lost: ReadonlySet<string>;
       try {
-        leftOut = await readLeftOut(book, savedPages, known);
+        ({ leftOut, lost } = await readLeftOut(book, savedPages, known));
         saved = await reopenSaved(
           book,
           blob,
@@ -624,7 +648,11 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         ...s.deletedPages.keys(),
         ...draftFiles(),
       ].some((file) => !wasSaved.has(file) && given.has(file));
-      if (s.book !== book || !s.walkthrough || clashes) {
+      const needsLost = ({ pageOrder }: Pick<Snapshot, "pageOrder">) =>
+        lost.size > 0 &&
+        pageOrderOf({ book, pageOrder }).some((f) => lost.has(f));
+      // If the delete was undone meanwhile, only the old book has the page.
+      if (s.book !== book || !s.walkthrough || clashes || needsLost(s)) {
         void saved.cbz.close().catch(() => undefined);
         return;
       }
@@ -635,15 +663,16 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         );
       const blankPages = newKeys(s.blankPages);
       const deletedPages = newKeys(mergeDeletedPages(s.deletedPages, leftOut));
+      for (const file of lost) deletedPages.delete(file);
       const newOrder = (
         order: readonly string[] | null | undefined,
         extraPages: ExtraPages = { blankPages, deletedPages },
       ) =>
         storedPageOrder(
           saved,
-          pageOrderOf({ book, pageOrder: order ?? null }).map(
-            (path) => renames.get(path) ?? path,
-          ),
+          pageOrderOf({ book, pageOrder: order ?? null })
+            .filter((path) => !lost.has(path))
+            .map((path) => renames.get(path) ?? path),
           extraPages,
         );
       const renamed = new Map<Walkthrough, Walkthrough>();
@@ -666,6 +695,15 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         before: newPoint(entry.before),
         after: newPoint(entry.after),
       });
+      /** The steps, nearest last, up to the first that needs a lost page. */
+      const newHistory = (steps: readonly HistoryEntry[]) =>
+        steps
+          .slice(
+            steps.findLastIndex(
+              (e) => needsLost(e.before) || needsLost(e.after),
+            ) + 1,
+          )
+          .map(newEntry);
 
       savedBooks.add(saved);
       const target = targets.get(book);
@@ -707,8 +745,15 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         pageOrder: newOrder(s.pageOrder),
         blankPages,
         deletedPages,
-        past: s.past.map(newEntry),
-        future: s.future.map(newEntry),
+        past: newHistory(s.past),
+        future: newHistory(s.future),
+        notices: [
+          ...s.notices,
+          ...[...lost].map((file) => ({
+            id: nextNoticeId++,
+            text: lostPageNotice(file),
+          })),
+        ],
         fingerprint: s.fingerprint === null ? null : newFingerprint,
         pendingDraft,
         previewOpen: false,

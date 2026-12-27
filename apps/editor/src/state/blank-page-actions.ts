@@ -87,6 +87,7 @@ export function insertBlankPage(
     ...state.deletedPages.keys(),
     ...(pendingDraft?.walkthrough.pages.map((p) => p.file) ?? []),
     ...(pendingDraft?.blankPages?.keys() ?? []),
+    ...(pendingDraft?.deletedPages?.keys() ?? []),
   ]);
   const result = insertPageAsView(
     walkthrough,
