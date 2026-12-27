@@ -4,7 +4,11 @@ export function EmptyState() {
   return (
     <section className="empty">
       {/* Decorative: the heading already says the name. */}
-      <img className="empty-icon" src="/icon.svg" alt="" />
+      <img
+        className="empty-icon"
+        src={`${import.meta.env.BASE_URL}icon.svg`}
+        alt=""
+      />
       <h1>cellwalker editor</h1>
       <p>Open a comic book archive to add a walkthrough to it.</p>
       <OpenButton />

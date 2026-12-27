@@ -28,4 +28,21 @@
     <g transform="matrix(1,0,0,1,0,1390.56)">
         <rect x="3293.37" y="772.532" width="1892.7" height="836.91" style="fill:rgb(172,255,255);stroke:black;stroke-width:110.64px;"/>
     </g>
+    <g transform="matrix(-0.939405,0.342809,-0.342809,-0.939405,8271.25,4872.76)">
+        <g transform="matrix(-1,-1.22465e-16,1.02572e-16,-0.837567,8944.79,5380.76)">
+            <rect x="5429.57" y="570.435" width="628.9" height="4859.13" style="fill:rgb(227,166,0);stroke:black;stroke-width:119.96px;"/>
+        </g>
+        <g transform="matrix(1,2.44929e-16,-2.44929e-16,1,9.09495e-13,-5071.86)">
+            <path d="M3200.78,5349.57L3515.22,5904.99L2886.33,5904.99L3200.78,5349.57Z" style="fill:rgb(255,247,190);stroke:black;stroke-width:110.64px;"/>
+        </g>
+        <g transform="matrix(-1,-1.22465e-16,1.22465e-16,-1,6401.55,6021.53)">
+            <rect x="2886.33" y="686.967" width="628.9" height="431.579" style="fill:rgb(202,215,210);stroke:black;stroke-width:110.64px;"/>
+        </g>
+        <g transform="matrix(-1,-1.22465e-16,1.22465e-16,-1,6401.55,6021.53)">
+            <rect x="2886.33" y="277.71" width="628.9" height="409.257" style="fill:rgb(255,145,243);stroke:black;stroke-width:110.64px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,-87.7477,0)">
+            <path d="M3288.52,277.71L3376.27,453.205L3200.78,453.205L3288.52,277.71Z" style="fill:rgb(255,214,124);fill-opacity:0.38;stroke:black;stroke-width:110.64px;"/>
+        </g>
+    </g>
 </svg>

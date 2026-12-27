@@ -14,6 +14,8 @@ export const NO_READABLE_PAGES_MESSAGE =
   "None of the pages in this file could be read, so there is nothing to edit.";
 export const GENERIC_OPEN_ERROR =
   "Something went wrong while opening this file.";
+export const LAUNCHED_FILE_ERROR =
+  "That file could not be read. It may have been moved or deleted.";
 export const NO_BOOK_FILE_MESSAGE =
   "That is not a CBZ file. Drop a .cbz or .zip file.";
 

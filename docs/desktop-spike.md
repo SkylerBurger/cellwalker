@@ -13,9 +13,9 @@ pay for its upkeep.
 | Need                         | Web app                                               | Desktop app (Tauri)                           |
 | ---------------------------- | ----------------------------------------------------- | --------------------------------------------- |
 | The whole screen             | Yes, with a fullscreen button (to build)              | The same button                               |
-| Own window and icon          | The viewer can be installed; the editor can't yet     | Yes                                           |
+| Own window and icon          | Yes, once installed from the browser                  | Yes                                           |
 | Save over the opened file    | Desktop Chromium only; other browsers download a copy | Works on Windows with the same code           |
-| Open a comic from the system | Installed viewer, desktop Chromium only               | Possible, not tested                          |
+| Open a comic from the system | Installed apps, desktop Chromium only                 | Possible, not tested                          |
 | Updates                      | Come with the site                                    | An updater or a new download                  |
 | Upkeep                       | None extra                                            | Rust, installers, signing, a build per system |
 
@@ -55,9 +55,9 @@ macOS or Linux. Electron was not tried.
 
 ## Things to know
 
-- **A site under a sub-path breaks the editor's empty-screen icon.**
-  `EmptyState.tsx` loads `/icon.svg` from the top of the site. Using
-  `import.meta.env.BASE_URL` fixes it. This matters for hosting too.
+- **A site under a sub-path broke the editor's empty-screen icon.**
+  `EmptyState.tsx` loaded `/icon.svg` from the top of the site. Fixed in
+  [#124](https://github.com/SkylerBurger/cellwalker/issues/124).
 - **WebView2 can give a page a real file handle** for a path
   (`CreateWebFileSystemFileHandle`), which would let the viewer open files as it does
   when installed from a browser. The API exists; the prototype's use of it was not
@@ -73,5 +73,5 @@ macOS or Linux. Electron was not tried.
 
 1. A fullscreen button in the editor and the viewer
    ([#123](https://github.com/SkylerBurger/cellwalker/issues/123)).
-2. Make the editor installable, as the viewer is
+2. Done: make the editor installable, as the viewer is
    ([#124](https://github.com/SkylerBurger/cellwalker/issues/124)).
