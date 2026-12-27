@@ -1,4 +1,3 @@
-import type { Cbz } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
@@ -6,6 +5,7 @@ import { GripVertical, SquarePlus, Trash2 } from "lucide-react";
 import {
   memo,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -47,13 +47,12 @@ import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
-import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
+  ThumbnailSourceContext,
   VisibilityContext,
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
-import { usePageReader } from "./use-page-reader.js";
 import { useReorderDrag } from "./use-reorder-drag.js";
 import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
@@ -489,17 +488,12 @@ function StripList() {
   );
 }
 
-function StripThumbnails({ cbz }: { cbz: Cbz }) {
-  return (
-    <ThumbnailProviderGate reader={usePageReader(cbz)}>
-      <StripList />
-    </ThumbnailProviderGate>
-  );
+function StripThumbnails() {
+  const source = useContext(ThumbnailSourceContext);
+  return source && <StripList key={source.id} />;
 }
 
 export function ThumbnailStrip() {
-  const cbz = useEditor((s) => s.book?.cbz);
-  if (!cbz) return null;
   return (
     <ResizablePanel
       panel="pages"
@@ -509,7 +503,7 @@ export function ThumbnailStrip() {
     >
       <div className="strip-content">
         <PageTools />
-        <StripThumbnails cbz={cbz} />
+        <StripThumbnails />
       </div>
     </ResizablePanel>
   );
