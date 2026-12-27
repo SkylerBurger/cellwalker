@@ -16,6 +16,7 @@ import {
 import { STALE_MESSAGE } from "../state/view-text.js";
 import { AutoPairDialog } from "./AutoPairDialog.js";
 import { ConfirmEditDialog } from "./ConfirmEditDialog.js";
+import { focusPanelToggle } from "./panel-ids.js";
 
 type DialogState = { book: LoadedBook; opener: HTMLElement } & (
   { kind: "confirm"; plan: ViewEditPlan } | { kind: "autopair" }
@@ -32,7 +33,8 @@ interface ViewEdits {
 /**
  * Edits to the layout of the views, with the dialogs that ask first. Focus
  * goes back to the button that was used, or to the first button in the
- * container if that one is gone.
+ * container if that one is gone. If the side panel was hidden meanwhile, it
+ * goes to the panel's toggle.
  */
 export function useViewEdits(
   container: RefObject<HTMLElement | null>,
@@ -56,6 +58,11 @@ export function useViewEdits(
   const restoreFocus = useCallback(
     (opener: HTMLElement) => {
       requestAnimationFrame(() => {
+        // Another tab can hide the panel while the dialog is open.
+        if (container.current?.closest("[hidden]")) {
+          focusPanelToggle("side");
+          return;
+        }
         const target = opener.isConnected
           ? opener
           : container.current?.querySelector<HTMLElement>(

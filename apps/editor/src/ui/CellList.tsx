@@ -12,6 +12,7 @@ import {
   type CellDrag,
   type CellRow,
 } from "../state/cell-list-actions.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { setGestureActive } from "./gesture-state.js";
 import { IconButton } from "./IconButton.js";
@@ -67,10 +68,13 @@ export function CellList() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const viewIndex = useEditor((s) => s.selectedView);
   const selectedCell = useEditor((s) => s.selectedCell);
+  const open = usePreferences((s) => s.panels.side);
   const listRef = useRef<HTMLOListElement>(null);
   const rows = cellRows(walkthrough, viewIndex);
   /** What the current drag grabbed; checked on drop, since undo may intervene. */
   const dragRef = useRef<CellDrag | null>(null);
+  /** Cancels the current drag. */
+  const cancelDragRef = useRef<(() => void) | null>(null);
 
   // A reorder drag is a gesture: shortcuts stand down until it ends. Never
   // leave the flag set if the list goes away mid-drag.
@@ -82,13 +86,23 @@ export function CellList() {
     [],
   );
 
-  // Keep the selected row visible when the selection changes elsewhere.
+  // Hiding the panel keeps the list mounted. A keyboard drag would carry on
+  // unseen, and its next key press could drop the cell anywhere.
+  useEffect(() => {
+    if (open || !dragRef.current) return;
+    dragRef.current = null;
+    setGestureActive(false);
+    cancelDragRef.current?.();
+  }, [open]);
+
+  // Keep the selected row visible when the selection changes elsewhere. A
+  // hidden list can't scroll, so catch up when the panel opens.
   useEffect(() => {
     if (selectedCell === null) return;
     listRef.current
       ?.querySelector(`[data-cell-index="${selectedCell}"]`)
       ?.scrollIntoView({ block: "nearest" });
-  }, [selectedCell]);
+  }, [selectedCell, open]);
 
   if (!walkthrough) return null;
 
@@ -101,10 +115,12 @@ export function CellList() {
         </p>
       ) : (
         <DragDropProvider
-          onDragStart={(event) => {
+          onDragStart={(event, manager) => {
             const { source } = event.operation;
             if (!isSortable(source)) return;
             dragRef.current = beginCellDrag(editorStore, String(source.id));
+            cancelDragRef.current = () =>
+              manager.actions.stop({ canceled: true });
             setGestureActive(true);
           }}
           onDragEnd={(event) => {

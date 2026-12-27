@@ -1,6 +1,7 @@
 import { Columns2, SquareSplitHorizontal } from "lucide-react";
 import { useId, useRef } from "react";
 import { layoutKind } from "../model/index.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
 import {
   pairAvailability,
@@ -16,6 +17,7 @@ import { ViewSettings } from "./ViewSettings.js";
 export function ViewTab() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
+  const pagesOpen = usePreferences((s) => s.panels.pages);
   const container = useRef<HTMLDivElement>(null);
   const reasonId = useId();
   const { request, dialog } = useViewEdits(container);
@@ -24,7 +26,10 @@ export function ViewTab() {
   if (!walkthrough || !view) {
     return (
       <p className="panel-empty">
-        No view selected. Add a page from the strip to make one.
+        No view selected.{" "}
+        {pagesOpen
+          ? "Add a page from the strip to make one."
+          : "Open the pages panel and add a page to make one."}
       </p>
     );
   }
