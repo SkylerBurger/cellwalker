@@ -64,6 +64,9 @@ export default defineConfig({
     conditions: ["source", ...defaultClientConditions],
   },
   server: { port: 5173, strictPort: true },
+  // Not Vite's default 4173, which the viewer uses. Browsers know an installed
+  // app by its address, so on one port the two would pass for the same app.
+  preview: { port: 4175, strictPort: true },
   build: {
     outDir: "dist",
     // The licenses of everything bundled, including the Lucide icons.

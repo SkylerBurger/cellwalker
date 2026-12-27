@@ -103,7 +103,7 @@ While you edit, the editor saves your work in progress as a draft about a second
 
 The editor is an installable web app (vite-plugin-pwa, `generateSW`), like the viewer. In Chrome or Edge, install it from the address bar or the browser's menu to get its own window and icon. Installing needs HTTPS or localhost.
 
-- **Offline:** after the first visit the editor starts, opens, edits and saves without a connection. The service worker stores the app only, never your comics. It is off in dev, so build and use `pnpm --filter @cellwalker/editor preview` to try it.
+- **Offline:** after the first visit the editor starts, opens, edits and saves without a connection. The service worker stores the app only, never your comics. It is off in dev, so build and use `pnpm --filter @cellwalker/editor preview` to try it. That uses port 4175, not the viewer's 4173: browsers know an installed app by its address, so on one port the two would pass for the same app.
 - **Open with:** once installed, the system can open `.cbz` files with the editor (desktop Chromium only). It reuses the open window, and asks first if that has unsaved edits. The viewer offers to open them too, so pick a default in the system's settings.
 - **Hosting:** all paths are relative to Vite's `base`, so a sub-path only needs that set. Host the editor and viewer side by side, such as `/editor/` and `/viewer/`. If one is inside the other's folder, the outer app's scope covers both.
 
