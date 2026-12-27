@@ -8,15 +8,6 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import {
-  Maximize,
-  MousePointer2,
-  SquareDashed,
-  Waypoints,
-  ZoomIn,
-  ZoomOut,
-  type LucideIcon,
-} from "lucide-react";
 import type { Walkthrough } from "@cellwalker/format";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
@@ -39,30 +30,18 @@ import {
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { useEditor } from "../state/app-store.js";
-import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
-import { IconButton, TooltipButton } from "./IconButton.js";
 import { ToolOverlay } from "./ToolOverlay.js";
+import { ToolRail } from "./ToolRail.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
 
 /** Screen pixels moved by one arrow key press. */
 const KEY_PAN_PX = 64;
-/** Zoom factor of the toolbar buttons and the + and - keys. */
+/** Zoom factor of the tool rail buttons and the + and - keys. */
 const STEP_ZOOM = 1.25;
-
-const TOOLS: {
-  tool: Tool;
-  label: string;
-  key: string;
-  icon: LucideIcon;
-}[] = [
-  { tool: "select", label: "Select", key: "V", icon: MousePointer2 },
-  { tool: "box", label: "Box", key: "B", icon: SquareDashed },
-  { tool: "polygon", label: "Polygon", key: "P", icon: Waypoints },
-];
 
 const INITIAL_CAMERA: Camera = { center: [0.5, 0.5], zoom: 1 };
 const NO_VIEWPORT: Viewport = { width: 0, height: 0 };
@@ -430,112 +409,75 @@ function CanvasStage({
         : undefined;
 
   return (
-    <div className="canvas">
-      <div
-        ref={surfaceRef}
-        className="canvas-surface"
-        style={{ cursor }}
-        data-tool={panning || spaceDown ? "pan" : tool}
-        tabIndex={0}
-        role="group"
-        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing to move only horizontally or vertically."
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onLostPointerCapture={onPointerCancel}
-        onMouseDown={(e) => {
-          // No middle-click autoscroll.
-          if (e.button === 1) e.preventDefault();
-        }}
-        onAuxClick={(e) => e.preventDefault()}
-        onKeyDown={onKeyDown}
-      >
-        <svg
-          className="canvas-svg"
-          width={viewport.width}
-          height={viewport.height}
-          aria-hidden="true"
+    <div className="canvas-area">
+      <ToolRail
+        tool={tool}
+        onTool={setTool}
+        percent={zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}
+        canZoom={limits !== null}
+        onZoomIn={() => zoomBy(STEP_ZOOM)}
+        onZoomOut={() => zoomBy(1 / STEP_ZOOM)}
+        onFit={fitView}
+      />
+      <div className="canvas">
+        <div
+          ref={surfaceRef}
+          className="canvas-surface"
+          style={{ cursor }}
+          data-tool={panning || spaceDown ? "pan" : tool}
+          tabIndex={0}
+          role="group"
+          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing to move only horizontally or vertically."
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onLostPointerCapture={onPointerCancel}
+          onMouseDown={(e) => {
+            // No middle-click autoscroll.
+            if (e.button === 1) e.preventDefault();
+          }}
+          onAuxClick={(e) => e.preventDefault()}
+          onKeyDown={onKeyDown}
         >
-          <g transform={transform}>
-            {scene && (
-              <CanvasContent
-                scene={scene}
-                states={states}
-                shapes={shapes}
-                selectedCell={selectedCell}
-                hiddenCell={tools.preview?.cell ?? null}
-              />
-            )}
-            {scene && (
-              <CellBadges
-                outlines={scene.outlines}
-                zoom={camera.zoom}
-                selectedCell={selectedCell}
-                hiddenCell={tools.preview?.cell ?? null}
-              />
-            )}
-            <ToolOverlay
-              tool={tool}
-              zoom={camera.zoom}
-              viewWidth={sceneWidth}
-              draft={tools.draft}
-              selected={
-                selectedCell === null ? null : (shapes[selectedCell] ?? null)
-              }
-              preview={tools.preview?.shape ?? null}
-              polygon={tools.polygon}
-            />
-          </g>
-        </svg>
-      </div>
-      <div
-        className="canvas-toolbar canvas-toolbar-tools"
-        role="toolbar"
-        aria-label="Tools"
-      >
-        {TOOLS.map((t) => (
-          <TooltipButton
-            key={t.tool}
-            className="button button-labelled"
-            tooltip={t.label}
-            keys={t.key}
-            aria-pressed={tool === t.tool}
-            onClick={() => setTool(t.tool)}
+          <svg
+            className="canvas-svg"
+            width={viewport.width}
+            height={viewport.height}
+            aria-hidden="true"
           >
-            <t.icon className="icon" aria-hidden="true" />
-            {t.label}
-          </TooltipButton>
-        ))}
-      </div>
-      <div className="canvas-toolbar" role="toolbar" aria-label="Zoom">
-        <IconButton
-          label="Zoom out"
-          icon={ZoomOut}
-          keys="- (on the canvas)"
-          unavailable={!limits}
-          onClick={() => zoomBy(1 / STEP_ZOOM)}
-        />
-        <span className="canvas-zoom" aria-label="Zoom level">
-          {zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}%
-        </span>
-        <IconButton
-          label="Zoom in"
-          icon={ZoomIn}
-          keys="+ (on the canvas)"
-          unavailable={!limits}
-          onClick={() => zoomBy(STEP_ZOOM)}
-        />
-        <TooltipButton
-          className="button button-labelled"
-          tooltip="Fit the view to the canvas"
-          keys="0 (on the canvas)"
-          unavailable={!limits}
-          onClick={fitView}
-        >
-          <Maximize className="icon" aria-hidden="true" />
-          Fit
-        </TooltipButton>
+            <g transform={transform}>
+              {scene && (
+                <CanvasContent
+                  scene={scene}
+                  states={states}
+                  shapes={shapes}
+                  selectedCell={selectedCell}
+                  hiddenCell={tools.preview?.cell ?? null}
+                />
+              )}
+              {scene && (
+                <CellBadges
+                  outlines={scene.outlines}
+                  zoom={camera.zoom}
+                  selectedCell={selectedCell}
+                  hiddenCell={tools.preview?.cell ?? null}
+                />
+              )}
+              <ToolOverlay
+                tool={tool}
+                zoom={camera.zoom}
+                viewWidth={sceneWidth}
+                draft={tools.draft}
+                selected={
+                  selectedCell === null ? null : (shapes[selectedCell] ?? null)
+                }
+                preview={tools.preview?.shape ?? null}
+                polygon={tools.polygon}
+              />
+            </g>
+          </svg>
+        </div>
       </div>
     </div>
   );
