@@ -1,11 +1,13 @@
 import { Save } from "lucide-react";
 import { usePreferences } from "../state/app-preferences.js";
-import { useEditor } from "../state/app-store.js";
+import { viewPageNumbers } from "../model/index.js";
+import { editorStore, useEditor } from "../state/app-store.js";
 import { pageOrderOf } from "../state/editor-store.js";
-import { pageCount } from "./book-details.js";
+import { jumpToPage } from "../state/page-jump-actions.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
+import { PageField } from "./PageField.js";
 import { PanelToggle } from "./PanelToggle.js";
 import { usePolygonDraft } from "./polygon-draft-state.js";
 import { PolygonButtons } from "./PolygonButtons.js";
@@ -26,6 +28,8 @@ export function BookHeader() {
   const polygonDraft = usePolygonDraft();
   if (!book || !walkthrough) return null;
 
+  const archiveOrder = pageOrderOf({ book, pageOrder });
+
   return (
     <header className="book-header">
       <EditorMenu />
@@ -40,9 +44,13 @@ export function BookHeader() {
       )}
       {/* Seen in the Book tab and the browser tab's title instead. */}
       <h1 className="visually-hidden">{fileName}</h1>
-      <p className="book-facts">
-        {pageCount(pageOrderOf({ book, pageOrder }).length)}
-      </p>
+      <PageField
+        current={viewPageNumbers(walkthrough, selectedView, archiveOrder)}
+        count={archiveOrder.length}
+        disabled={loading}
+        onJump={(text) => jumpToPage(editorStore, text)}
+        onLeave={focusCanvas}
+      />
       {polygonDraft && (
         <PolygonButtons
           draft={polygonDraft}

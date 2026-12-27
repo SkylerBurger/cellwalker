@@ -14,6 +14,7 @@ export type ShortcutId =
   | "tool-polygon"
   | "view-previous"
   | "view-next"
+  | "go-to-page"
   | "duplicate-cell"
   | "delete-cell"
   | "close-polygon"
@@ -172,6 +173,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: "Next view",
     group: "Navigation",
     match: (e) => plain(e) && e.key === "PageDown",
+  },
+  {
+    id: "go-to-page",
+    keys: "G",
+    description: "Go to a page",
+    group: "Navigation",
+    // Shift is tolerated, as for the tools.
+    match: (e) => noModifiers(e) && isLetter(e, "g"),
   },
   {
     id: "preview",

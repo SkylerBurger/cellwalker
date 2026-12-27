@@ -75,6 +75,15 @@ describe("bindings", () => {
     expect(match(key("PageDown", { shiftKey: true }))).toBeNull();
   });
 
+  it("G goes to a page, in either case, without Ctrl/Cmd/Alt", () => {
+    expect(match(key("g"))).toBe("go-to-page");
+    expect(match(key("G", { shiftKey: true }))).toBe("go-to-page");
+    expect(match(key("g", { ctrlKey: true }))).toBeNull();
+    expect(match(key("g", { metaKey: true }))).toBeNull();
+    expect(match(key("g", { altKey: true }))).toBeNull();
+    expect(match(key("g"), target({ typing: true }))).toBeNull();
+  });
+
   it("Delete and Backspace delete the selected cell", () => {
     expect(match(key("Delete"))).toBe("delete-cell");
     expect(match(key("Backspace"))).toBe("delete-cell");
@@ -273,6 +282,7 @@ describe("gesture guard", () => {
     key("p"),
     key("PageUp"),
     key("PageDown"),
+    key("g"),
     key("Enter"),
     key("?", { shiftKey: true }),
   ];

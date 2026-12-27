@@ -5,6 +5,7 @@ import { duplicateCell } from "../state/cell-list-actions.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
+import { focusPageField } from "./page-field-focus.js";
 import { getPolygonDraft } from "./polygon-draft-state.js";
 import {
   isClaimedOnly,
@@ -53,6 +54,8 @@ export function runShortcut(id: ShortcutId) {
       return state.selectView(state.selectedView - 1);
     case "view-next":
       return state.selectView(state.selectedView + 1);
+    case "go-to-page":
+      return focusPageField();
     case "delete-cell": {
       const { walkthrough, selectedCell, selectedView } = state;
       if (!walkthrough || selectedCell === null) return;
