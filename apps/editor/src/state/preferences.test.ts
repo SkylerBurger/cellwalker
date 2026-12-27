@@ -85,7 +85,23 @@ describe("parsePreferences", () => {
 
   it("ignores unknown fields", () => {
     const text = JSON.stringify({ badges: { ...chosen, extra: 1 }, other: 2 });
-    expect(parsePreferences(text)).toEqual({ badges: chosen });
+    expect(parsePreferences(text)).toEqual({
+      badges: chosen,
+      panels: DEFAULT_PREFERENCES.panels,
+    });
+  });
+
+  it("reads the panel states, keeping the good one when the other is bad", () => {
+    const text = JSON.stringify({ panels: { pages: false, side: "no" } });
+    expect(parsePreferences(text).panels).toEqual({ pages: false, side: true });
+  });
+
+  it.each([null, [], "open"])("opens both panels when panels is %j", (bad) => {
+    const text = JSON.stringify({ badges: chosen, panels: bad });
+    expect(parsePreferences(text)).toEqual({
+      badges: chosen,
+      panels: { pages: true, side: true },
+    });
   });
 });
 
@@ -109,6 +125,19 @@ describe("createPreferencesStore", () => {
     const expected = { ...chosen, size: "medium" };
     expect(store.getState().badges).toEqual(expected);
     expect(createPreferencesStore(storage).getState().badges).toEqual(expected);
+  });
+
+  it("saves badges and panels without losing either", () => {
+    const storage = memoryStorage();
+    const { updateBadges, updatePanels } =
+      createPreferencesStore(storage).getState();
+    updatePanels({ pages: false });
+    updateBadges(chosen);
+    updatePanels({ side: false });
+    expect(createPreferencesStore(storage).getState()).toMatchObject({
+      badges: chosen,
+      panels: { pages: false, side: false },
+    });
   });
 
   it("works without storage", () => {
