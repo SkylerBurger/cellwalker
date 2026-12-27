@@ -683,6 +683,23 @@ describe("writeWalkthrough", () => {
       await cbz.close();
     });
 
+    test("keeps a removed page the walkthrough lists as a missing file", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const input = listing("001.jpg", "002.png");
+      const out = await cbz.writeWalkthrough(input, {
+        pageOrder: ["001a.png", "001.jpg"],
+        addedPages,
+        removedPages: ["002.png"],
+      });
+      const { cbz: back, result } = await readBack(out);
+      expect(back.pages).toHaveLength(2);
+      expect(back.pages.map((p) => p.path)).not.toContain("002.png");
+      if (!result?.ok) throw new Error("the walkthrough did not parse");
+      expect(result.walkthrough.pages[1]).toEqual(input.pages[1]);
+      await back.close();
+      await cbz.close();
+    });
+
     test("can add a page under the name of a removed one's neighbor", async () => {
       const cbz = await openWritableCbz(await makeCbz(baseEntries));
       const pageOrder = ["001a.png", "001.jpg"];
@@ -725,10 +742,6 @@ describe("writeWalkthrough", () => {
       [
         "a removed page is still in the order",
         { removedPages: ["002.png"], pageOrder: ["001.jpg", "002.png"] },
-      ],
-      [
-        "a removed page is listed by the walkthrough",
-        { removedPages: ["002.png"], pageOrder: ["001.jpg"] },
       ],
       [
         "a removed file is not a page",

@@ -99,8 +99,9 @@ export interface WriteWalkthroughOptions {
   addedPages?: ReadonlyMap<string, Blob>;
   /**
    * Pages of this CBZ to leave out of the copy, by path. Their images are lost
-   * in it. Rejects with a `RangeError` without a `pageOrder`, or if a path is
-   * not a page of this CBZ or the walkthrough lists it.
+   * in it. If the walkthrough lists one, it is kept there as a missing file.
+   * Rejects with a `RangeError` without a `pageOrder`, or if a path is not a
+   * page of this CBZ.
    */
   removedPages?: Iterable<string>;
   /**
@@ -146,9 +147,8 @@ export async function openWritableCbz(
         throw new RangeError(`cannot add a page as "${path}"`);
       }
     }
-    const inWalkthrough = new Set(walkthrough.pages.map((page) => page.file));
     for (const path of new Set(removedPages)) {
-      if (!expected.delete(path) || inWalkthrough.has(path)) {
+      if (!expected.delete(path)) {
         throw new RangeError(`cannot remove the page "${path}"`);
       }
     }
@@ -211,7 +211,9 @@ export async function openWritableCbz(
           pages.push({ ...page, sha256: await sha256Hex(image) });
           continue;
         }
-        const entry = filesByPath.get(page.file);
+        const entry = removed.has(page.file)
+          ? undefined
+          : filesByPath.get(page.file);
         if (!entry) {
           // Not in the CBZ (or the walkthrough itself): kept as it is.
           pages.push(page);

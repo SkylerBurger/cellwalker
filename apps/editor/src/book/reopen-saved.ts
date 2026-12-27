@@ -3,18 +3,21 @@ import {
   renamePages,
   type WritableCbz,
 } from "@cellwalker/cbz";
+import type { PageSize } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import type { LoadedBook } from "./load-book.js";
 
 /**
  * The book as it is in `blob`, a copy of `book` just saved with some pages
- * renamed. The page images did not change, so their known sizes are kept
- * instead of read again. `walkthrough` is the one saved, with the old names.
+ * renamed, added or left out. `sizes` has the known sizes of the saved pages, so
+ * that they are not read again. It and `walkthrough`, the one saved, have the
+ * names from before.
  */
 export async function reopenSaved(
   book: LoadedBook,
   blob: Blob,
   walkthrough: Walkthrough,
+  sizes: ReadonlyMap<string, PageSize>,
   renames: ReadonlyMap<string, string>,
   openCbz: (blob: Blob) => Promise<WritableCbz> = openWritableCbz,
 ): Promise<LoadedBook> {
@@ -25,7 +28,7 @@ export async function reopenSaved(
     file: blob,
     pages: cbz.pages,
     sizes: new Map(
-      [...book.sizes].map(([path, size]) => [renames.get(path) ?? path, size]),
+      [...sizes].map(([path, size]) => [renames.get(path) ?? path, size]),
     ),
     walkthrough: renamePages(walkthrough, renames),
     walkthroughSource: "archive",

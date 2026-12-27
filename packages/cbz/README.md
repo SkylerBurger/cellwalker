@@ -129,7 +129,8 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
   `pageOrder` that says where they go. Rejects with a `RangeError` if a path is
   not a page path or is already a page.
 - `removedPages`: paths of pages to leave out. Needs a `pageOrder` without them.
-  Rejects with a `RangeError` if one is not a page or the walkthrough lists it.
+  One that the walkthrough lists stays listed, as a missing file. Rejects with a
+  `RangeError` if one is not a page.
 - `reservedNames`: more names not to give to a renamed page. Missing files that
   the walkthrough lists are always avoided.
 

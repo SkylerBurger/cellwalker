@@ -1,4 +1,5 @@
 import {
+  blankPageImage,
   CbzError,
   renamePages,
   type PageSize,
@@ -141,7 +142,12 @@ export function pageSizesOf({
 }: Pick<EditorState, "book" | "blankPages">): ReadonlyMap<string, PageSize> {
   if (!book) return blankPages;
   if (blankPages.size === 0) return book.sizes;
-  return new Map<string, PageSize>([...blankPages, ...book.sizes]);
+  const sizes = new Map<string, PageSize>();
+  for (const [path, { width, height }] of blankPages) {
+    sizes.set(path, { width, height });
+  }
+  for (const [path, size] of book.sizes) sizes.set(path, size);
+  return sizes;
 }
 
 /** `order` as stored: null if it is the archive's own or not of this book. */
@@ -196,8 +202,7 @@ export interface EditorActions {
    * put it with the system's save window; later ones write to that file. A book
    * that can't use the window (see `selectCanSaveAs`) is downloaded instead.
    * Once the file is written, clears `edited` if nothing changed meanwhile. If
-   * the page order changed, the saved copy has renamed pages, and it takes the
-   * place of the open book, with undo history and drafts carried over.
+   * the pages changed (order, blank pages), the saved copy takes the place of the open book, with undo history and drafts carried over.
    * Cancelling the window changes nothing; failures go to the error state. Does
    * nothing without a book or while already saving.
    */
@@ -260,7 +265,7 @@ export interface SaveWindow {
 
 export interface EditorDeps {
   loadBook(file: File, signal: AbortSignal): Promise<LoadedBook>;
-  /** Opens the saved copy after a save that renamed pages. */
+  /** Opens the saved copy after a save that changed the pages. */
   openCbz?(blob: Blob): Promise<WritableCbz>;
   /** Used for books read from a private copy. Without it, saves download. */
   saveWindow?: SaveWindow;
@@ -274,10 +279,13 @@ export interface EditorDeps {
   autosaveDelayMs?: number;
 }
 
-/** A CBZ ready to be written, and the new names of its pages, by old name. */
+/** A CBZ ready to be written. */
 interface BuiltCbz {
   blob: Blob;
+  /** The new names of its pages, by old name. */
   renames: ReadonlyMap<string, string>;
+  /** The old names of its pages, in order, if they are not those of the book. */
+  changedPages: readonly string[] | null;
 }
 
 const clampIndex = (index: number, count: number) =>
@@ -447,6 +455,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       book: LoadedBook,
       walkthrough: Walkthrough,
       pageOrder: readonly string[] | null,
+      blankPages: ReadonlyMap<string, BlankPage>,
     ): Promise<BuiltCbz> {
       const last = ready;
       ready = undefined;
@@ -460,33 +469,64 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       }
       if (!pageOrder) {
         const blob = await book.cbz.writeWalkthrough(walkthrough);
-        return { blob, renames: new Map() };
+        return { blob, renames: new Map(), changedPages: null };
       }
-      // An undecided draft gets the new names too, so it must not list one.
-      const reservedNames =
-        get().pendingDraft?.walkthrough.pages.map((p) => p.file) ?? [];
+      const inBook = new Set(book.pages.map((p) => p.path));
+      const addedPages = new Map<string, Blob>();
+      for (const path of pageOrder) {
+        const blank = inBook.has(path) ? undefined : blankPages.get(path);
+        if (blank) {
+          addedPages.set(path, await blankPageImage(blank, blank.color));
+        }
+      }
+      // Only undone blank pages can be missing (see `EditorState.blankPages`).
+      const ordered = new Set(pageOrder);
+      const removedPages = [...inBook].filter((path) => !ordered.has(path));
+      // Undo history and an undecided draft get the new names too, so no page
+      // may take the name of a blank page or file that only they have.
+      const reservedNames = [...blankPages.keys(), ...draftFiles()];
+      const changes = { addedPages, removedPages, reservedNames };
+      const renames = book.cbz.pageRenames(walkthrough, pageOrder, changes);
+      const changed =
+        renames.size > 0 || addedPages.size > 0 || removedPages.length > 0;
       return {
-        renames: book.cbz.pageRenames(walkthrough, pageOrder, {
-          reservedNames,
-        }),
+        renames,
+        changedPages: changed ? pageOrder : null,
         blob: await book.cbz.writeWalkthrough(walkthrough, {
           pageOrder,
-          reservedNames,
+          ...changes,
         }),
       };
     }
 
+    /** Every file that an undecided draft names. */
+    function draftFiles(): string[] {
+      const draft = get().pendingDraft;
+      if (!draft) return [];
+      return [
+        ...draft.walkthrough.pages.map((p) => p.file),
+        ...(draft.blankPages?.keys() ?? []),
+      ];
+    }
+
     /**
-     * After a save that renamed pages, puts the saved copy in place of the open
-     * book, so that drafts, exports and later saves match the file. The
+     * After a save that renamed, added or left out pages, puts the saved copy
+     * in place of the open book, so that drafts, exports and later saves match the file. The
      * document, undo history and any undecided draft get the new names. If the
      * copy can't be opened, the old book stays: it still saves correctly.
      */
     async function switchToSaved(
       book: LoadedBook,
       walkthrough: Walkthrough,
+      savedPages: readonly string[],
       { renames, blob }: BuiltCbz,
     ) {
+      const known = pageSizesOf(get());
+      const sizes = new Map<string, PageSize>();
+      for (const path of savedPages) {
+        const size = known.get(path);
+        if (size) sizes.set(path, size);
+      }
       let saved: LoadedBook | undefined;
       let newFingerprint: string | null;
       try {
@@ -494,6 +534,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           book,
           blob,
           walkthrough,
+          sizes,
           renames,
           deps.openCbz,
         );
@@ -504,25 +545,38 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       }
       // From here to `set` nothing waits, so no edit can slip in between.
       const s = get();
-      // A document that arrived meanwhile may list a missing file under a name
-      // that a page now has. Then the old book, whose names are safe, stays.
-      const oldPaths = new Set(book.pages.map((p) => p.path));
+      // A document or blank page that arrived meanwhile may have a name that a
+      // saved page now has. Then the old book, whose names are safe, stays.
+      const wasSaved = new Set(savedPages);
       const given = new Set(renames.values());
-      const clashes = [s.walkthrough, s.pendingDraft?.walkthrough].some((doc) =>
-        doc?.pages.some((p) => !oldPaths.has(p.file) && given.has(p.file)),
-      );
+      const clashes = [
+        ...(s.walkthrough?.pages.map((p) => p.file) ?? []),
+        ...s.blankPages.keys(),
+        ...draftFiles(),
+      ].some((file) => !wasSaved.has(file) && given.has(file));
       if (s.book !== book || !s.walkthrough || clashes) {
         void saved.cbz.close().catch(() => undefined);
         return;
       }
 
-      const newOrder = (order: readonly string[] | null | undefined) =>
+      const newBlanks = (blanks: ReadonlyMap<string, BlankPage>) =>
+        new Map(
+          [...blanks].map(([path, blank]) => [
+            renames.get(path) ?? path,
+            blank,
+          ]),
+        );
+      const blankPages = newBlanks(s.blankPages);
+      const newOrder = (
+        order: readonly string[] | null | undefined,
+        blanks: ReadonlyMap<string, BlankPage> = blankPages,
+      ) =>
         storedPageOrder(
           saved,
           pageOrderOf({ book, pageOrder: order ?? null }).map(
             (path) => renames.get(path) ?? path,
           ),
-          NO_BLANK_PAGES,
+          blanks,
         );
       const renamed = new Map<Walkthrough, Walkthrough>();
       const newNames = (doc: Walkthrough) => {
@@ -553,12 +607,19 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       let pendingDraft: Draft | null = null;
       if (s.pendingDraft) {
-        const { pageOrder: draftOrder, ...draft } = s.pendingDraft;
-        const pageOrder = newOrder(draftOrder);
+        const {
+          pageOrder: draftOrder,
+          blankPages: draftBlanks = NO_BLANK_PAGES,
+          ...draft
+        } = s.pendingDraft;
+        // The file now has blank pages that the draft leaves out.
+        const blanks = new Map([...blankPages, ...newBlanks(draftBlanks)]);
+        const pageOrder = newOrder(draftOrder, blanks);
         pendingDraft = {
           ...draft,
           walkthrough: newNames(draft.walkthrough),
           ...(pageOrder && { pageOrder }),
+          ...(blanks.size > 0 && { blankPages: blanks }),
         };
       }
 
@@ -567,6 +628,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         book: saved,
         walkthrough: newNames(s.walkthrough),
         pageOrder: newOrder(s.pageOrder),
+        blankPages,
         past: s.past.map(newEntry),
         future: s.future.map(newEntry),
         fingerprint: s.fingerprint === null ? null : newFingerprint,
@@ -619,6 +681,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       book: LoadedBook,
       walkthrough: Walkthrough,
       pageOrder: readonly string[] | null,
+      blankPages: ReadonlyMap<string, BlankPage>,
       fingerprint: string | null,
     ) {
       if (get().book === book) {
@@ -631,6 +694,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const draft = {
           walkthrough,
           ...(pageOrder && { pageOrder }),
+          ...(blankPages.size > 0 && { blankPages }),
           fileName: book.fileName,
           savedAt: now(),
         };
@@ -651,6 +715,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       book: LoadedBook,
       walkthrough: Walkthrough,
       pageOrder: readonly string[] | null,
+      blankPages: ReadonlyMap<string, BlankPage>,
       built: BuiltCbz,
       ask: boolean,
     ): Promise<{ saved: false } | { saved: true; name?: string }> {
@@ -696,14 +761,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (!incomplete.has(target)) throw error;
         const { book: current, status } = get();
         reportDamage(target.name, current === book && status !== "loading");
-        keepDraftOf(book, walkthrough, pageOrder, fingerprint);
+        keepDraftOf(book, walkthrough, pageOrder, blankPages, fingerprint);
         return { saved: false };
       }
       return { saved: true, name: target.name };
     }
 
     async function runSave(ask: boolean) {
-      const { book, walkthrough, pageOrder, saving } = get();
+      const { book, walkthrough, pageOrder, blankPages, saving } = get();
       if (!book || !walkthrough || saving) return;
       set({ saving: true });
       const done = (async () => {
@@ -711,7 +776,12 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           // The click asked for by `ready` must open the window, even after Save as.
           const mustAsk = ask || ready?.book === book;
           // Built before the window opens: picking an existing file empties it.
-          const built = await buildCbz(book, walkthrough, pageOrder);
+          const built = await buildCbz(
+            book,
+            walkthrough,
+            pageOrder,
+            blankPages,
+          );
           const saveWindow = saveWindowFor(book);
           let savedName: string | undefined;
           if (saveWindow) {
@@ -720,6 +790,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
               book,
               walkthrough,
               pageOrder,
+              blankPages,
               built,
               mustAsk,
             );
@@ -743,8 +814,8 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           ) {
             set({ edited: false });
           }
-          if (built.renames.size > 0) {
-            await switchToSaved(book, walkthrough, built);
+          if (built.changedPages) {
+            await switchToSaved(book, walkthrough, built.changedPages, built);
             // Switched (drafts are done), or another book was opened.
             if (get().book !== book) return;
           }
