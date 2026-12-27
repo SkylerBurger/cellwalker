@@ -2,6 +2,10 @@
 
 The cellwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
+## Going to a page
+
+Type a page number in the header's page field and press Enter to go to the view with that page. Press G to get to the field from the keyboard, and Esc to leave it. Pages are counted in the book's current order, so the numbers match the thumbnail strip. If a page is not in the walkthrough, the editor says so and stays where it is.
+
 ## Editing pages
 
 Most of the editor only changes the walkthrough. The controls that change the comic's own pages are behind **Edit pages**, at the top of the pages panel. It is off each time you open a book. Turning it off hides the controls and keeps the changes you made.
