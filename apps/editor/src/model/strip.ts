@@ -6,7 +6,7 @@ import { viewInsertionIndex } from "./walkthrough.js";
 
 export interface StripPage {
   file: string;
-  /** Position in the archive, 1-based. Null if the archive has no such page. */
+  /** Position in the page order, 1-based. Null if the archive has no such page. */
   number: number | null;
   /** Width over height, or null if the size is not known. */
   aspect: number | null;
@@ -16,6 +16,7 @@ export interface StripPage {
 
 export interface StripViewItem {
   kind: "view";
+  /** Names the view by its first page, so it stays the same when views move. */
   key: string;
   viewIndex: number;
   /** In screen order: for an rtl spread the page read first is last. */
@@ -90,12 +91,17 @@ export function buildStrip(input: StripInput): StripItem[] {
 
   const rtl = effectiveDirection(doc) === "rtl";
   const items: StripItem[] = [];
+  const seen = new Map<string, number>();
   doc.views.forEach((view, viewIndex) => {
     items.push(...(before.get(viewIndex) ?? []));
     const pages = view.pages.map(stripPage);
+    // Two views can start with the same page.
+    const first = view.pages[0] ?? "";
+    const repeat = seen.get(first) ?? 0;
+    seen.set(first, repeat + 1);
     items.push({
       kind: "view",
-      key: `view:${viewIndex}`,
+      key: `view:${repeat}:${first}`,
       viewIndex,
       pages: rtl ? pages.reverse() : pages,
       cellCount: view.cells.length,

@@ -15,7 +15,9 @@ import {
 } from "../book/save-file.js";
 import {
   ensureCellIds,
+  isPageOrderOf,
   repairDuplicates,
+  samePageOrder,
   type EditResult,
 } from "../model/index.js";
 
@@ -34,6 +36,7 @@ export const HISTORY_LIMIT = 100;
 /** A restorable point: the document and the selection that went with it. */
 export interface Snapshot {
   walkthrough: Walkthrough;
+  pageOrder: readonly string[] | null;
   selectedView: number;
   selectedCell: number | null;
 }
@@ -64,8 +67,13 @@ export interface EditorState {
    */
   fileName: string | null;
   walkthrough: Walkthrough | null;
+  /**
+   * The paths of the book's pages in the order the author put them, or null
+   * while that is the archive's own order. Read it with `pageOrderOf`.
+   */
+  pageOrder: readonly string[] | null;
   selectedView: number;
-  /** True once an edit changed the walkthrough since the book was opened. */
+  /** True once an edit changed the walkthrough or the page order since the book was opened. */
   edited: boolean;
   /** True while Save is building the CBZ, asking where to put it or writing it. */
   saving: boolean;
@@ -102,6 +110,23 @@ export const selectCanUndo = (s: Pick<EditorState, "past">) =>
 /** True when `redo` would do something. */
 export const selectCanRedo = (s: Pick<EditorState, "future">) =>
   s.future.length > 0;
+
+/** The paths of the book's pages in their current order (a new array if unchanged). */
+export const pageOrderOf = (
+  s: Pick<EditorState, "book" | "pageOrder">,
+): readonly string[] => s.pageOrder ?? s.book?.pages.map((p) => p.path) ?? [];
+
+/** `order` as stored: null if it is the archive's own or not of this book. */
+function storedPageOrder(
+  book: LoadedBook,
+  order: readonly string[] | null | undefined,
+): readonly string[] | null {
+  if (!order) return null;
+  const archive = book.pages.map((p) => p.path);
+  return isPageOrderOf(order, archive) && !samePageOrder(order, archive)
+    ? order
+    : null;
+}
 
 /** True when the open book can be saved through the system's save window. */
 export const selectCanSaveAs = (s: Pick<EditorState, "book">) =>
@@ -157,7 +182,8 @@ export interface EditorActions {
   /**
    * Replaces the walkthrough with the one in `text`, read like an opened
    * book's (lenient parse, repairs, notices). Marks the book edited and resets
-   * the selection. If the text cannot be used, the current walkthrough stays
+   * the selection. The page order stays, since it belongs to the comic, not to
+   * the walkthrough. If the text cannot be used, the current walkthrough stays
    * and an error is shown. Does not ask first; the caller should if `edited`.
    */
   importJson(text: string): void;
@@ -176,6 +202,8 @@ export interface EditorActions {
 export interface ApplyEditOptions {
   /** Index in the edited walkthrough's views. */
   select?: number;
+  /** The page order that goes with the edit. Left out, it does not change. */
+  pageOrder?: readonly string[];
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
   /**
@@ -224,11 +252,15 @@ function validCell(
 
 /** The current document and selection (null without a document). */
 function snapshot(
-  s: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+  s: Pick<
+    EditorState,
+    "walkthrough" | "pageOrder" | "selectedView" | "selectedCell"
+  >,
 ): Snapshot | null {
   return s.walkthrough
     ? {
         walkthrough: s.walkthrough,
+        pageOrder: s.pageOrder,
         selectedView: s.selectedView,
         selectedCell: s.selectedCell,
       }
@@ -243,6 +275,7 @@ function restore(point: Snapshot) {
   );
   return {
     walkthrough: point.walkthrough,
+    pageOrder: point.pageOrder,
     edited: true,
     selectedView,
     selectedCell: validCell(
@@ -330,7 +363,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const differs =
           found !== undefined &&
           working !== null &&
-          JSON.stringify(found.walkthrough) !== JSON.stringify(working);
+          (JSON.stringify(found.walkthrough) !== JSON.stringify(working) ||
+            !samePageOrder(
+              pageOrderOf({
+                book,
+                pageOrder: storedPageOrder(book, found.pageOrder),
+              }),
+              pageOrderOf(get()),
+            ));
         if (found && !differs) {
           void autosave.run((d) => d.delete(fingerprint)).catch(() => {});
         }
@@ -514,6 +554,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       book: null,
       fileName: null,
       walkthrough: null,
+      pageOrder: null,
       selectedView: 0,
       edited: false,
       saving: false,
@@ -570,6 +611,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(loaded.walkthrough).walkthrough,
           ),
+          pageOrder: null,
           selectedView: 0,
           edited: false,
           saving: false,
@@ -598,10 +640,18 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const walkthrough = ensureCellIds(result.walkthrough);
         const state = get();
         // While a book loads, the screen is not editable; a late edit is dropped.
+        if (state.status === "loading" || !state.book) {
+          return;
+        }
+        const pageOrder = options?.pageOrder
+          ? storedPageOrder(state.book, options.pageOrder)
+          : state.pageOrder;
         if (
-          state.status === "loading" ||
-          !state.book ||
-          walkthrough === state.walkthrough
+          walkthrough === state.walkthrough &&
+          samePageOrder(
+            pageOrderOf({ book: state.book, pageOrder }),
+            pageOrderOf(state),
+          )
         ) {
           return;
         }
@@ -615,7 +665,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView,
           options?.selectCell,
         );
-        const after = { walkthrough, selectedView, selectedCell };
+        const after = { walkthrough, pageOrder, selectedView, selectedCell };
         const key = options?.coalesce;
         const last = state.past[state.past.length - 1];
         let past = state.past;
@@ -633,6 +683,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         }
         set({
           walkthrough,
+          pageOrder,
           edited: true,
           selectedView,
           selectedCell,
@@ -783,6 +834,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(pendingDraft.walkthrough).walkthrough,
           ),
+          pageOrder: storedPageOrder(book, pendingDraft.pageOrder),
           edited: true,
           selectedView: 0,
           selectedCell: null,
@@ -839,6 +891,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           fingerprint,
           draft: {
             walkthrough: s.walkthrough,
+            ...(s.pageOrder && { pageOrder: s.pageOrder }),
             fileName: s.fileName ?? book.fileName,
             savedAt: now(),
           },
@@ -864,6 +917,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     store.subscribe((s, prev) => {
       if (
         s.walkthrough !== prev.walkthrough ||
+        s.pageOrder !== prev.pageOrder ||
         s.pendingDraft !== prev.pendingDraft ||
         s.fingerprint !== prev.fingerprint
       ) {

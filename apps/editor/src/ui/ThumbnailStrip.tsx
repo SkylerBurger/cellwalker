@@ -17,6 +17,7 @@ import {
 } from "../model/index.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
 import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
@@ -158,6 +159,7 @@ const UnusedItem = memo(function UnusedItem({
 function StripList() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
+  const pageOrder = useEditor((s) => s.pageOrder);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
@@ -171,11 +173,11 @@ function StripList() {
       book && walkthrough
         ? build({
             walkthrough,
-            archiveOrder: book.pages.map((p) => p.path),
+            archiveOrder: pageOrderOf({ book, pageOrder }),
             sizes: book.sizes,
           })
         : [],
-    [build, book, walkthrough],
+    [build, book, walkthrough, pageOrder],
   );
 
   const viewButton = (index: number) =>
