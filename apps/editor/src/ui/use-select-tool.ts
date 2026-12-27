@@ -122,6 +122,8 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isInCellList(event.target)) return;
+      // Already used, to cancel a reorder drag (which loses the focus).
+      if (event.defaultPrevented) return;
       if (modalIsOpen()) return;
       if (gesture.current) return cancel();
       const state = editorStore.getState();

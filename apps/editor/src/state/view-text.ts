@@ -27,7 +27,7 @@ export const LAYOUT_LABELS: Record<
 
 interface CaptionPage {
   file: string;
-  /** Position in the archive, or null if the archive has no such page. */
+  /** Position in the page order, or null if the archive has no such page. */
   number: number | null;
 }
 

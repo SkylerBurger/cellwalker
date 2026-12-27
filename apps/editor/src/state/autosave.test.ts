@@ -396,3 +396,49 @@ describe("autosave", () => {
     });
   });
 });
+
+describe("the page order in a draft", () => {
+  const pages = ["1.png", "2.png"].map((path, index) => ({
+    path,
+    index,
+    mimeType: "image/png",
+    uncompressedSize: 1,
+  }));
+  const reordered = ["2.png", "1.png"];
+
+  it("is saved, found again and restored", async () => {
+    const drafts = await openDraftStore(new IDBFactory());
+    const books = { "a.cbz": { ...book("a.cbz", "fp-order"), pages } };
+    const store = setup(books, drafts);
+    await openBook(store, "a.cbz");
+    // Only the order changes, not the walkthrough.
+    const { applyEdit, walkthrough } = store.getState();
+    applyEdit(
+      { walkthrough: walkthrough!, removedCells: 0, droppedSettings: 0 },
+      { pageOrder: reordered },
+    );
+    await tick(1000);
+    expect((await drafts.get("fp-order"))?.pageOrder).toEqual(reordered);
+
+    const again = setup(books, drafts);
+    await openBook(again, "a.cbz");
+    expect(again.getState().pendingDraft).not.toBeNull();
+    again.getState().restoreDraft();
+    expect(again.getState().pageOrder).toEqual(reordered);
+  });
+
+  it("is ignored if it does not list the book's pages", async () => {
+    const drafts = await openDraftStore(new IDBFactory());
+    const opened = { ...book("a.cbz", "fp-bad"), pages };
+    await drafts.put("fp-bad", {
+      walkthrough: { ...opened.walkthrough, views: [] },
+      pageOrder: ["2.png", "9.png"],
+      fileName: "a.cbz",
+      savedAt: 1,
+    });
+    const store = setup({ "a.cbz": opened }, drafts);
+    await openBook(store, "a.cbz");
+    store.getState().restoreDraft();
+    expect(store.getState().pageOrder).toBeNull();
+  });
+});

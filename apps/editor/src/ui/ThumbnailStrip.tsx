@@ -1,4 +1,7 @@
-import { SquarePlus } from "lucide-react";
+import type { Walkthrough } from "@cellwalker/format";
+import { DragDropProvider } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
+import { GripVertical, SquarePlus } from "lucide-react";
 import {
   memo,
   useCallback,
@@ -17,8 +20,15 @@ import {
 } from "../model/index.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
-import { addUnusedPageAsView } from "../state/strip-actions.js";
+import { pageOrderOf } from "../state/editor-store.js";
+import {
+  addUnusedPageAsView,
+  beginStripDrag,
+  dropStripItem,
+  type StripDrag,
+} from "../state/strip-actions.js";
 import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
+import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
@@ -27,6 +37,7 @@ import {
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
+import { useReorderDrag } from "./use-reorder-drag.js";
 import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
 
@@ -66,15 +77,22 @@ const PageNames = ({ pages }: { pages: StripPage[] }) =>
     </span>
   ));
 
+const itemClass = (base: string, isDragging: boolean) =>
+  isDragging ? `${base} is-dragging` : base;
+
 const ViewItem = memo(function ViewItem({
   item,
+  index,
   selected,
   onSelect,
 }: {
   item: StripViewItem;
+  /** Position in the strip, unused pages included. */
+  index: number;
   selected: boolean;
   onSelect(index: number): void;
 }) {
+  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
   const n = item.viewIndex + 1;
   const label =
     `View ${n}, ${item.pages.length === 1 ? "page" : "pages"} ` +
@@ -82,7 +100,11 @@ const ViewItem = memo(function ViewItem({
     `, ${LAYOUT_LABELS[item.layout].long.toLowerCase()}` +
     (item.cellCount > 0 ? `, ${plural(item.cellCount, "cell", "cells")}` : "");
   return (
-    <li className="strip-item" data-view-index={item.viewIndex}>
+    <li
+      ref={ref}
+      className={itemClass("strip-item", isDragging)}
+      data-view-index={item.viewIndex}
+    >
       <button
         type="button"
         className="strip-view"
@@ -111,20 +133,30 @@ const ViewItem = memo(function ViewItem({
           <PageNames pages={item.pages} />
         </span>
       </button>
+      <IconButton
+        ref={handleRef}
+        className="strip-grip"
+        label={`Reorder view ${n}`}
+        icon={GripVertical}
+        tabIndex={selected ? 0 : -1}
+      />
     </li>
   );
 });
 
 const UnusedItem = memo(function UnusedItem({
   item,
+  index,
   onAdd,
 }: {
   item: StripUnusedItem;
+  index: number;
   onAdd(file: string): void;
 }) {
+  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
   const reasonId = `unused-reason-${item.page.number}`;
   return (
-    <li className="strip-item strip-unused">
+    <li ref={ref} className={itemClass("strip-item strip-unused", isDragging)}>
       <div className="strip-unused-page">
         <span className="strip-pages">
           <Thumb page={item.page} />
@@ -151,6 +183,12 @@ const UnusedItem = memo(function UnusedItem({
           Can’t add this page: its size is unknown.
         </p>
       )}
+      <IconButton
+        ref={handleRef}
+        className="strip-grip"
+        label={`Reorder unused page ${item.page.number}`}
+        icon={GripVertical}
+      />
     </li>
   );
 });
@@ -158,6 +196,7 @@ const UnusedItem = memo(function UnusedItem({
 function StripList() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
+  const pageOrder = useEditor((s) => s.pageOrder);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
@@ -171,11 +210,11 @@ function StripList() {
       book && walkthrough
         ? build({
             walkthrough,
-            archiveOrder: book.pages.map((p) => p.path),
+            archiveOrder: pageOrderOf({ book, pageOrder }),
             sizes: book.sizes,
           })
         : [],
-    [build, book, walkthrough],
+    [build, book, walkthrough, pageOrder],
   );
 
   const viewButton = (index: number) =>
@@ -183,13 +222,35 @@ function StripList() {
       `[data-view-index="${index}"] .strip-view`,
     );
 
+  /** Part of the items' keys: a new number puts them back in their real order. */
+  const [round, setRound] = useState(0);
+  /** The walkthrough a drop made, which must not scroll the strip. */
+  const dropped = useRef<Walkthrough | null>(null);
+  const dragHandlers = useReorderDrag<StripDrag>({
+    open,
+    begin: (key) => beginStripDrag(editorStore, key),
+    drop: (drag, to) => {
+      const before = editorStore.getState().walkthrough;
+      // The drag already moved the element. If the strip did not follow, React
+      // would not put it back, so make the items anew.
+      if (!dropStripItem(editorStore, drag, to)) setRound((n) => n + 1);
+      const after = editorStore.getState().walkthrough;
+      if (after !== before) dropped.current = after;
+    },
+  });
+
   // Bring the selected view into sight when it changes from elsewhere, or when
   // an edit moves it (pairing shifts the items even if the index stays). A
-  // hidden strip can't scroll, so catch up when it opens.
+  // hidden strip can't scroll, so catch up when it opens. After a drop, stay
+  // with the item that was dropped.
   useEffect(() => {
-    listRef.current
-      ?.querySelector(`[data-view-index="${selected}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
+    const stay = dropped.current !== null && dropped.current === walkthrough;
+    dropped.current = null;
+    if (!stay) {
+      listRef.current
+        ?.querySelector(`[data-view-index="${selected}"]`)
+        ?.scrollIntoView?.({ block: "nearest" });
+    }
     rememberPlace();
   }, [selected, walkthrough, open, rememberPlace]);
 
@@ -206,6 +267,13 @@ function StripList() {
   }, []);
 
   function onKeyDown(event: KeyboardEvent) {
+    // On a grip, the arrow keys move the item.
+    if (
+      event.target instanceof Element &&
+      event.target.closest(".strip-grip")
+    ) {
+      return;
+    }
     const count = editorStore.getState().walkthrough?.views.length ?? 0;
     const target =
       event.key === "ArrowUp"
@@ -228,29 +296,37 @@ function StripList() {
 
   return (
     <VisibilityContext.Provider value={hub}>
-      {/* The strip is a list of buttons; arrow keys move the selection. */}
-      <ol
-        ref={(element) => {
-          listRef.current = element;
-          hub.setRoot(element);
-        }}
-        className="strip-list"
-        aria-label="Views"
-        onKeyDown={onKeyDown}
-      >
-        {items.map((item) =>
-          item.kind === "view" ? (
-            <ViewItem
-              key={item.key}
-              item={item}
-              selected={item.viewIndex === selected}
-              onSelect={onSelect}
-            />
-          ) : (
-            <UnusedItem key={item.key} item={item} onAdd={onAdd} />
-          ),
-        )}
-      </ol>
+      <DragDropProvider {...dragHandlers}>
+        {/* The strip is a list of buttons; arrow keys move the selection. */}
+        <ol
+          ref={(element) => {
+            listRef.current = element;
+            hub.setRoot(element);
+          }}
+          className="strip-list"
+          aria-label="Views"
+          onKeyDown={onKeyDown}
+        >
+          {items.map((item, index) =>
+            item.kind === "view" ? (
+              <ViewItem
+                key={`${round}:${item.key}`}
+                item={item}
+                index={index}
+                selected={item.viewIndex === selected}
+                onSelect={onSelect}
+              />
+            ) : (
+              <UnusedItem
+                key={`${round}:${item.key}`}
+                item={item}
+                index={index}
+                onAdd={onAdd}
+              />
+            ),
+          )}
+        </ol>
+      </DragDropProvider>
     </VisibilityContext.Provider>
   );
 }

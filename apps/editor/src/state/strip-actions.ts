@@ -1,9 +1,12 @@
 import {
   addPageAsView,
+  buildStrip,
   knownPageSize,
+  moveStripItem,
   viewInsertionIndex,
 } from "../model/index.js";
-import type { EditorStore } from "./editor-store.js";
+import type { LoadedBook } from "../book/load-book.js";
+import { pageOrderOf, type EditorStore } from "./editor-store.js";
 
 /**
  * Adds an unused page as its own view and selects that view. Returns the new
@@ -18,7 +21,7 @@ export function addUnusedPageAsView(
   if (!book || !walkthrough || status === "loading") return null;
   const size = knownPageSize(walkthrough, book.sizes, file);
   if (!size) return null;
-  const archiveOrder = book.pages.map((p) => p.path);
+  const archiveOrder = pageOrderOf(store.getState());
   if (
     !archiveOrder.includes(file) ||
     walkthrough.views.some((v) => v.pages.includes(file))
@@ -30,4 +33,73 @@ export function addUnusedPageAsView(
     select: at,
   });
   return at;
+}
+
+/** The strip's items as they are now; empty without a book. */
+function currentStrip(store: EditorStore) {
+  const { book, walkthrough, pageOrder } = store.getState();
+  if (!book || !walkthrough) return [];
+  return buildStrip({
+    walkthrough,
+    archiveOrder: pageOrderOf({ book, pageOrder }),
+    sizes: book.sizes,
+  });
+}
+
+/** What a reorder drag in the strip grabbed. */
+export interface StripDrag {
+  book: LoadedBook;
+  /** The strip item's key. */
+  key: string;
+}
+
+/** Notes the dragged item; null if there is no such item. */
+export function beginStripDrag(
+  store: EditorStore,
+  key: string,
+): StripDrag | null {
+  const { book } = store.getState();
+  if (!book || !currentStrip(store).some((item) => item.key === key)) {
+    return null;
+  }
+  return { book, key };
+}
+
+/**
+ * Finishes a drag by moving the item to index `to` of the strip, as one edit.
+ * The selection stays on the same view and cell. Returns whether the strip now
+ * shows the item there: false if another book is open or loading, if the item
+ * is gone, or if no page order can put it there (between two views of one page).
+ */
+export function dropStripItem(
+  store: EditorStore,
+  drag: StripDrag,
+  to: number,
+): boolean {
+  const state = store.getState();
+  const { book, walkthrough, status, selectedView, selectedCell } = state;
+  if (!walkthrough || book !== drag.book || status === "loading") return false;
+  const items = currentStrip(store);
+  const from = items.findIndex((item) => item.key === drag.key);
+  if (from < 0) return false;
+  const target = Math.max(0, Math.min(to, items.length - 1));
+  const moved = moveStripItem(
+    walkthrough,
+    pageOrderOf(state),
+    items,
+    from,
+    target,
+  );
+  const selected = walkthrough.views[selectedView];
+  state.applyEdit(
+    { walkthrough: moved.walkthrough, removedCells: 0, droppedSettings: 0 },
+    {
+      pageOrder: moved.pageOrder,
+      select: selected ? moved.walkthrough.views.indexOf(selected) : 0,
+      selectCell: selectedCell,
+    },
+  );
+  const expected = items.toSpliced(from, 1).toSpliced(target, 0, items[from]!);
+  const shown = currentStrip(store);
+  return expected.every((item, i) => item.key === shown[i]?.key);
 }

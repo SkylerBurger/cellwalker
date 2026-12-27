@@ -33,6 +33,17 @@ export {
   type StripViewItem,
 } from "./strip.js";
 export {
+  isPageOrderOf,
+  moveStripItem,
+  samePageOrder,
+  type StripMoveResult,
+} from "./page-order.js";
+export {
+  carryViewIdentity,
+  viewIdentity,
+  viewNumber,
+} from "./view-identity.js";
+export {
   ensureCellIds,
   newCellId,
   collectCellIds,

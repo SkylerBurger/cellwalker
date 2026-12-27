@@ -11,15 +11,18 @@ import {
 } from "../state/view-actions.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { useViewEdits } from "./use-view-edits.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { ViewSettings } from "./ViewSettings.js";
 
 /** The view's pages in reading order, with their file names. */
 function ViewPages({ files }: { files: readonly string[] }) {
-  const pages = useEditor((s) => s.book?.pages);
+  const book = useEditor((s) => s.book);
+  const pageOrder = useEditor((s) => s.pageOrder);
+  const pages = pageOrderOf({ book, pageOrder });
   return (
     <ul className="view-pages" aria-label="Pages in this view">
       {files.map((file, i) => {
-        const index = pages?.findIndex((page) => page.path === file) ?? -1;
+        const index = pages.indexOf(file);
         return (
           // A view can list the same page twice.
           <li key={`${i}:${file}`}>

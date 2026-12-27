@@ -2,11 +2,12 @@ import type { PageSize } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { layoutKind, type LayoutKind } from "./layout.js";
 import { effectiveDirection } from "./remap.js";
+import { viewNumber } from "./view-identity.js";
 import { viewInsertionIndex } from "./walkthrough.js";
 
 export interface StripPage {
   file: string;
-  /** Position in the archive, 1-based. Null if the archive has no such page. */
+  /** Position in the page order, 1-based. Null if the archive has no such page. */
   number: number | null;
   /** Width over height, or null if the size is not known. */
   aspect: number | null;
@@ -16,6 +17,10 @@ export interface StripPage {
 
 export interface StripViewItem {
   kind: "view";
+  /**
+   * Names the view by its first page, so it stays the same when views move.
+   * Views that start with the same page are also told apart by a number.
+   */
   key: string;
   viewIndex: number;
   /** In screen order: for an rtl spread the page read first is last. */
@@ -90,12 +95,19 @@ export function buildStrip(input: StripInput): StripItem[] {
 
   const rtl = effectiveDirection(doc) === "rtl";
   const items: StripItem[] = [];
+  const starts = new Map<string, number>();
+  for (const { pages } of doc.views) {
+    const first = pages[0] ?? "";
+    starts.set(first, (starts.get(first) ?? 0) + 1);
+  }
   doc.views.forEach((view, viewIndex) => {
     items.push(...(before.get(viewIndex) ?? []));
     const pages = view.pages.map(stripPage);
+    const first = view.pages[0] ?? "";
+    const number = starts.get(first)! > 1 ? viewNumber(view) : 0;
     items.push({
       kind: "view",
-      key: `view:${viewIndex}`,
+      key: `view:${number}:${first}`,
       viewIndex,
       pages: rtl ? pages.reverse() : pages,
       cellCount: view.cells.length,

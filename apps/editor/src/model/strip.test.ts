@@ -59,7 +59,7 @@ describe("buildStrip", () => {
     expect(items).toEqual([
       {
         kind: "view",
-        key: "view:0",
+        key: "view:0:p1",
         viewIndex: 0,
         cellCount: 2,
         layout: "single",
@@ -67,7 +67,7 @@ describe("buildStrip", () => {
       },
       {
         kind: "view",
-        key: "view:1",
+        key: "view:0:p2",
         viewIndex: 1,
         cellCount: 0,
         layout: "single",

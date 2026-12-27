@@ -17,6 +17,8 @@ import {
   describeLayout,
 } from "../state/view-text.js";
 import type { Walkthrough } from "@cellwalker/format";
+import { useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { IconButton } from "./IconButton.js";
 import { Modal } from "./Modal.js";
 
@@ -47,13 +49,17 @@ export function AutoPairDialog({
       parsed.ok ? planAutoPair(walkthrough, selected, parsed.value) : null,
     [walkthrough, selected, parsed],
   );
-  const archive = useMemo(() => book.pages.map((p) => p.path), [book]);
+  const pageOrder = useEditor((s) => s.pageOrder);
+  const pages = useMemo(
+    () => pageOrderOf({ book, pageOrder }),
+    [book, pageOrder],
+  );
   const layout = useMemo(
     () =>
       planned?.ok
-        ? describeLayout(planned.plan.result.walkthrough, archive)
+        ? describeLayout(planned.plan.result.walkthrough, pages)
         : null,
-    [planned, archive],
+    [planned, pages],
   );
 
   const plan = planned?.ok ? planned.plan : null;

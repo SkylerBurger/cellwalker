@@ -16,6 +16,7 @@ import {
 import { canClose } from "../canvas/shape-edit.js";
 import { viewUnits } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
+import { viewIdentity } from "../model/view-identity.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
@@ -24,8 +25,8 @@ import { setPolygonDraft } from "./polygon-draft-state.js";
 import { listenForShift } from "./shift-key.js";
 
 interface Draft {
-  /** The view the points were placed in. */
-  view: number;
+  /** The view the points were placed in, by identity, since views can move. */
+  view: object | undefined;
   points: Point[];
 }
 
@@ -48,32 +49,35 @@ export interface PolygonTool {
   onPointerMove(event: PointerEvent<HTMLElement>): void;
 }
 
+/** The selected view, as `Draft.view` holds it. */
+const selectedIdentity = () => {
+  const { walkthrough, selectedView } = editorStore.getState();
+  return viewIdentity(walkthrough?.views[selectedView]);
+};
+
 /**
  * The polygon tool: each click adds a point, a click on the first point
  * or Enter closes the shape. The draft is local state; the walkthrough changes once,
- * on close. The draft is dropped when the tool, view, view contents or book change.
+ * on close. The draft is dropped when the tool, view or view contents change, but
+ * not when the view moves or a save renames its pages.
  */
 export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   const tool = useEditor((s) => s.tool);
-  const selectedView = useEditor((s) => s.selectedView);
-  const book = useEditor((s) => s.book);
-  const viewObject = useEditor((s) => s.walkthrough?.views[s.selectedView]);
+  // The same while the view moves, and when a save renames its pages.
+  const view = useEditor((s) =>
+    viewIdentity(s.walkthrough?.views[s.selectedView]),
+  );
   const [storedDraft, setStored] = useState<Draft | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
   const [lock, setLock] = useState(false);
   useEffect(() => listenForShift(setLock), []);
 
-  // Drop the draft when the tool, view, view contents or book change
+  // Drop the draft when the tool, view or view contents change
   // (adjusting state during render, not in an effect).
-  const [keys, setKeys] = useState({ tool, selectedView, viewObject, book });
+  const [keys, setKeys] = useState({ tool, view });
   let stored = storedDraft;
-  if (
-    keys.tool !== tool ||
-    keys.selectedView !== selectedView ||
-    keys.viewObject !== viewObject ||
-    keys.book !== book
-  ) {
-    setKeys({ tool, selectedView, viewObject, book });
+  if (keys.tool !== tool || keys.view !== view) {
+    setKeys({ tool, view });
     setStored(null);
     stored = null;
   }
@@ -102,6 +106,8 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalIsOpen()) return;
       if (isInCellList(event.target)) return;
+      // Already used, to cancel a reorder drag (which loses the focus).
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && draftRef.current) cancel();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -109,8 +115,13 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   }, [cancel]);
 
   /** Ends the draft and adds the finished shape as a cell, in one edit. */
-  const finish = useCallback((view: number, shape: PolygonShape) => {
-    const { status, walkthrough, applyEdit } = editorStore.getState();
+  const finish = useCallback((shape: PolygonShape) => {
+    const {
+      status,
+      walkthrough,
+      selectedView: view,
+      applyEdit,
+    } = editorStore.getState();
     // The edit would be ignored, so keep the draft: the load may fail.
     if (status === "loading") return;
     setStored(null);
@@ -121,10 +132,10 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
 
   const close = useCallback(() => {
     const current = draftRef.current;
-    if (!current) return;
+    if (!current || current.view !== selectedIdentity()) return;
     const zoom = latest.current.cameraRef.current.zoom;
     const shape = closedPolygon(current.points, viewUnits(1, zoom));
-    if (shape) finish(current.view, shape);
+    if (shape) finish(shape);
   }, [finish]);
 
   const onPointerDown = useCallback(
@@ -134,7 +145,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
       event.preventDefault();
       const { viewWidth, cameraRef } = latest.current;
       const zoom = cameraRef.current.zoom;
-      const view = state.selectedView;
+      const view = selectedIdentity();
       const current = draftRef.current;
       const points = current && current.view === view ? current.points : [];
       const p = viewPoint(event);
@@ -151,7 +162,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
       if (result.kind === "add") {
         setStored({ view, points: result.points });
       } else if (result.kind === "close") {
-        finish(view, result.shape);
+        finish(result.shape);
       }
     },
     [viewPoint, finish],

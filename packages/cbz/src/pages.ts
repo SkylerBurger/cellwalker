@@ -23,6 +23,11 @@ function extensionOf(path: string): string {
   return dot < 0 ? "" : name.slice(dot + 1).toLowerCase();
 }
 
+/** The extension at the end of a page path as written, with its dot. */
+export function pageExtension(path: string): string {
+  return /\.[^./\\]*$/.exec(path)?.[0] ?? "";
+}
+
 /** True for image entries that are comic pages (not folders, junk, or other files). */
 export function isPagePath(path: string): boolean {
   const parts = segments(path);

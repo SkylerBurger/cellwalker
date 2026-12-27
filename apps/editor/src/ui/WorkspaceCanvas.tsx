@@ -194,11 +194,12 @@ function CanvasStage({
     return () => observer.disconnect();
   }, []);
 
+  const viewObject = walkthrough.views[viewIndex];
   // Fit when the book, the selected view or its layout changes (not when only
   // its cells do); when only the size changes, stay fitted or keep the camera.
   useLayoutEffect(() => {
     if (!fit) return; // Zero-size: try again when there is room.
-    const key: FitKey = { book, viewIndex, layoutKey };
+    const key: FitKey = { book, viewIndex, view: viewObject, layoutKey };
     if (shouldRefit(lastFitKey.current, key)) {
       lastFitKey.current = key;
       fittedRef.current = true;
@@ -214,7 +215,7 @@ function CanvasStage({
         ),
       );
     }
-  }, [fit, book, viewIndex, layoutKey, setCamera]);
+  }, [fit, book, viewIndex, viewObject, layoutKey, setCamera]);
 
   const screenPoint = useCallback((clientX: number, clientY: number): Point => {
     const rect = surfaceRef.current?.getBoundingClientRect();

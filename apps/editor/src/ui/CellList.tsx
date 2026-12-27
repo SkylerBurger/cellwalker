@@ -1,5 +1,5 @@
 import { DragDropProvider } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { useSortable } from "@dnd-kit/react/sortable";
 import { Copy, GripVertical, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
@@ -14,9 +14,9 @@ import {
 } from "../state/cell-list-actions.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
-import { setGestureActive } from "./gesture-state.js";
 import { IconButton } from "./IconButton.js";
 import { shortcutKeys } from "./shortcuts.js";
+import { useReorderDrag } from "./use-reorder-drag.js";
 
 function Row({ row, selected }: { row: CellRow; selected: boolean }) {
   const { ref, handleRef, isDragging } = useSortable({
@@ -71,29 +71,12 @@ export function CellList() {
   const open = usePreferences((s) => s.panels.side);
   const listRef = useRef<HTMLOListElement>(null);
   const rows = cellRows(walkthrough, viewIndex);
-  /** What the current drag grabbed; checked on drop, since undo may intervene. */
-  const dragRef = useRef<CellDrag | null>(null);
-  /** Cancels the current drag. */
-  const cancelDragRef = useRef<(() => void) | null>(null);
-
-  // A reorder drag is a gesture: shortcuts stand down until it ends. Never
-  // leave the flag set if the list goes away mid-drag.
-  useEffect(
-    () => () => {
-      dragRef.current = null;
-      setGestureActive(false);
-    },
-    [],
-  );
-
-  // Hiding the panel keeps the list mounted. A keyboard drag would carry on
-  // unseen, and its next key press could drop the cell anywhere.
-  useEffect(() => {
-    if (open || !dragRef.current) return;
-    dragRef.current = null;
-    setGestureActive(false);
-    cancelDragRef.current?.();
-  }, [open]);
+  const dragHandlers = useReorderDrag<CellDrag>({
+    open,
+    begin: (id) => beginCellDrag(editorStore, id),
+    // The store's new order re-renders the rows.
+    drop: (drag, to) => dropCell(editorStore, drag, to),
+  });
 
   // Keep the selected row visible when the selection changes elsewhere. A
   // hidden list can't scroll, so catch up when the panel opens.
@@ -114,26 +97,7 @@ export function CellList() {
           No cells yet — draw one with the Box (B) or Polygon (P) tool.
         </p>
       ) : (
-        <DragDropProvider
-          onDragStart={(event, manager) => {
-            const { source } = event.operation;
-            if (!isSortable(source)) return;
-            dragRef.current = beginCellDrag(editorStore, String(source.id));
-            cancelDragRef.current = () =>
-              manager.actions.stop({ canceled: true });
-            setGestureActive(true);
-          }}
-          onDragEnd={(event) => {
-            const drag = dragRef.current;
-            dragRef.current = null;
-            setGestureActive(false);
-            if (event.canceled || !drag) return;
-            const { source } = event.operation;
-            if (!isSortable(source)) return;
-            // One drop is one edit; the store's new order re-renders the rows.
-            dropCell(editorStore, drag, source.index);
-          }}
-        >
+        <DragDropProvider {...dragHandlers}>
           <ol ref={listRef} className="cell-rows">
             {rows.map((row) => (
               <Row

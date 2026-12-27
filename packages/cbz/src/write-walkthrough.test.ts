@@ -490,6 +490,125 @@ describe("writeWalkthrough", () => {
     },
   );
 
+  describe("pageOrder", () => {
+    const order = ["002.png", "001.jpg"];
+
+    test("renames the pages and every reference to them", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const input = walkthrough();
+      const snapshot = structuredClone(input);
+      const hash = await cbz.hashPage("001.jpg");
+      const out = await cbz.writeWalkthrough(input, { pageOrder: order });
+      expect(input).toEqual(snapshot);
+
+      const { cbz: back, result } = await readBack(out);
+      expect(back.pages.map((p) => p.path)).toEqual(["001.png", "002.jpg"]);
+      if (!result?.ok) throw new Error("the walkthrough did not parse");
+      expect(result.walkthrough.views[0]!.pages).toEqual(["002.jpg"]);
+      expect(result.walkthrough.pages.map((p) => p.file)).toEqual([
+        "002.jpg",
+        "001.png",
+      ]);
+      expect(result.walkthrough.pages[0]!.sha256).toBe(hash);
+      expect(await back.hashPage("002.jpg")).toBe(hash);
+      expect(await back.fingerprint()).not.toBe(await cbz.fingerprint());
+      expect([...cbz.pageRenames(input, order)]).toEqual([
+        ["002.png", "001.png"],
+        ["001.jpg", "002.jpg"],
+      ]);
+      await back.close();
+      await cbz.close();
+    });
+
+    test("copies every entry raw, and the comment", async () => {
+      const source = await makeCbz(baseEntries, { comment: "hi" });
+      const cbz = await openWritableCbz(source);
+      const out = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: order,
+      });
+      const before = await rawEntries(source);
+      const after = await rawEntries(out);
+      const renames = cbz.pageRenames(walkthrough(), order);
+      expect(after.names).toHaveLength(before.names.length + 1);
+      for (const name of before.names) {
+        const now = renames.get(name) ?? name;
+        expect(after.map.get(now), name).toEqual(before.map.get(name));
+      }
+      const reader = new ZipReader(new BlobReader(out), {
+        useWebWorkers: false,
+      });
+      await reader.getEntries();
+      expect(new TextDecoder().decode(reader.comment)).toBe("hi");
+      await reader.close();
+      await cbz.close();
+    });
+
+    test("changes no name when the order is the current one", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const plain = await cbz.writeWalkthrough(walkthrough());
+      const ordered = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: ["001.jpg", "002.png"],
+      });
+      expect((await rawEntries(ordered)).names).toEqual(
+        (await rawEntries(plain)).names,
+      );
+      await cbz.close();
+    });
+
+    test("does not take the name of a listed file that is missing", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const input = listing("001.jpg", "002.png", "002.jpg");
+      const out = await cbz.writeWalkthrough(input, { pageOrder: order });
+      const { cbz: back, result } = await readBack(out);
+      expect(result?.ok).toBe(true);
+      expect(back.pages.map((p) => p.path)).not.toContain("002.jpg");
+      await back.close();
+      await cbz.close();
+    });
+
+    test("does not use a reserved name", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const reservedNames = ["002.jpg", "001.jpg"];
+      const renames = cbz.pageRenames(walkthrough(), order, reservedNames);
+      expect([...renames.values()]).not.toContain("002.jpg");
+      const out = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: order,
+        reservedNames,
+      });
+      const { cbz: back } = await readBack(out);
+      expect(back.pages.map((p) => p.path)).toEqual([...renames.values()]);
+      await back.close();
+      await cbz.close();
+    });
+
+    test("renames an encrypted page it cannot read", async () => {
+      const source = await encryptEntry(await makeCbz(baseEntries), "002.png");
+      const cbz = await openWritableCbz(source);
+      const out = await cbz.writeWalkthrough(listing("001.jpg"), {
+        pageOrder: order,
+      });
+      const { cbz: back } = await readBack(out);
+      expect(back.pages.map((p) => p.path)).toEqual(["001.png", "002.jpg"]);
+      await expect(back.readPage("001.png")).rejects.toMatchObject({
+        code: "unsupported-page",
+      });
+      await back.close();
+      await cbz.close();
+    });
+
+    test.each([
+      ["a page is left out", ["001.jpg"]],
+      ["a page is repeated", ["001.jpg", "001.jpg"]],
+      ["a page is unknown", ["001.jpg", "003.jpg"]],
+    ])("rejects when %s", async (_, pageOrder) => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      await expect(
+        cbz.writeWalkthrough(walkthrough(), { pageOrder }),
+      ).rejects.toThrow(RangeError);
+      await cbz.close();
+    });
+  });
+
   describe("duplicated filenames", () => {
     async function duplicated() {
       const first = new Uint8Array(3000).fill(1);

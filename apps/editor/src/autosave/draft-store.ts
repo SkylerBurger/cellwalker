@@ -3,6 +3,8 @@ import type { Walkthrough } from "@cellwalker/format";
 /** Unsaved work for one book. */
 export interface Draft {
   walkthrough: Walkthrough;
+  /** The page order, if the author changed it (see `EditorState`). */
+  pageOrder?: readonly string[];
   fileName: string;
   /** Milliseconds since the epoch. */
   savedAt: number;

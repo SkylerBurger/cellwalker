@@ -1,4 +1,4 @@
-import { CbzError } from "@cellwalker/cbz";
+import { CbzError, renamePages, type WritableCbz } from "@cellwalker/cbz";
 import { serializeWalkthrough, type Walkthrough } from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave } from "../autosave/autosave.js";
@@ -6,6 +6,8 @@ import type { Draft, DraftStore } from "../autosave/draft-store.js";
 import { downloadBlob } from "../book/download.js";
 import { walkthroughFromJson, type LoadedBook } from "../book/load-book.js";
 import { describeLoadError } from "../book/messages.js";
+import { countChangedPages, withPageHashes } from "../book/page-hashes.js";
+import { reopenSaved } from "../book/reopen-saved.js";
 import {
   CBZ_FILE_TYPE,
   JSON_FILE_TYPE,
@@ -14,8 +16,11 @@ import {
   type SaveTarget,
 } from "../book/save-file.js";
 import {
+  carryViewIdentity,
   ensureCellIds,
+  isPageOrderOf,
   repairDuplicates,
+  samePageOrder,
   type EditResult,
 } from "../model/index.js";
 
@@ -34,6 +39,7 @@ export const HISTORY_LIMIT = 100;
 /** A restorable point: the document and the selection that went with it. */
 export interface Snapshot {
   walkthrough: Walkthrough;
+  pageOrder: readonly string[] | null;
   selectedView: number;
   selectedCell: number | null;
 }
@@ -64,8 +70,13 @@ export interface EditorState {
    */
   fileName: string | null;
   walkthrough: Walkthrough | null;
+  /**
+   * The paths of the book's pages in the order the author put them, or null
+   * while that is the archive's own order. Read it with `pageOrderOf`.
+   */
+  pageOrder: readonly string[] | null;
   selectedView: number;
-  /** True once an edit changed the walkthrough since the book was opened. */
+  /** True once an edit changed the walkthrough or the page order since the book was opened. */
   edited: boolean;
   /** True while Save is building the CBZ, asking where to put it or writing it. */
   saving: boolean;
@@ -102,6 +113,23 @@ export const selectCanUndo = (s: Pick<EditorState, "past">) =>
 /** True when `redo` would do something. */
 export const selectCanRedo = (s: Pick<EditorState, "future">) =>
   s.future.length > 0;
+
+/** The paths of the book's pages in their current order (a new array if unchanged). */
+export const pageOrderOf = (
+  s: Pick<EditorState, "book" | "pageOrder">,
+): readonly string[] => s.pageOrder ?? s.book?.pages.map((p) => p.path) ?? [];
+
+/** `order` as stored: null if it is the archive's own or not of this book. */
+function storedPageOrder(
+  book: LoadedBook,
+  order: readonly string[] | null | undefined,
+): readonly string[] | null {
+  if (!order) return null;
+  const archive = book.pages.map((p) => p.path);
+  return isPageOrderOf(order, archive) && !samePageOrder(order, archive)
+    ? order
+    : null;
+}
 
 /** True when the open book can be saved through the system's save window. */
 export const selectCanSaveAs = (s: Pick<EditorState, "book">) =>
@@ -140,7 +168,9 @@ export interface EditorActions {
    * Writes the walkthrough into the CBZ. The first save of a book asks where to
    * put it with the system's save window; later ones write to that file. A book
    * that can't use the window (see `selectCanSaveAs`) is downloaded instead.
-   * Once the file is written, clears `edited` if nothing changed meanwhile.
+   * Once the file is written, clears `edited` if nothing changed meanwhile. If
+   * the page order changed, the saved copy has renamed pages, and it takes the
+   * place of the open book, with undo history and drafts carried over.
    * Cancelling the window changes nothing; failures go to the error state. Does
    * nothing without a book or while already saving.
    */
@@ -149,7 +179,8 @@ export interface EditorActions {
   saveAs(): Promise<void>;
   /**
    * Saves the walkthrough on its own as `walkthrough.json`, asking where each
-   * time, or downloads it for a book that can't use the save window. Does not
+   * time, or downloads it for a book that can't use the save window. The pages'
+   * hashes are included, so an import can tell if the pages changed. Does not
    * change `edited`, since the CBZ is still unsaved. Failures go to the error
    * state.
    */
@@ -157,8 +188,10 @@ export interface EditorActions {
   /**
    * Replaces the walkthrough with the one in `text`, read like an opened
    * book's (lenient parse, repairs, notices). Marks the book edited and resets
-   * the selection. If the text cannot be used, the current walkthrough stays
-   * and an error is shown. Does not ask first; the caller should if `edited`.
+   * the selection. The page order stays, since it belongs to the comic, not to
+   * the walkthrough. If the text cannot be used, the current walkthrough stays
+   * and an error is shown. If page hashes in it don't match the book's pages, a
+   * notice follows once they are compared. Does not ask first; the caller should if `edited`.
    */
   importJson(text: string): void;
   /** Replaces the working copy with `pendingDraft` and marks it edited. */
@@ -176,6 +209,8 @@ export interface EditorActions {
 export interface ApplyEditOptions {
   /** Index in the edited walkthrough's views. */
   select?: number;
+  /** The page order that goes with the edit. Left out, it does not change. */
+  pageOrder?: readonly string[];
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
   /**
@@ -196,6 +231,8 @@ export interface SaveWindow {
 
 export interface EditorDeps {
   loadBook(file: File, signal: AbortSignal): Promise<LoadedBook>;
+  /** Opens the saved copy after a save that renamed pages. */
+  openCbz?(blob: Blob): Promise<WritableCbz>;
   /** Used for books read from a private copy. Without it, saves download. */
   saveWindow?: SaveWindow;
   /** Hands the saved file to the user. Default: a browser download. */
@@ -206,6 +243,12 @@ export interface EditorDeps {
   now?(): number;
   /** Quiet time before a change is autosaved. Default 1000 ms. */
   autosaveDelayMs?: number;
+}
+
+/** A CBZ ready to be written, and the new names of its pages, by old name. */
+interface BuiltCbz {
+  blob: Blob;
+  renames: ReadonlyMap<string, string>;
 }
 
 const clampIndex = (index: number, count: number) =>
@@ -224,11 +267,15 @@ function validCell(
 
 /** The current document and selection (null without a document). */
 function snapshot(
-  s: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+  s: Pick<
+    EditorState,
+    "walkthrough" | "pageOrder" | "selectedView" | "selectedCell"
+  >,
 ): Snapshot | null {
   return s.walkthrough
     ? {
         walkthrough: s.walkthrough,
+        pageOrder: s.pageOrder,
         selectedView: s.selectedView,
         selectedCell: s.selectedCell,
       }
@@ -243,6 +290,7 @@ function restore(point: Snapshot) {
   );
   return {
     walkthrough: point.walkthrough,
+    pageOrder: point.pageOrder,
     edited: true,
     selectedView,
     selectedCell: validCell(
@@ -270,6 +318,9 @@ function describeWriteError(name: string, canRetry: boolean): string {
 
 const SAVE_NEEDS_CLICK =
   "Your comic is ready to save. Click Save again to choose where to put it.";
+
+const changedPagesNotice = (count: number) =>
+  `${count === 1 ? "1 page is" : `${count} pages are`} not the same as when this walkthrough was exported. If pages were reordered since then, its cells can be on the wrong pages.`;
 
 /** The chosen file was moved or deleted, or access to it was taken away. */
 const isTargetLost = (error: unknown) =>
@@ -302,8 +353,19 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
   const targets = new WeakMap<LoadedBook, SaveTarget>();
   /** A built CBZ whose save window needs another click, and its notice. */
   let ready:
-    | { book: LoadedBook; walkthrough: Walkthrough; blob: Blob; notice: number }
+    | {
+        book: LoadedBook;
+        walkthrough: Walkthrough;
+        pageOrder: readonly string[] | null;
+        built: BuiltCbz;
+        notice: number;
+      }
     | undefined;
+
+  /** Counts imports and opened books, so a late comparison can be ignored. */
+  let documents = 0;
+  /** Settles once the last import's pages were compared with the book's. */
+  let importCheck: Promise<void> = Promise.resolve();
 
   const saveWindowFor = (book: LoadedBook | null) =>
     selectCanSaveAs({ book }) ? deps.saveWindow : undefined;
@@ -330,7 +392,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const differs =
           found !== undefined &&
           working !== null &&
-          JSON.stringify(found.walkthrough) !== JSON.stringify(working);
+          (JSON.stringify(found.walkthrough) !== JSON.stringify(working) ||
+            !samePageOrder(
+              pageOrderOf({
+                book,
+                pageOrder: storedPageOrder(book, found.pageOrder),
+              }),
+              pageOrderOf(get()),
+            ));
         if (found && !differs) {
           void autosave.run((d) => d.delete(fingerprint)).catch(() => {});
         }
@@ -341,24 +410,159 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     }
 
     /** The CBZ to save: the one already built if it is still current. */
-    async function buildCbz(book: LoadedBook, walkthrough: Walkthrough) {
-      const built = ready;
+    async function buildCbz(
+      book: LoadedBook,
+      walkthrough: Walkthrough,
+      pageOrder: readonly string[] | null,
+    ): Promise<BuiltCbz> {
+      const last = ready;
       ready = undefined;
-      if (built) get().dismissNotice(built.notice);
-      return built?.book === book && built.walkthrough === walkthrough
-        ? built.blob
-        : book.cbz.writeWalkthrough(walkthrough);
+      if (last) get().dismissNotice(last.notice);
+      if (
+        last?.book === book &&
+        last.walkthrough === walkthrough &&
+        last.pageOrder === pageOrder
+      ) {
+        return last.built;
+      }
+      if (!pageOrder) {
+        const blob = await book.cbz.writeWalkthrough(walkthrough);
+        return { blob, renames: new Map() };
+      }
+      // An undecided draft gets the new names too, so it must not list one.
+      const reservedNames =
+        get().pendingDraft?.walkthrough.pages.map((p) => p.file) ?? [];
+      return {
+        renames: book.cbz.pageRenames(walkthrough, pageOrder, reservedNames),
+        blob: await book.cbz.writeWalkthrough(walkthrough, {
+          pageOrder,
+          reservedNames,
+        }),
+      };
     }
 
-    /** Writes a file, counted in `writingFiles` while it runs. */
+    /**
+     * After a save that renamed pages, puts the saved copy in place of the open
+     * book, so that drafts, exports and later saves match the file. The
+     * document, undo history and any undecided draft get the new names. If the
+     * copy can't be opened, the old book stays: it still saves correctly.
+     */
+    async function switchToSaved(
+      book: LoadedBook,
+      walkthrough: Walkthrough,
+      { renames, blob }: BuiltCbz,
+    ) {
+      let saved: LoadedBook | undefined;
+      let newFingerprint: string | null;
+      try {
+        saved = await reopenSaved(
+          book,
+          blob,
+          walkthrough,
+          renames,
+          deps.openCbz,
+        );
+        newFingerprint = autosave ? await saved.cbz.fingerprint() : null;
+      } catch {
+        void saved?.cbz.close().catch(() => undefined);
+        return;
+      }
+      // From here to `set` nothing waits, so no edit can slip in between.
+      const s = get();
+      // A document that arrived meanwhile may list a missing file under a name
+      // that a page now has. Then the old book, whose names are safe, stays.
+      const oldPaths = new Set(book.pages.map((p) => p.path));
+      const given = new Set(renames.values());
+      const clashes = [s.walkthrough, s.pendingDraft?.walkthrough].some((doc) =>
+        doc?.pages.some((p) => !oldPaths.has(p.file) && given.has(p.file)),
+      );
+      if (s.book !== book || !s.walkthrough || clashes) {
+        void saved.cbz.close().catch(() => undefined);
+        return;
+      }
+
+      const newOrder = (order: readonly string[] | null | undefined) =>
+        storedPageOrder(
+          saved,
+          pageOrderOf({ book, pageOrder: order ?? null }).map(
+            (path) => renames.get(path) ?? path,
+          ),
+        );
+      const renamed = new Map<Walkthrough, Walkthrough>();
+      const newNames = (doc: Walkthrough) => {
+        let known = renamed.get(doc);
+        if (!known) {
+          known = renamePages(doc, renames);
+          carryViewIdentity(doc, known);
+          renamed.set(doc, known);
+        }
+        return known;
+      };
+      const newPoint = (point: Snapshot): Snapshot => ({
+        ...point,
+        walkthrough: newNames(point.walkthrough),
+        pageOrder: newOrder(point.pageOrder),
+      });
+      const newEntry = (entry: HistoryEntry): HistoryEntry => ({
+        ...entry,
+        before: newPoint(entry.before),
+        after: newPoint(entry.after),
+      });
+
+      savedBooks.add(saved);
+      const target = targets.get(book);
+      if (target) targets.set(saved, target);
+      const lookedUp = s.fingerprint !== null || noticedBook === book;
+      if (noticedBook === book) noticedBook = saved;
+
+      let pendingDraft: Draft | null = null;
+      if (s.pendingDraft) {
+        const { pageOrder: draftOrder, ...draft } = s.pendingDraft;
+        const pageOrder = newOrder(draftOrder);
+        pendingDraft = {
+          ...draft,
+          walkthrough: newNames(draft.walkthrough),
+          ...(pageOrder && { pageOrder }),
+        };
+      }
+
+      autosave?.cancel();
+      set({
+        book: saved,
+        walkthrough: newNames(s.walkthrough),
+        pageOrder: newOrder(s.pageOrder),
+        past: s.past.map(newEntry),
+        future: s.future.map(newEntry),
+        fingerprint: s.fingerprint === null ? null : newFingerprint,
+        pendingDraft,
+        previewOpen: false,
+        saving: false,
+      });
+      void importCheck.then(() => book.cbz.close()).catch(() => undefined);
+
+      const oldFingerprint = s.fingerprint;
+      if (autosave && oldFingerprint && newFingerprint) {
+        autosave
+          .run(async (d) => {
+            if (pendingDraft) await d.put(newFingerprint, pendingDraft);
+            else await d.delete(newFingerprint);
+            await d.delete(oldFingerprint);
+          })
+          .catch(() => {});
+      } else if (!lookedUp) {
+        void startAutosave(saved);
+      }
+    }
+
+    /** Writes a file, counted in `writingFiles` until it is done. */
     async function writeFile(
       saveWindow: SaveWindow,
       target: SaveTarget,
-      blob: Blob,
+      blob: Blob | Promise<Blob>,
     ) {
       set((s) => ({ writingFiles: s.writingFiles + 1 }));
       try {
-        await saveWindow.write(target, blob);
+        await saveWindow.write(target, await blob);
         incomplete.delete(target);
       } finally {
         set((s) => ({ writingFiles: s.writingFiles - 1 }));
@@ -378,6 +582,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     function keepDraftOf(
       book: LoadedBook,
       walkthrough: Walkthrough,
+      pageOrder: readonly string[] | null,
       fingerprint: string | null,
     ) {
       if (get().book === book) {
@@ -387,7 +592,12 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         autosave?.flush();
       } else if (autosave && fingerprint) {
         // A stored draft is newer than what was being saved, so it wins.
-        const draft = { walkthrough, fileName: book.fileName, savedAt: now() };
+        const draft = {
+          walkthrough,
+          ...(pageOrder && { pageOrder }),
+          fileName: book.fileName,
+          savedAt: now(),
+        };
         autosave
           .run(async (d) => {
             if (!(await d.get(fingerprint))) await d.put(fingerprint, draft);
@@ -404,9 +614,11 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       saveWindow: SaveWindow,
       book: LoadedBook,
       walkthrough: Walkthrough,
-      blob: Blob,
+      pageOrder: readonly string[] | null,
+      built: BuiltCbz,
       ask: boolean,
     ): Promise<{ saved: false } | { saved: true; name?: string }> {
+      const { blob } = built;
       const { fingerprint } =
         get().book === book ? get() : { fingerprint: null };
       let target = ask ? undefined : targets.get(book);
@@ -426,7 +638,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (picked.kind === "needs-click") {
           if (get().book !== book) return { saved: false };
           const notice = nextNoticeId++;
-          ready = { book, walkthrough, blob, notice };
+          ready = { book, walkthrough, pageOrder, built, notice };
           set((s) => ({
             notices: [...s.notices, { id: notice, text: SAVE_NEEDS_CLICK }],
           }));
@@ -448,14 +660,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         if (!incomplete.has(target)) throw error;
         const { book: current, status } = get();
         reportDamage(target.name, current === book && status !== "loading");
-        keepDraftOf(book, walkthrough, fingerprint);
+        keepDraftOf(book, walkthrough, pageOrder, fingerprint);
         return { saved: false };
       }
       return { saved: true, name: target.name };
     }
 
     async function runSave(ask: boolean) {
-      const { book, walkthrough, saving } = get();
+      const { book, walkthrough, pageOrder, saving } = get();
       if (!book || !walkthrough || saving) return;
       set({ saving: true });
       const done = (async () => {
@@ -463,7 +675,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           // The click asked for by `ready` must open the window, even after Save as.
           const mustAsk = ask || ready?.book === book;
           // Built before the window opens: picking an existing file empties it.
-          const blob = await buildCbz(book, walkthrough);
+          const built = await buildCbz(book, walkthrough, pageOrder);
           const saveWindow = saveWindowFor(book);
           let savedName: string | undefined;
           if (saveWindow) {
@@ -471,13 +683,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
               saveWindow,
               book,
               walkthrough,
-              blob,
+              pageOrder,
+              built,
               mustAsk,
             );
             if (!result.saved) return;
             savedName = result.name;
           } else {
-            (deps.download ?? downloadBlob)(blob, book.fileName);
+            (deps.download ?? downloadBlob)(built.blob, book.fileName);
           }
           savedBooks.add(book);
           // Another book may be open by now; only its own state is touched.
@@ -488,7 +701,17 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             set({ fileName: savedName, error: null });
           }
           // Edits made while writing are not in the file, so they stay unsaved.
-          if (get().walkthrough === walkthrough) set({ edited: false });
+          if (
+            get().walkthrough === walkthrough &&
+            get().pageOrder === pageOrder
+          ) {
+            set({ edited: false });
+          }
+          if (built.renames.size > 0) {
+            await switchToSaved(book, walkthrough, built);
+            // Switched (drafts are done), or another book was opened.
+            if (get().book !== book) return;
+          }
           const now = get();
           // An undecided draft is the user's to restore or discard.
           if (autosave && now.fingerprint && !now.pendingDraft) {
@@ -514,6 +737,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       book: null,
       fileName: null,
       walkthrough: null,
+      pageOrder: null,
       selectedView: 0,
       edited: false,
       saving: false,
@@ -555,6 +779,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           return;
         }
         inFlight = undefined;
+        documents++;
         const previous = get().book;
         // Nothing for the old book may be written once the new one is shown.
         autosave?.cancel();
@@ -570,6 +795,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(loaded.walkthrough).walkthrough,
           ),
+          pageOrder: null,
           selectedView: 0,
           edited: false,
           saving: false,
@@ -598,10 +824,18 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         const walkthrough = ensureCellIds(result.walkthrough);
         const state = get();
         // While a book loads, the screen is not editable; a late edit is dropped.
+        if (state.status === "loading" || !state.book) {
+          return;
+        }
+        const pageOrder = options?.pageOrder
+          ? storedPageOrder(state.book, options.pageOrder)
+          : state.pageOrder;
         if (
-          state.status === "loading" ||
-          !state.book ||
-          walkthrough === state.walkthrough
+          walkthrough === state.walkthrough &&
+          samePageOrder(
+            pageOrderOf({ book: state.book, pageOrder }),
+            pageOrderOf(state),
+          )
         ) {
           return;
         }
@@ -615,7 +849,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           selectedView,
           options?.selectCell,
         );
-        const after = { walkthrough, selectedView, selectedCell };
+        const after = { walkthrough, pageOrder, selectedView, selectedCell };
         const key = options?.coalesce;
         const last = state.past[state.past.length - 1];
         let past = state.past;
@@ -633,6 +867,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         }
         set({
           walkthrough,
+          pageOrder,
           edited: true,
           selectedView,
           selectedCell,
@@ -707,14 +942,12 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       async exportJson() {
         const { book, walkthrough } = get();
-        if (!walkthrough) return;
+        if (!book || !walkthrough) return;
         const name = "walkthrough.json";
         const failed = "The walkthrough could not be exported. Try again.";
-        let blob: Blob;
+        // Checked before a file is picked, which would empty it.
         try {
-          blob = new Blob([serializeWalkthrough(walkthrough)], {
-            type: "application/json",
-          });
+          serializeWalkthrough(walkthrough);
         } catch (error) {
           set({
             error:
@@ -724,9 +957,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           });
           return;
         }
-        const download = () => {
+        const build = async () =>
+          new Blob(
+            [serializeWalkthrough(await withPageHashes(book, walkthrough))],
+            { type: "application/json" },
+          );
+        const download = async () => {
           try {
-            (deps.download ?? downloadBlob)(blob, name);
+            (deps.download ?? downloadBlob)(await build(), name);
           } catch {
             set({ error: failed });
           }
@@ -745,7 +983,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           return;
         }
         try {
-          await writeFile(saveWindow, picked.target, blob);
+          await writeFile(saveWindow, picked.target, build());
         } catch {
           reportDamage(picked.target.name, false);
         }
@@ -774,6 +1012,16 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           previewOpen: false,
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
+        const mine = ++documents;
+        importCheck = countChangedPages(book, read.walkthrough).then(
+          (changed) => {
+            if (changed === 0 || mine !== documents) return;
+            const text = changedPagesNotice(changed);
+            set((s) => ({
+              notices: [...s.notices, { id: nextNoticeId++, text }],
+            }));
+          },
+        );
       },
 
       restoreDraft() {
@@ -783,6 +1031,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(pendingDraft.walkthrough).walkthrough,
           ),
+          pageOrder: storedPageOrder(book, pendingDraft.pageOrder),
           edited: true,
           selectedView: 0,
           selectedCell: null,
@@ -839,6 +1088,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           fingerprint,
           draft: {
             walkthrough: s.walkthrough,
+            ...(s.pageOrder && { pageOrder: s.pageOrder }),
             fileName: s.fileName ?? book.fileName,
             savedAt: now(),
           },
@@ -864,6 +1114,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
     store.subscribe((s, prev) => {
       if (
         s.walkthrough !== prev.walkthrough ||
+        s.pageOrder !== prev.pageOrder ||
         s.pendingDraft !== prev.pendingDraft ||
         s.fingerprint !== prev.fingerprint
       ) {
