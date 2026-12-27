@@ -158,14 +158,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "view-previous",
     keys: "PageUp",
-    description: "Previous page",
+    description: "Previous view",
     group: "Navigation",
     match: (e) => plain(e) && e.key === "PageUp",
   },
   {
     id: "view-next",
     keys: "PageDown",
-    description: "Next page",
+    description: "Next view",
     group: "Navigation",
     match: (e) => plain(e) && e.key === "PageDown",
   },

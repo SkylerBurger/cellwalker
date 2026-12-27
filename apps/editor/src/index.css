@@ -224,8 +224,23 @@ h1 {
   white-space: nowrap;
 }
 
+.view-stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  /* Keeps the buttons still as the numbers change. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stays on one line, and is cut off before the file name is. */
 .book-facts {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   opacity: 0.8;
 }
