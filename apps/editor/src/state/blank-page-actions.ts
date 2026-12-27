@@ -26,14 +26,19 @@ export interface BlankPageChoice {
 function placeFor(
   state: Pick<
     EditorState,
-    "book" | "walkthrough" | "pageOrder" | "blankPages" | "selectedView"
+    | "book"
+    | "walkthrough"
+    | "pageOrder"
+    | "blankPages"
+    | "deletedPages"
+    | "selectedView"
   >,
   side: InsertSide,
 ) {
   const { book, walkthrough, selectedView } = state;
   if (!book || !walkthrough?.views[selectedView]) return null;
   const order = pageOrderOf(state);
-  const known = pageSizesOf({ book, blankPages: state.blankPages });
+  const known = pageSizesOf(state);
   const pageIndex = pageInsertionIndex(walkthrough, order, selectedView, side);
   const sizes = blankPageSizes(
     order,
@@ -73,14 +78,16 @@ export function insertBlankPage(
   }
   const { width, height } = place.sizes[choice.size];
   const order = pageOrderOf(state);
-  // Undone blank pages can come back with redo, and an undecided draft gets
+  // Undone blank pages and deleted pages can come back, and an undecided draft gets
   // renamed along with this book, so none of their names is free.
   const file = insertedPageName(order, place.pageIndex, [
     ...book.pages.map((p) => p.path),
     ...walkthrough.pages.map((p) => p.file),
     ...blankPages.keys(),
+    ...state.deletedPages.keys(),
     ...(pendingDraft?.walkthrough.pages.map((p) => p.file) ?? []),
     ...(pendingDraft?.blankPages?.keys() ?? []),
+    ...(pendingDraft?.deletedPages?.keys() ?? []),
   ]);
   const result = insertPageAsView(
     walkthrough,

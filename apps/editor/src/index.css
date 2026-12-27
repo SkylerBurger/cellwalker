@@ -978,10 +978,10 @@ h1 {
   z-index: 1;
 }
 
-.strip-grip {
+.strip-grip,
+.strip-delete {
   position: absolute;
   top: 0.4rem;
-  left: 0.4rem;
   display: inline-flex;
   padding: 0.35rem 0.25rem;
   color: inherit;
@@ -989,17 +989,37 @@ h1 {
   border: 0;
   border-radius: 0.25rem;
   opacity: 0.7;
+}
+
+.strip-grip {
+  left: 0.4rem;
   cursor: grab;
   touch-action: none;
 }
 
+.strip-delete {
+  right: 0.4rem;
+  cursor: pointer;
+}
+
+.strip-delete[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.strip-delete[aria-disabled="true"] .icon {
+  opacity: 0.5;
+}
+
 .strip-grip:hover,
-.strip-grip:focus-visible {
+.strip-grip:focus-visible,
+.strip-delete:hover,
+.strip-delete:focus-visible {
   opacity: 1;
   background: Canvas;
 }
 
-.strip-grip .icon {
+.strip-grip .icon,
+.strip-delete .icon {
   width: 1rem;
   height: 1rem;
 }

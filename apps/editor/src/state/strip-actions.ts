@@ -37,12 +37,13 @@ export function addUnusedPageAsView(
 
 /** The strip's items as they are now; empty without a book. */
 function currentStrip(store: EditorStore) {
-  const { book, walkthrough, pageOrder, blankPages } = store.getState();
+  const state = store.getState();
+  const { book, walkthrough } = state;
   if (!book || !walkthrough) return [];
   return buildStrip({
     walkthrough,
-    archiveOrder: pageOrderOf({ book, pageOrder }),
-    sizes: pageSizesOf({ book, blankPages }),
+    archiveOrder: pageOrderOf(state),
+    sizes: pageSizesOf(state),
   });
 }
 

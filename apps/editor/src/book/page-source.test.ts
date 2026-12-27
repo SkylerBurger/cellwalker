@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import type { BlankPage } from "../model/index.js";
+import type { BlankPage, DeletedPage } from "../model/index.js";
 import { pageReader, previewSource } from "./page-source.js";
 
 const blank: BlankPage = { width: 30, height: 40, color: "white" };
+
+const extra = (
+  blankPages: [string, BlankPage][],
+  deletedPages: [string, DeletedPage][] = [],
+) => ({
+  blankPages: new Map(blankPages),
+  deletedPages: new Map(deletedPages),
+});
 
 function fakeCbz() {
   return {
@@ -20,17 +28,33 @@ function fakeCbz() {
 describe("pageReader", () => {
   it("draws a blank page, also one inserted after the reader was made", async () => {
     const cbz = fakeCbz();
-    let blanks = new Map<string, BlankPage>();
-    const reader = pageReader(cbz, () => blanks);
-    blanks = new Map([["1a.png", blank]]);
+    let pages = extra([]);
+    const reader = pageReader(cbz, () => pages);
+    pages = extra([["1a.png", blank]]);
     expect((await reader.readPage("1a.png")).type).toBe("image/png");
     expect(cbz.readPage).not.toHaveBeenCalled();
   });
 
   it("reads from the CBZ what it has, even a blank page saved to it", async () => {
     const cbz = fakeCbz();
-    const reader = pageReader(cbz, () => new Map([["2.jpg", blank]]));
+    const reader = pageReader(cbz, () => extra([["2.jpg", blank]]));
     expect(await (await reader.readPage("2.jpg")).text()).toBe("archive");
+  });
+
+  it("reads a deleted page that the CBZ lost from what was kept", async () => {
+    const cbz = fakeCbz();
+    const kept = { image: new Blob(["kept"]) };
+    const reader = pageReader(cbz, () =>
+      extra(
+        [],
+        [
+          ["gone.jpg", kept],
+          ["1.jpg", kept],
+        ],
+      ),
+    );
+    expect(await (await reader.readPage("gone.jpg")).text()).toBe("kept");
+    expect(await (await reader.readPage("1.jpg")).text()).toBe("archive");
   });
 });
 
@@ -39,7 +63,7 @@ describe("previewSource", () => {
     const source = previewSource(
       fakeCbz(),
       ["2.jpg", "1a.png", "1.jpg"],
-      new Map([["1a.png", blank]]),
+      extra([["1a.png", blank]]),
     );
     expect(source.pages.map((p) => p.path)).toEqual([
       "2.jpg",

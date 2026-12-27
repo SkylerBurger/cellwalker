@@ -113,13 +113,14 @@ function CanvasStage({
   const selectedCell = useEditor((s) => s.selectedCell);
   const pageOrder = useEditor((s) => s.pageOrder);
   const blankPages = useEditor((s) => s.blankPages);
+  const deletedPages = useEditor((s) => s.deletedPages);
   const archivePaths = useMemo(
     () => new Set(pageOrderOf({ book, pageOrder })),
     [book, pageOrder],
   );
   const sizes = useMemo(
-    () => pageSizesOf({ book, blankPages }),
-    [book, blankPages],
+    () => pageSizesOf({ book, blankPages, deletedPages }),
+    [book, blankPages, deletedPages],
   );
   const scene = useMemo(
     () =>
