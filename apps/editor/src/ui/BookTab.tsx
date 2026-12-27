@@ -4,25 +4,36 @@ import { useId, useRef } from "react";
 import { useEditor } from "../state/app-store.js";
 import { planDirection } from "../state/view-actions.js";
 import { DIRECTION_LABELS } from "../state/view-text.js";
+import { pageCount, viewCount } from "./book-details.js";
 import { BookSettings } from "./BookSettings.js";
 import { useViewEdits } from "./use-view-edits.js";
 
 const DIRECTIONS: ReadingDirection[] = ["ltr", "rtl"];
 
-/** What applies to the whole book: reading direction, defaults and Auto-pair. */
+/** What applies to the whole book: its details, reading direction, defaults and Auto-pair. */
 export function BookTab() {
+  const book = useEditor((s) => s.book);
+  const fileName = useEditor((s) => s.fileName);
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
   const container = useRef<HTMLDivElement>(null);
   const directionId = useId();
   const { request, openAutoPair, dialog } = useViewEdits(container);
 
-  if (!walkthrough) return null;
+  if (!book || !walkthrough) return null;
   const direction = walkthrough.readingDirection ?? "ltr";
 
   return (
     <>
       <div ref={container} className="panel-body">
+        <div className="book-details">
+          <p className="book-name">{fileName}</p>
+          <p>
+            {pageCount(book.pages.length)} ·{" "}
+            {viewCount(walkthrough.views.length)}
+          </p>
+        </div>
+
         <div className="direction" role="group" aria-labelledby={directionId}>
           <span id={directionId}>Reading direction</span>
           {DIRECTIONS.map((value) => (

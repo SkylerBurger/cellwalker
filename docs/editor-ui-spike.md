@@ -31,22 +31,26 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 ## Chosen layout
 
-| Area                  | What it holds                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), file name and counts |
-| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                  |
-| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                  |
-| Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                 |
-| Pages panel (left)    | Thumbnails and Add as view, as today                                                                          |
-| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                             |
-| Side panel, Cells tab | The cell list, as today                                                                                       |
-| Side panel, View tab  | Pair with next page or Split spread, and the view's background, transition and full page settings             |
-| Side panel, Book tab  | Reading direction, the default background, transition and full page settings, and Auto-pair                   |
+| Area                  | What it holds                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page count                          |
+| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                 |
+| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                 |
+| Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                |
+| Pages panel (left)    | Thumbnails and Add as view, as today                                                                                         |
+| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                                            |
+| Side panel, Cells tab | The cell list, as today                                                                                                      |
+| Side panel, View tab  | Pair with next page or Split spread, and the view's background, transition and full page settings                            |
+| Side panel, Book tab  | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair |
 
 - **Previous and next view** do the same as PageUp and PageDown, and show
   "View 2 of 4" between them. They exist because hiding the pages panel would
   otherwise leave no visible way to change view.
 - **The polygon buttons** sit in the header, so they never cover the page.
+- **The file name** is in the Book tab in full, and in the browser tab's title. The
+  header has no room to spare for it.
+- **A small toast** says whether a walkthrough was found when a book opens, then goes
+  away after 5 seconds. Messages that need attention stay as banners.
 - **The view controls bar goes away.** Its controls move to the View and Book tabs.
 - Canvas gestures, banners, dialogs and Preview keep working as they do today. The
   empty state keeps its Open CBZ button.

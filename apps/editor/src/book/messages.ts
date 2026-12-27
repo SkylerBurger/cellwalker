@@ -83,6 +83,23 @@ export function unusableWalkthroughNotice(reason: string): string {
   return `The walkthrough in this file can't be used (${reason}). A new one was started, and saving will replace the old one.`;
 }
 
+/**
+ * Shown briefly when a book opens. Nothing for a walkthrough that can't be
+ * used: `unusableWalkthroughNotice` already says what happened.
+ */
+export function openedMessage(
+  source: "archive" | "new" | "replaced",
+): string | null {
+  switch (source) {
+    case "archive":
+      return "Walkthrough found";
+    case "new":
+      return "No walkthrough found, started a new one";
+    case "replaced":
+      return null;
+  }
+}
+
 export function noPrivateCopyNotice(): string {
   return "There was not enough room to make a working copy of this file, so Save will download it instead of asking where to save.";
 }

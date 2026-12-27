@@ -222,13 +222,6 @@ h1 {
   border-bottom: 1px solid var(--border);
 }
 
-.book-header h1 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .view-stepper {
   flex: none;
   display: flex;
@@ -239,7 +232,10 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Stays on one line, and is cut off before the file name is. */
+/*
+ * Fills the space that keeps the buttons after it at the right. Nothing else in
+ * the header can shrink, so in a narrow window this is cut off to fit them.
+ */
 .book-facts {
   flex: 1;
   min-width: 0;
@@ -844,6 +840,25 @@ h1 {
   font-size: 1.1rem;
 }
 
+/* Floats over the page, so nothing moves, and lets clicks through to it. */
+.toast-area {
+  position: fixed;
+  inset: auto 1rem 1.5rem;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: CanvasText;
+  color: Canvas;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
 .drop-highlight {
   position: fixed;
   inset: 0.5rem;
@@ -924,6 +939,16 @@ h1 {
   display: grid;
   gap: 0.75rem;
   padding: 0.75rem;
+}
+
+.book-details p {
+  margin: 0;
+}
+
+/* Long names often have no spaces to wrap at. */
+.book-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .panel-empty {

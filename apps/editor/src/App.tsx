@@ -1,11 +1,14 @@
+import { useEffect } from "react";
 import { pickBookFile } from "./book/pick-file.js";
 import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
+import { documentTitle } from "./ui/book-details.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { SidePanel } from "./ui/SidePanel.js";
+import { Toast } from "./ui/Toast.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
@@ -19,14 +22,19 @@ function openDropped(files: File[]) {
 
 export function App() {
   const status = useEditor((s) => s.status);
-  const hasBook = useEditor((s) => s.book !== null);
+  const book = useEditor((s) => s.book);
+  const fileName = useEditor((s) => s.fileName);
   const dragging = useFileDrop(openDropped);
   useShortcuts();
+
+  useEffect(() => {
+    document.title = documentTitle(fileName);
+  }, [fileName]);
 
   return (
     <div className="app">
       <Banners />
-      {hasBook ? (
+      {book ? (
         <>
           <BookHeader />
           <main className="workspace" inert={status === "loading"}>
@@ -45,6 +53,7 @@ export function App() {
           Opening book…
         </div>
       )}
+      <Toast book={status === "ready" ? book : null} />
       <ShortcutHelpDialog />
       {dragging && (
         <div className="drop-highlight" aria-hidden="true">
