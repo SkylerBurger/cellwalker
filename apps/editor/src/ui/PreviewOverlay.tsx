@@ -170,6 +170,14 @@ export function PreviewOverlay({
     observer.observe(stage);
     window.addEventListener("resize", applySize);
     const detachInput = attachInput(stage, reader);
+    // The editor's own F stands down here. On the window, as a click on the
+    // page may leave focus outside the dialog.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFullscreenKey(event) || event.repeat) return;
+      // A drag would lose its place.
+      if (!editControl.current.dragging) void fullscreen.toggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     const { source, walkthrough, view, cell } = request;
     void (async () => {
@@ -190,6 +198,7 @@ export function PreviewOverlay({
       alive = false;
       readerRef.current = null;
       detachInput();
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", applySize);
       observer.disconnect();
       reader.destroy();
@@ -211,11 +220,6 @@ export function PreviewOverlay({
       // `cancel`, whose second press (no user activation between) cannot be
       // prevented and would close the dialog natively.
       onKeyDown={(event) => {
-        // The editor's own F stands down here. A drag would lose its place.
-        if (isFullscreenKey(event) && !event.repeat) {
-          if (!editControl.current.dragging) void fullscreen.toggle();
-          return;
-        }
         if (!isPreviewEscape(event.nativeEvent)) return;
         event.preventDefault();
         escape();

@@ -81,6 +81,23 @@ export function runShortcut(id: ShortcutId) {
   }
 }
 
+/**
+ * Drops the auto-repeats of a held Esc before anything sees them. Holding it
+ * leaves fullscreen, and must not cancel, close and clear one thing after
+ * another on the way. Mount it once.
+ */
+export function useSingleEscape() {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !event.repeat) return;
+      event.preventDefault(); // Else the browser closes an open dialog.
+      event.stopPropagation();
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+}
+
 /** One window keydown listener for the global shortcuts. Mount it once. */
 export function useShortcuts() {
   useEffect(() => {
