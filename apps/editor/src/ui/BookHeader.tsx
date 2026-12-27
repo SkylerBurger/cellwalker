@@ -6,6 +6,7 @@ import { pageOrderOf } from "../state/editor-store.js";
 import { jumpToPage } from "../state/page-jump-actions.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 import { HistoryButtons } from "./HistoryButtons.js";
 import { IconButton } from "./IconButton.js";
 import { PageField } from "./PageField.js";
@@ -70,6 +71,7 @@ export function BookHeader() {
         />
       )}
       <HistoryButtons />
+      <FullscreenButton className="button button-icon fullscreen-button" />
       <PreviewButton />
       <button
         type="button"

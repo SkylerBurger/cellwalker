@@ -20,6 +20,7 @@ export type ShortcutId =
   | "delete-cell"
   | "close-polygon"
   | "preview"
+  | "fullscreen"
   | "help";
 
 export type ShortcutGroup = "Edit" | "Tools" | "Navigation" | "Help";
@@ -85,6 +86,11 @@ const plain = (e: ShortcutEvent) => noModifiers(e) && !e.shiftKey;
 const isLetter = (e: ShortcutEvent, letter: string) =>
   e.key.toLowerCase() === letter;
 const cmdOrCtrl = (e: ShortcutEvent) => e.ctrlKey || e.metaKey;
+
+/** Also asked by Preview, where the shortcuts below stand down. */
+export const isFullscreenKey = (e: ShortcutEvent) =>
+  // Shift is tolerated, as for the tools.
+  noModifiers(e) && isLetter(e, "f");
 
 function toolShortcut(
   tool: Tool,
@@ -200,6 +206,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     noRepeat: true,
     match: (e) => plain(e) && e.key === "Enter",
     when: (c) => !c.polygonDraft,
+  },
+  {
+    id: "fullscreen",
+    keys: "F",
+    description: "Enter or leave fullscreen",
+    group: "Navigation",
+    inCellList: true,
+    noRepeat: true,
+    match: isFullscreenKey,
   },
   {
     id: "help",

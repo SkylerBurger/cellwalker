@@ -140,6 +140,15 @@ describe("bindings", () => {
     expect(match(key("Enter"), button)).toBeNull();
   });
 
+  it("F switches fullscreen once per press, also from the cell list", () => {
+    expect(match(key("f"))).toBe("fullscreen");
+    expect(match(key("F", { shiftKey: true }))).toBe("fullscreen");
+    expect(match(key("f"), target({ inCellList: true }))).toBe("fullscreen");
+    expect(match(key("f", { ctrlKey: true }))).toBeNull();
+    expect(match(key("f"), target({ typing: true }))).toBeNull();
+    expect(match(key("f", { repeat: true }))).toBeNull();
+  });
+
   it("? opens help, with Shift allowed", () => {
     expect(match(key("?", { shiftKey: true }))).toBe("help");
     expect(match(key("?"))).toBe("help");
@@ -292,6 +301,7 @@ describe("gesture guard", () => {
     key("PageDown"),
     key("g"),
     key("t"),
+    key("f"),
     key("Enter"),
     key("?", { shiftKey: true }),
   ];

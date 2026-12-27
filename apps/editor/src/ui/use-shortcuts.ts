@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { removeCell } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
 import { duplicateCell } from "../state/cell-list-actions.js";
+import { fullscreen } from "./fullscreen.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
@@ -73,6 +74,8 @@ export function runShortcut(id: ShortcutId) {
       return getPolygonDraft()?.close();
     case "preview":
       return state.openPreview();
+    case "fullscreen":
+      return void fullscreen.toggle();
     case "help":
       return state.openHelp();
   }
