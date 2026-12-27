@@ -26,7 +26,7 @@ The viewer remembers the mode and step for each book in `localStorage`, keyed by
 
 ## Tap zones
 
-The sliders button in the toolbar opens the tap-zone settings: which parts of the screen go to the previous page or step, open the menu, or go to the next. There are four layouts (thirds, two Ls, narrow centre, top and bottom), and a slider sets the size of the menu zone. Right-to-left books use the same layout mirrored, unless you give them one of their own.
+The sliders button in the toolbar opens the tap-zone settings: which parts of the screen go to the previous page or step, open the menu, or go to the next. There are three layouts (thirds, two Ls, top and bottom), and a slider sets the size of the menu zone. It shows the size as a percentage, so you can set up the same layout on another device. Right-to-left books use the same layout mirrored, unless you give them one of their own.
 
 The choice applies to every book at once and is saved in `localStorage` in that browser. If the saved data is missing or damaged, the viewer uses thirds. Every layout has a menu zone of at least 15% of the screen's width or height (both, for two Ls), so the toolbar can always be reached.
 

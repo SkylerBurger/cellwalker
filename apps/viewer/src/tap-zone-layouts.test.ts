@@ -60,12 +60,6 @@ describe("TAP_ZONE_PRESETS", () => {
     expect(actionAt("two-ls", 0.5, 0.5)).toBe("menu");
   });
 
-  it("makes the narrow centre narrower than a third", () => {
-    expect(actionAt("narrow-centre", 0.35, 0.5)).toBe("previous");
-    expect(actionAt("narrow-centre", 0.5, 0.5)).toBe("menu");
-    expect(actionAt("narrow-centre", 0.65, 0.5)).toBe("next");
-  });
-
   it("splits top and bottom without regard to the side", () => {
     expect(actionAt("top-bottom", 0.9, 0.1)).toBe("previous");
     expect(actionAt("top-bottom", 0.1, 0.5)).toBe("menu");
@@ -115,7 +109,7 @@ describe("withLayout", () => {
 });
 
 describe("zonesOnScreen", () => {
-  const zones = presetZones("narrow-centre");
+  const zones = layoutZones({ preset: "thirds", size: 20 });
 
   it("leaves a left-to-right layout as it is", () => {
     expect(zonesOnScreen(zones, "ltr")).toEqual(zones);

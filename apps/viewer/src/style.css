@@ -116,6 +116,14 @@ button {
   margin-top: 0.5rem;
 }
 
+.controls label:has(output) {
+  grid-template-columns: 1fr auto;
+}
+
+.controls [type="range"] {
+  grid-column: 1 / -1;
+}
+
 .controls select {
   padding: 0.35rem;
   font: inherit;

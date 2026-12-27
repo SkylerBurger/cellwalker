@@ -60,6 +60,7 @@ export function setUpTapZoneSettings(
     for (const { id, label } of TAP_ZONE_PRESETS) {
       picker.add(new Option(label, id));
     }
+    const percent = find(`#${direction}-zones output`);
     slider.min = String(MIN_MENU_SIZE);
     slider.max = String(MAX_MENU_SIZE);
     picker.addEventListener("change", () =>
@@ -74,6 +75,7 @@ export function setUpTapZoneSettings(
       const layout = layoutFor(settings, direction);
       picker.value = layout.preset;
       slider.value = String(layout.size);
+      percent.textContent = `${layout.size}%`;
       drawPreview(preview, layout, direction);
     };
   }

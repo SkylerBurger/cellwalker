@@ -40,7 +40,6 @@ export const TAP_ZONE_PRESETS: readonly TapZonePreset[] = [
       { x: a, y: a, w: b - a, h: b - a, action: "menu" },
     ],
   },
-  { id: "narrow-centre", label: "Narrow centre", size: 20, shape: columns },
   {
     id: "top-bottom",
     label: "Top and bottom",
