@@ -97,7 +97,8 @@ Settled in [#85](https://github.com/SkylerBurger/cellwalker/issues/85).
 - In windows up to 1250 px wide, the title, the page and view counts and the previous
   and next view buttons are hidden while drawing. Up to 1600 px, the title is also
   hidden when the previous and next view buttons are there.
-- Using a button returns focus to the canvas, so Backspace and Enter keep working.
+- Clicking a button returns focus to the canvas, so Backspace and Enter keep working.
+  Pressing one with the keyboard leaves focus on it until the draft ends.
 - Undo and Redo are off while drawing, because they could drop the unfinished polygon
   for good.
 

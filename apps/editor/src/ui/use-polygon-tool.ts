@@ -110,8 +110,10 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
 
   /** Ends the draft and adds the finished shape as a cell, in one edit. */
   const finish = useCallback((view: number, shape: PolygonShape) => {
+    const { status, walkthrough, applyEdit } = editorStore.getState();
+    // The edit would be ignored, so keep the draft: the load may fail.
+    if (status === "loading") return;
     setStored(null);
-    const { walkthrough, applyEdit } = editorStore.getState();
     const cell = walkthrough?.views[view]?.cells.length;
     if (!walkthrough || cell === undefined) return;
     applyEdit(addCell(walkthrough, view, shape), { selectCell: cell });

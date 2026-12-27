@@ -4,10 +4,11 @@ import { PolygonButtons } from "./PolygonButtons.js";
 
 const noop = () => {};
 
-function render(canClose: boolean) {
+function render(canClose: boolean, unavailable = false) {
   const html = renderToStaticMarkup(
     <PolygonButtons
       draft={{ canClose, undoPoint: noop, close: noop, cancel: noop }}
+      unavailable={unavailable}
       onReturnFocus={noop}
     />,
   );
@@ -32,5 +33,10 @@ describe("PolygonButtons", () => {
   it("only offers Close shape once the shape can close", () => {
     expect(render(false).unavailable).toEqual(["Close shape"]);
     expect(render(true).unavailable).toEqual([]);
+  });
+
+  it("can grey out every button", () => {
+    const { names, unavailable } = render(true, true);
+    expect(unavailable).toEqual(names);
   });
 });

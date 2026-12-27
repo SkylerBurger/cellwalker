@@ -21,6 +21,7 @@ export function BookHeader() {
   const pagesOpen = usePreferences((s) => s.panels.pages);
   const saving = useEditor((s) => s.saving);
   const save = useEditor((s) => s.save);
+  const loading = useEditor((s) => s.status === "loading");
   const polygonDraft = usePolygonDraft();
   if (!book || !walkthrough) return null;
 
@@ -49,7 +50,11 @@ export function BookHeader() {
         {facts}
       </p>
       {polygonDraft && (
-        <PolygonButtons draft={polygonDraft} onReturnFocus={focusCanvas} />
+        <PolygonButtons
+          draft={polygonDraft}
+          unavailable={loading}
+          onReturnFocus={focusCanvas}
+        />
       )}
       <HistoryButtons />
       <PreviewButton />
