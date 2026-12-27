@@ -1,6 +1,7 @@
 import { Save } from "lucide-react";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
+import { pageCount } from "./book-details.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
@@ -10,9 +11,6 @@ import { PolygonButtons } from "./PolygonButtons.js";
 import { PreviewButton } from "./PreviewButton.js";
 import { runShortcut } from "./use-shortcuts.js";
 import { ViewStepper } from "./ViewStepper.js";
-
-const count = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 
 export function BookHeader() {
   const book = useEditor((s) => s.book);
@@ -26,14 +24,6 @@ export function BookHeader() {
   const polygonDraft = usePolygonDraft();
   if (!book || !walkthrough) return null;
 
-  const facts = [
-    count(book.pages.length, "page", "pages"),
-    count(walkthrough.views.length, "view", "views"),
-    book.walkthroughSource === "archive"
-      ? "walkthrough found"
-      : "no walkthrough found, started a new one",
-  ].join(" · ");
-
   return (
     <header className="book-header">
       <EditorMenu />
@@ -46,10 +36,9 @@ export function BookHeader() {
           onNext={() => runShortcut("view-next")}
         />
       )}
-      <h1 title={fileName ?? undefined}>{fileName}</h1>
-      <p className="book-facts" title={facts}>
-        {facts}
-      </p>
+      {/* Seen in the Book tab and the browser tab's title instead. */}
+      <h1 className="visually-hidden">{fileName}</h1>
+      <p className="book-facts">{pageCount(book.pages.length)}</p>
       {polygonDraft && (
         <PolygonButtons
           draft={polygonDraft}

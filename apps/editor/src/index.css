@@ -222,13 +222,6 @@ h1 {
   border-bottom: 1px solid var(--border);
 }
 
-.book-header h1 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .view-stepper {
   flex: none;
   display: flex;
@@ -239,12 +232,9 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Stays on one line, and is cut off before the file name is. */
+/* Fills the space that keeps the buttons after it at the right. */
 .book-facts {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1 0 auto;
   white-space: nowrap;
   margin: 0;
   opacity: 0.8;
@@ -924,6 +914,16 @@ h1 {
   display: grid;
   gap: 0.75rem;
   padding: 0.75rem;
+}
+
+.book-details p {
+  margin: 0;
+}
+
+/* Long names often have no spaces to wrap at. */
+.book-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .panel-empty {

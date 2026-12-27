@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { pickBookFile } from "./book/pick-file.js";
 import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
+import { documentTitle } from "./ui/book-details.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
@@ -20,8 +22,13 @@ function openDropped(files: File[]) {
 export function App() {
   const status = useEditor((s) => s.status);
   const hasBook = useEditor((s) => s.book !== null);
+  const fileName = useEditor((s) => s.fileName);
   const dragging = useFileDrop(openDropped);
   useShortcuts();
+
+  useEffect(() => {
+    document.title = documentTitle(fileName);
+  }, [fileName]);
 
   return (
     <div className="app">
