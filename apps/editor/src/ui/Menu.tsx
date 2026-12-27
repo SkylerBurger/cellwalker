@@ -14,6 +14,9 @@ const ITEM = "[role=menuitem]";
 /** The space between the button and its menu. */
 const GAP_PX = 6;
 
+/** The least space between the menu and the bottom of the window. */
+const MARGIN_PX = 4;
+
 /**
  * An icon button that opens a menu of `MenuItem`s below it. The menu is a
  * popover, so the browser closes it on a click outside.
@@ -43,7 +46,10 @@ export function Menu({
     if (!menu.current || !button.current) return;
     const { left, bottom } = button.current.getBoundingClientRect();
     menu.current.style.left = `${left}px`;
-    menu.current.style.top = `${bottom + GAP_PX}px`;
+    const top = bottom + GAP_PX;
+    menu.current.style.top = `${top}px`;
+    // Scroll in a short window, so every item can be reached.
+    menu.current.style.maxHeight = `${window.innerHeight - top - MARGIN_PX}px`;
   };
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {

@@ -88,14 +88,14 @@ h1 {
 }
 
 .menu {
-  /* Replaces the browser's centred popover; Menu.tsx sets left and top. */
+  /* Replaces the browser's centred popover; Menu.tsx sets left, top and
+     max-height. */
   position: fixed;
   inset: auto;
   margin: 0;
   box-sizing: border-box;
   min-width: 14.5rem;
   max-width: calc(100vw - 8px);
-  max-height: 80dvh;
   overflow: auto;
   padding: 0.4rem;
   border: 1px solid var(--border);
