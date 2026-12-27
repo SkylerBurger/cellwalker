@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type PointerEvent } from "react";
-import { placeTooltip } from "./tooltip-position.js";
+import { placeTooltip, type TooltipSide } from "./tooltip-position.js";
 
 /** How long the pointer rests on a button before its tooltip shows. */
 const HOVER_DELAY_MS = 400;
@@ -14,7 +14,7 @@ function isInView(element: HTMLElement): boolean {
   return element.contains(hit);
 }
 
-function createTooltip() {
+function createTooltip(side: TooltipSide) {
   let bubble: HTMLElement | null = null;
   /** The button the tooltip is showing for. */
   let shownFor: HTMLElement | null = null;
@@ -37,6 +37,7 @@ function createTooltip() {
       anchor.getBoundingClientRect(),
       bubble.getBoundingClientRect(),
       { width: window.innerWidth, height: window.innerHeight },
+      side,
     );
     bubble.style.left = `${left}px`;
     bubble.style.top = `${top}px`;
@@ -99,7 +100,8 @@ function createTooltip() {
  * Shows a tooltip on hover and on keyboard focus. Put `triggerProps` on the
  * button, and `bubbleRef` on a `popover="manual"` element:
  * a popover is drawn above the page, so scrolling panels can't cut it off.
+ * `side` is read once, when the button first renders.
  */
-export function useTooltip() {
-  return useState(createTooltip)[0];
+export function useTooltip(side: TooltipSide = "below") {
+  return useState(() => createTooltip(side))[0];
 }
