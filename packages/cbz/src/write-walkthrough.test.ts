@@ -11,6 +11,7 @@ import {
   type WriteWalkthroughOptions,
 } from "./writable-cbz.js";
 import type { CbzError } from "./cbz.js";
+import { crc32 } from "./crc32.js";
 import { sha256Hex } from "./sha256.js";
 import { makeCbz } from "./test/make-cbz.js";
 import { renameEntry } from "./test/rename-entries.js";
@@ -638,6 +639,28 @@ describe("writeWalkthrough", () => {
       if (!result?.ok) throw new Error("the walkthrough did not parse");
       expect(result.walkthrough.pages[1]!.sha256).toBe(await sha256Hex(image));
       await back.close();
+      await cbz.close();
+    });
+
+    test("writes an added page so that streaming readers can read it", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const out = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: withBlank,
+        addedPages,
+      });
+      let checked = false;
+      await patchHeaders(out, "001a.png", (view, at, central) => {
+        if (central) return;
+        checked = true;
+        expect(view.getUint16(at + 6, true) & 8).toBe(0); // no data descriptor
+        expect(view.getUint16(at + 8, true)).toBe(0); // stored
+        expect(view.getUint32(at + 14, true)).toBe(
+          crc32(new Uint8Array([1, 2, 3, 4])),
+        );
+        expect(view.getUint32(at + 18, true)).toBe(4);
+        expect(view.getUint32(at + 22, true)).toBe(4);
+      });
+      expect(checked).toBe(true);
       await cbz.close();
     });
 

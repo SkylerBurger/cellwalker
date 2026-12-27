@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isPageOrderOf, moveStripItem } from "./page-order.js";
+import {
+  importedPageOrder,
+  isPageOrderOf,
+  moveStripItem,
+} from "./page-order.js";
 import { buildStrip } from "./strip.js";
 import {
   deepFreeze,
@@ -76,5 +80,46 @@ describe("moveStripItem", () => {
     const r = move([["a"], ["gone"], ["b"], ["c"]], ["a", "b", "c"], 3, 2);
     expect(r.views).toEqual([["a"], ["gone"], ["c"], ["b"]]);
     expect(r.pageOrder).toEqual(["a", "c", "b"]);
+  });
+});
+
+describe("importedPageOrder", () => {
+  const archive = ["a", "saved", "b"];
+  const blanks = new Set(["saved", "new"]);
+  const doc = (...files: string[]) =>
+    makeDoc(
+      files.map(narrow),
+      files.map((file) => view([file])),
+    );
+  const imported = (order: string[], ...files: string[]) =>
+    importedPageOrder(order, doc(...files), archive, blanks);
+
+  it("keeps the author's order, and pages of the comic not listed", () => {
+    expect(imported(["b", "saved", "a"], "a")).toEqual(["b", "saved", "a"]);
+  });
+
+  it("drops only an unsaved blank page that is not listed", () => {
+    expect(imported(["a", "new", "saved", "b"], "a", "b")).toEqual(archive);
+    expect(imported(["a", "new", "saved", "b"], "new")).toContain("new");
+  });
+
+  it("puts a blank page that is shown next to its neighbor", () => {
+    expect(imported(["b", "a"], "a", "saved", "b")).toEqual([
+      "b",
+      "a",
+      "saved",
+    ]);
+    expect(imported(["a", "b"], "new", "b")).toEqual(["a", "new", "b"]);
+  });
+
+  it("puts a saved one that is only listed at its place in the archive", () => {
+    const listed = { ...doc("a", "b"), pages: ["a", "b", "saved"].map(narrow) };
+    expect(importedPageOrder(["a", "b"], listed, archive, blanks)).toEqual(
+      archive,
+    );
+  });
+
+  it("does not add a file that is no blank page", () => {
+    expect(imported(["a", "b"], "a", "gone")).toEqual(["a", "b"]);
   });
 });

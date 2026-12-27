@@ -41,6 +41,7 @@ export {
   type InsertSide,
 } from "./blank-pages.js";
 export {
+  importedPageOrder,
   isPageOrderOf,
   moveStripItem,
   samePageOrder,

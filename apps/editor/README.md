@@ -49,7 +49,7 @@ In other browsers, and in Chrome on Android, Save downloads the file under its o
 
 ## Import and export JSON
 
-In the header's menu, **Export JSON** saves the walkthrough on its own. It asks where to put it every time, or downloads it where Save would download. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
+In the header's menu, **Export JSON** saves the walkthrough on its own. It asks where to put it every time, or downloads it where Save would download. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them. An unsaved [blank page](#inserting-a-blank-page) that the file doesn't list is dropped, and an undone one that it shows comes back.
 
 ## Settings
 

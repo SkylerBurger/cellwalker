@@ -251,6 +251,9 @@ export async function openWritableCbz(
         // Stored: images are compressed already.
         await writer.add(renames.get(path) ?? path, new BlobReader(image), {
           level: 0,
+          // The CRC and sizes go in the entry's own header. Readers that stream a
+          // ZIP (Java's ZipInputStream) reject a stored entry without them.
+          dataDescriptor: false,
           useWebWorkers: false,
         });
       }

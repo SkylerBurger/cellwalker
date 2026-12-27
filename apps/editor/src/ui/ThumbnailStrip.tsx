@@ -255,6 +255,9 @@ function StripList() {
   const dropped = useRef<Walkthrough | null>(null);
   const dragHandlers = useReorderDrag<StripDrag>({
     open: open && editing,
+    // Items let go of their elements only while nothing is dragged. Make them
+    // anew, or they would stay registered as draggable without their grips.
+    onHidden: () => setRound((n) => n + 1),
     begin: (key) => beginStripDrag(editorStore, key),
     drop: (drag, to) => {
       const before = editorStore.getState().walkthrough;

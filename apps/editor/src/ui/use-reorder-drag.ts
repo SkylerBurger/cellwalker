@@ -10,6 +10,8 @@ export interface ReorderDragOptions<Drag> {
   begin(id: string): Drag | null;
   /** Moves what was grabbed to an index in the list. */
   drop(drag: Drag, to: number): void;
+  /** Called after a drag was cancelled because `open` became false. */
+  onHidden?(): void;
 }
 
 /**
@@ -20,11 +22,16 @@ export function useReorderDrag<Drag>({
   open,
   begin,
   drop,
+  onHidden,
 }: ReorderDragOptions<Drag>): Pick<
   DragDropEventHandlers,
   "onDragStart" | "onDragEnd"
 > {
   const dragRef = useRef<Drag | null>(null);
+  const hidden = useRef(onHidden);
+  useEffect(() => {
+    hidden.current = onHidden;
+  });
   /** Cancels the current drag. */
   const cancelRef = useRef<(() => void) | null>(null);
 
@@ -45,6 +52,7 @@ export function useReorderDrag<Drag>({
     dragRef.current = null;
     setGestureActive(false);
     cancelRef.current?.();
+    hidden.current?.();
   }, [open]);
 
   return {

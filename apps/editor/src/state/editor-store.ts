@@ -24,6 +24,7 @@ import {
 import {
   carryViewIdentity,
   ensureCellIds,
+  importedPageOrder,
   isPageOrderOf,
   repairDuplicates,
   samePageOrder,
@@ -228,7 +229,7 @@ export interface EditorActions {
    * Replaces the walkthrough with the one in `text`, read like an opened
    * book's (lenient parse, repairs, notices). Marks the book edited and resets
    * the selection. The page order stays, since it belongs to the comic, not to
-   * the walkthrough. If the text cannot be used, the current walkthrough stays
+   * the walkthrough, except for blank pages (see `importedPageOrder`). If the text cannot be used, the current walkthrough stays
    * and an error is shown. If page hashes in it don't match the book's pages, a
    * notice follows once they are compared. Does not ask first; the caller should if `edited`.
    */
@@ -1118,13 +1119,28 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       },
 
       importJson(text) {
-        const { book, status } = get();
+        const { book, status, blankPages } = get();
         if (!book || status === "loading") return;
-        const read = walkthroughFromJson(
-          text,
-          pageOrderOf(get()).map((path) => ({ path })),
-          pageSizesOf(get()),
-        );
+        const sizes = pageSizesOf(get());
+        const readWith = (order: readonly string[]) =>
+          walkthroughFromJson(
+            text,
+            order.map((path) => ({ path })),
+            sizes,
+          );
+        const current = pageOrderOf(get());
+        let read = readWith(current);
+        let order = current;
+        if (read.ok) {
+          order = importedPageOrder(
+            current,
+            read.walkthrough,
+            book.pages.map((p) => p.path),
+            blankPages,
+          );
+          // Its notices tell which pages are missing.
+          if (!samePageOrder(order, current)) read = readWith(order);
+        }
         if (!read.ok) {
           set({ error: describeImportError(read.reason) });
           return;
@@ -1134,6 +1150,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           walkthrough: ensureCellIds(
             repairDuplicates(read.walkthrough).walkthrough,
           ),
+          pageOrder: storedPageOrder(book, order, blankPages),
           selectedView: 0,
           selectedCell: null,
           edited: true,
@@ -1159,16 +1176,18 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       restoreDraft() {
         const { pendingDraft, book } = get();
         if (!pendingDraft || !book) return;
+        // Those inserted since the book was opened stay known: a save that is
+        // still running may add one, and their names must not be used again.
+        const blankPages = new Map([
+          ...get().blankPages,
+          ...(pendingDraft.blankPages ?? NO_BLANK_PAGES),
+        ]);
         set({
           walkthrough: ensureCellIds(
             repairDuplicates(pendingDraft.walkthrough).walkthrough,
           ),
-          pageOrder: storedPageOrder(
-            book,
-            pendingDraft.pageOrder,
-            pendingDraft.blankPages ?? NO_BLANK_PAGES,
-          ),
-          blankPages: pendingDraft.blankPages ?? NO_BLANK_PAGES,
+          pageOrder: storedPageOrder(book, pendingDraft.pageOrder, blankPages),
+          blankPages,
           edited: true,
           selectedView: 0,
           selectedCell: null,

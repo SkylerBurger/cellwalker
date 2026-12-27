@@ -241,19 +241,80 @@ describe("saving a blank page", () => {
     });
   });
 
-  it("still saves after importing JSON that lists an undone page", async () => {
-    const t = await setup();
+  it("keeps the draft's order when it is restored during a save", async () => {
+    const first = await setup();
+    first.move("view:0:3.png", 0);
+    first.insert({ color: "black" });
+    await settle();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const t = await setup({
+      drafts: first.drafts,
+      openCbz: async (blob) => {
+        await held;
+        return openWritableCbz(blob);
+      },
+    });
+    t.insert({ side: "before" });
+    const saving = t.get().save();
+    await vi.waitFor(() => expect(t.get().edited).toBe(false));
+    t.get().restoreDraft();
+    release();
+    await saving;
+    expect(t.get().book!.pages).toHaveLength(4);
+    expect(t.get().pageOrder).toEqual(first.get().pageOrder);
+    await t.get().save();
+    // The page of the draft is saved, the one from before it is left out.
+    expect((await contents(t.written[1]!)).views).toEqual([
+      [103],
+      [101],
+      [101],
+      [102],
+    ]);
+  });
+
+  it("does not use a name again after a draft is restored", async () => {
+    const first = await setup();
+    first.addCell();
+    await settle();
+    const t = await setup({ drafts: first.drafts });
     t.insert();
+    t.get().restoreDraft();
+    t.insert({ color: "black" });
+    expect([...t.get().blankPages.keys()]).toEqual(["1a.png", "1b.png"]);
+    expect(t.files()).toContain("1b.png");
+  });
+
+  it("drops an unsaved page when an import does not list it", async () => {
+    const t = await setup();
     const json = JSON.stringify(t.get().walkthrough);
-    await t.get().save();
-    t.get().undo();
+    t.insert();
     t.get().importJson(json);
+    expect(t.get().pageOrder).toBeNull();
     await t.get().save();
-    expect(t.get().error).toBeNull();
-    expect((await contents(t.written[1]!)).names).toEqual([
+    expect((await contents(t.written[0]!)).names).toEqual([
       "1.png",
       "2.png",
       "3.png",
     ]);
+  });
+
+  it.each([
+    ["saved", true],
+    ["unsaved", false],
+  ])("brings back an undone %s page that an import shows", async (_, save) => {
+    const t = await setup();
+    t.insert();
+    const json = JSON.stringify(t.get().walkthrough);
+    if (save) await t.get().save();
+    t.get().undo();
+    t.get().importJson(json);
+    expect(t.get().notices).toEqual([]);
+    await t.get().save();
+    expect(await contents(t.written.at(-1)!)).toMatchObject({
+      names: ["1.png", "1a.png", "2.png", "3.png"],
+      views: [[101], [101], [102], [103]],
+      notices: [],
+    });
   });
 });
