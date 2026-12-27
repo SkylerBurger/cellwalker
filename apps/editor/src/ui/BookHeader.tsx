@@ -1,9 +1,12 @@
 import { Save } from "lucide-react";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
+import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
 import { PanelToggle } from "./PanelToggle.js";
+import { usePolygonDraft } from "./polygon-draft-state.js";
+import { PolygonButtons } from "./PolygonButtons.js";
 import { PreviewButton } from "./PreviewButton.js";
 import { runShortcut } from "./use-shortcuts.js";
 import { ViewStepper } from "./ViewStepper.js";
@@ -18,6 +21,7 @@ export function BookHeader() {
   const pagesOpen = usePreferences((s) => s.panels.pages);
   const saving = useEditor((s) => s.saving);
   const save = useEditor((s) => s.save);
+  const polygonDraft = usePolygonDraft();
   if (!book || !walkthrough) return null;
 
   const facts = [
@@ -44,6 +48,9 @@ export function BookHeader() {
       <p className="book-facts" title={facts}>
         {facts}
       </p>
+      {polygonDraft && (
+        <PolygonButtons draft={polygonDraft} onReturnFocus={focusCanvas} />
+      )}
       <HistoryButtons />
       <PreviewButton />
       <button

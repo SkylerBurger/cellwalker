@@ -245,6 +245,44 @@ h1 {
   opacity: 0.8;
 }
 
+.polygon-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  /* Stays at the right when .book-facts is hidden. */
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.polygon-buttons .button {
+  padding-inline: 0.5rem;
+}
+
+.polygon-buttons-title {
+  margin-right: 0.25rem;
+  font-weight: 600;
+}
+
+/* The view stepper and the title only fit together in a wide window. */
+@media (max-width: 1600px) {
+  .view-stepper ~ .polygon-buttons .polygon-buttons-title {
+    display: none;
+  }
+}
+
+/* Makes room for the polygon buttons. Changing view would drop the draft. */
+@media (max-width: 1250px) {
+  .book-header {
+    gap: 0.5rem;
+  }
+
+  .book-header:has(.polygon-buttons) :is(.book-facts, .view-stepper),
+  .polygon-buttons-title {
+    display: none;
+  }
+}
+
 .workspace {
   flex: 1;
   min-height: 0;
