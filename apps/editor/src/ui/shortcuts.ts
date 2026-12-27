@@ -292,8 +292,3 @@ export function shortcutKeys(id: ShortcutId): string {
   if (!shortcut) throw new Error(`Unknown shortcut: ${id}`);
   return shortcut.keys;
 }
-
-/** A tooltip such as "Undo (Ctrl/⌘+Z)". */
-export function shortcutTitle(label: string, id: ShortcutId): string {
-  return `${label} (${shortcutKeys(id)})`;
-}

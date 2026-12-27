@@ -6,16 +6,16 @@ import { IconButton, TooltipButton } from "./IconButton.js";
 describe("IconButton", () => {
   it("has a name, a hidden icon and a tooltip with the shortcut", () => {
     const html = renderToStaticMarkup(
-      <IconButton label="Undo" icon={Undo2} shortcut="undo" />,
+      <IconButton label="Undo" icon={Undo2} keys="Ctrl+Z" />,
     );
     expect(html).toContain('aria-label="Undo"');
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(html).toMatch(/role="tooltip"[^>]*>Undo<kbd[^>]*>Ctrl\/⌘\+Z<\/kbd>/);
+    expect(html).toMatch(/role="tooltip"[^>]*>Undo<kbd[^>]*>Ctrl\+Z<\/kbd>/);
   });
 
   it("describes the button by its shortcut keys", () => {
     const html = renderToStaticMarkup(
-      <IconButton label="Undo" icon={Undo2} shortcut="undo" />,
+      <IconButton label="Undo" icon={Undo2} keys="Ctrl+Z" />,
     );
     const id = /aria-describedby="([^"]+)"/.exec(html)?.[1];
     expect(id).toBeTruthy();
@@ -40,7 +40,7 @@ describe("IconButton", () => {
 describe("TooltipButton", () => {
   it("is named by its visible text", () => {
     const html = renderToStaticMarkup(
-      <TooltipButton tooltip="Box" shortcut="tool-box">
+      <TooltipButton tooltip="Box" keys="B">
         Box
       </TooltipButton>,
     );

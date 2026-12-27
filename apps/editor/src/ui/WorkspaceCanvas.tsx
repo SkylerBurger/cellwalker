@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import type { Walkthrough } from "@cellwalker/format";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
@@ -34,6 +35,7 @@ import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
+import { IconButton } from "./IconButton.js";
 import { ToolOverlay } from "./ToolOverlay.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -472,27 +474,23 @@ function CanvasStage({
         ))}
       </div>
       <div className="canvas-toolbar" role="toolbar" aria-label="Zoom">
-        <button
-          type="button"
-          className="button"
-          aria-label="Zoom out"
-          disabled={!limits}
+        <IconButton
+          label="Zoom out"
+          icon={ZoomOut}
+          keys="- (on the canvas)"
+          unavailable={!limits}
           onClick={() => zoomBy(1 / STEP_ZOOM)}
-        >
-          −
-        </button>
+        />
         <span className="canvas-zoom" aria-label="Zoom level">
           {zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}%
         </span>
-        <button
-          type="button"
-          className="button"
-          aria-label="Zoom in"
-          disabled={!limits}
+        <IconButton
+          label="Zoom in"
+          icon={ZoomIn}
+          keys="+ (on the canvas)"
+          unavailable={!limits}
           onClick={() => zoomBy(STEP_ZOOM)}
-        >
-          +
-        </button>
+        />
         <button
           type="button"
           className="button"

@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, type ComponentProps } from "react";
-import { shortcutKeys, type ShortcutId } from "./shortcuts.js";
 import { useTooltip } from "./use-tooltip.js";
 
 type ButtonProps = Omit<
@@ -21,8 +20,8 @@ type ButtonProps = Omit<
 
 interface TooltipButtonProps extends ButtonProps {
   tooltip: string;
-  /** Adds this shortcut's keys to the tooltip. */
-  shortcut?: ShortcutId;
+  /** The shortcut, as shown to the user. Say so if it only works elsewhere. */
+  keys?: string;
   /**
    * Greys the button out and ignores clicks. Unlike `disabled`, it can still
    * be focused, so keyboard users can read its tooltip and don't lose their
@@ -34,7 +33,7 @@ interface TooltipButtonProps extends ButtonProps {
 /** A button with a tooltip that shows on hover and on keyboard focus. */
 export function TooltipButton({
   tooltip,
-  shortcut,
+  keys,
   unavailable = false,
   className = "button",
   onClick,
@@ -52,7 +51,7 @@ export function TooltipButton({
         className={className}
         aria-disabled={unavailable || undefined}
         // The button's name already says the rest of the tooltip.
-        aria-describedby={shortcut ? keysId : undefined}
+        aria-describedby={keys ? keysId : undefined}
         onClick={unavailable ? undefined : onClick}
       >
         {children}
@@ -65,7 +64,7 @@ export function TooltipButton({
         className="tooltip"
       >
         {tooltip}
-        {shortcut && <kbd id={keysId}>{shortcutKeys(shortcut)}</kbd>}
+        {keys && <kbd id={keysId}>{keys}</kbd>}
       </span>
     </>
   );

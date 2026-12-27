@@ -805,9 +805,15 @@ h1 {
 .cell-row-duplicate,
 .cell-row-delete {
   flex: none;
-  padding: 0.35rem 0.4rem;
+  display: inline-flex;
+  padding: 0.35rem 0.25rem;
   border-radius: 0.25rem;
   opacity: 0.7;
+}
+
+.cell-row .icon {
+  width: 1rem;
+  height: 1rem;
 }
 
 .cell-row-grip {

@@ -1,5 +1,6 @@
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { Copy, GripVertical, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
   beginCellDrag,
@@ -13,7 +14,8 @@ import {
 } from "../state/cell-list-actions.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { setGestureActive } from "./gesture-state.js";
-import { shortcutTitle } from "./shortcuts.js";
+import { IconButton } from "./IconButton.js";
+import { shortcutKeys } from "./shortcuts.js";
 
 function Row({ row, selected }: { row: CellRow; selected: boolean }) {
   const { ref, handleRef, isDragging } = useSortable({
@@ -26,14 +28,12 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
       data-cell-index={row.index}
       className={`cell-row${selected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}`}
     >
-      <button
-        type="button"
+      <IconButton
         ref={handleRef}
         className="cell-row-grip"
-        aria-label={`Reorder cell ${row.number}`}
-      >
-        <span aria-hidden="true">⋮⋮</span>
-      </button>
+        label={`Reorder cell ${row.number}`}
+        icon={GripVertical}
+      />
       <button
         type="button"
         className="cell-row-select"
@@ -43,34 +43,21 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
         <span className="cell-number">{row.number}</span>
         <span className="cell-row-label">{row.label}</span>
       </button>
-      <button
-        type="button"
+      <IconButton
         className="cell-row-duplicate"
-        aria-label={`Duplicate cell ${row.number}`}
-        title={shortcutTitle("Duplicate", "duplicate-cell")}
+        label={`Duplicate cell ${row.number}`}
+        icon={Copy}
+        keys={shortcutKeys("duplicate-cell")}
         onClick={() => duplicateCell(editorStore, row.index)}
-      >
-        {/* Drawn, not a character: "⧉" is missing from many system fonts. */}
-        <svg
-          aria-hidden="true"
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-        >
-          <path d="M3.5 8.5h-3v-8h8v3" />
-          <rect x="3.5" y="3.5" width="8" height="8" />
-        </svg>
-      </button>
-      <button
-        type="button"
+      />
+      <IconButton
         className="cell-row-delete"
-        aria-label={`Delete cell ${row.number}`}
+        label={`Delete cell ${row.number}`}
+        icon={Trash2}
+        // The key is off inside the cell list.
+        keys="Delete (on the canvas)"
         onClick={() => deleteCell(editorStore, row.index)}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      />
     </li>
   );
 }

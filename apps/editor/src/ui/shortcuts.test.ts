@@ -3,7 +3,6 @@ import {
   SHORTCUTS,
   groupShortcuts,
   shortcutKeys,
-  shortcutTitle,
   isClaimedOnly,
   isTextEntryInputType,
   matchShortcut,
@@ -348,9 +347,5 @@ describe("shortcut labels", () => {
   it("looks a label up by id", () => {
     expect(shortcutKeys("undo")).toBe("Ctrl/⌘+Z");
     expect(shortcutKeys("help")).toBe("?");
-  });
-
-  it("builds a tooltip", () => {
-    expect(shortcutTitle("Undo", "undo")).toBe("Undo (Ctrl/⌘+Z)");
   });
 });

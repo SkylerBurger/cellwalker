@@ -1,3 +1,4 @@
+import { Minus, Plus } from "lucide-react";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import type { LoadedBook } from "../book/load-book.js";
 import {
@@ -16,6 +17,7 @@ import {
   describeLayout,
 } from "../state/view-text.js";
 import type { Walkthrough } from "@cellwalker/format";
+import { IconButton } from "./IconButton.js";
 import { Modal } from "./Modal.js";
 
 export function AutoPairDialog({
@@ -78,15 +80,12 @@ export function AutoPairDialog({
           Single pages before the first pair
         </label>
         <div className="stepper">
-          <button
-            type="button"
-            className="button"
-            aria-label="One fewer single page"
-            disabled={parsed.ok && parsed.value <= 0}
+          <IconButton
+            label="One fewer single page"
+            icon={Minus}
+            unavailable={parsed.ok && parsed.value <= 0}
             onClick={() => step(-1)}
-          >
-            −
-          </button>
+          />
           <input
             id={fieldId}
             data-autofocus
@@ -100,15 +99,12 @@ export function AutoPairDialog({
             aria-describedby={`${helpId}${parsed.ok ? "" : ` ${errorId}`}`}
             onChange={(event) => setText(event.target.value)}
           />
-          <button
-            type="button"
-            className="button"
-            aria-label="One more single page"
-            disabled={parsed.ok && parsed.value >= max}
+          <IconButton
+            label="One more single page"
+            icon={Plus}
+            unavailable={parsed.ok && parsed.value >= max}
             onClick={() => step(1)}
-          >
-            +
-          </button>
+          />
         </div>
         <p id={helpId} className="modal-help">
           {AUTOPAIR_HELP}
