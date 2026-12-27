@@ -38,6 +38,20 @@ export function isPagePath(path: string): boolean {
   return Object.hasOwn(MIME_TYPES, extensionOf(path));
 }
 
+/** Image types that other comic readers may show, but that are not pages here. */
+const OTHER_IMAGES =
+  /\.(?:bmp|dib|djvu?|hei[cf]|j2k|jfif|jp2|jpe|jxl|jxr|svg|tiff?|tga)$/i;
+
+/**
+ * True if `path` would be a page if this package could show its type. Other
+ * tools may count such a file when they number the pages.
+ */
+export function isUnlistedImage(path: string): boolean {
+  return (
+    OTHER_IMAGES.test(path) && isPagePath(path.replace(OTHER_IMAGES, ".jpg"))
+  );
+}
+
 /** MIME type for a page path. Only meaningful when `isPagePath(path)` is true. */
 export function mimeTypeFor(path: string): string {
   return MIME_TYPES[extensionOf(path)] ?? "application/octet-stream";

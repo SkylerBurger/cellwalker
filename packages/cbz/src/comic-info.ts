@@ -13,11 +13,14 @@ const OPAQUE = [
   ["<?", "?>"],
 ] as const;
 
-interface OpenElement {
+/** An element, from its start tag to the end of its end tag. */
+interface Element {
   name: string;
-  /** Where its start tag begins and ends. */
   start: number;
+  /** Where its content begins and ends. Equal if it closes itself. */
   contentStart: number;
+  contentEnd: number;
+  end: number;
 }
 
 /** Replace `start` to `end` with `text`. */
@@ -25,6 +28,16 @@ interface Edit {
   start: number;
   end: number;
   text: string;
+}
+
+/** The parts of a `ComicInfo.xml` that depend on the comic's pages. */
+interface PageInfo {
+  /** The `<Pages>` element, unless it is missing or closes itself. */
+  list?: Element;
+  /** Its `<Page>` elements, in the order of the file. */
+  entries: { element: Element; page: string }[];
+  /** The digits in `<PageCount>`. */
+  count?: { start: number; end: number };
 }
 
 /**
@@ -36,52 +49,137 @@ export function isComicInfoPath(name: string): boolean {
 }
 
 /**
- * `xml` (a `ComicInfo.xml`) with its page positions changed to fit `newPages`,
- * or undefined if it needs no change or is not safe to change. Both lists hold
- * page paths in reading order; a page has the same path in both.
+ * `xml` (a `ComicInfo.xml`) changed to fit `newPages`, or undefined if it needs
+ * no change or is not safe to change. Both lists hold page paths in reading
+ * order; a page has the same path in both.
  *
  * Every `<Page Image="n">` keeps referring to the same page, and the entry of a
- * page that is gone is removed. `<PageCount>` is changed only if it was the old
- * number of pages. New pages get no entry, and entries are not sorted.
+ * page that is gone is removed. The entries are put in page order, because
+ * ComicRack reads their order as the reading order and `Image` only as the
+ * file to show. A new page gets its entry from `newEntries` (see
+ * `comicInfoEntries`), or else a plain one if every old page had one: ComicRack
+ * would skip it otherwise, but a list with gaps should not gain entries.
+ * `<PageCount>`, if there is one, becomes the number of pages.
  *
- * It is all or nothing: if the XML is malformed or a page position is missing
- * or out of range, nothing is changed, because the other positions then can't
- * be trusted either.
+ * It is all or nothing: nothing is changed if the XML is malformed, if a page
+ * position is missing or out of range, or if `<PageCount>` is not the old number
+ * of pages. The positions may then count other pages than ours.
  */
 export function updateComicInfo(
   xml: string,
   oldPages: readonly string[],
   newPages: readonly string[],
+  newEntries: ReadonlyMap<string, string> = new Map(),
 ): string | undefined {
-  const newPositions = new Map(newPages.map((path, i) => [path, i]));
-  const edits: Edit[] = [];
-  const open: OpenElement[] = [];
+  const info = parse(xml, oldPages);
+  if (!info) return undefined;
+
+  const entriesOf = new Map<string, string[]>();
+  for (const { element, page } of info.entries) {
+    const entry = xml.slice(element.start, element.end);
+    entriesOf.set(page, [...(entriesOf.get(page) ?? []), entry]);
+  }
+  const isComplete = oldPages.length > 0 && entriesOf.size === oldPages.length;
+  const old = new Set(oldPages);
+  const entries = newPages.flatMap((page, position) => {
+    const added = old.has(page) ? undefined : newEntries.get(page);
+    const own = added !== undefined ? [added] : (entriesOf.get(page) ?? []);
+    const moved = own.flatMap((entry) => withPosition(entry, position) ?? []);
+    if (moved.length > 0 || old.has(page) || !isComplete) return moved;
+    return [`<Page Image="${position}"/>`];
+  });
+
+  // The new entries take the places of the old ones, so that whatever is
+  // between those (line breaks, comments) stays.
+  const edits: Edit[] = info.entries.map(({ element }, i) => {
+    const { start, end } = element;
+    const text = entries[i];
+    return text === undefined
+      ? { start: start - spaceBefore(xml, start).length, end, text: "" }
+      : { start, end, text };
+  });
+  const more = entries.slice(info.entries.length);
+  const last = info.entries.at(-1)?.element;
+  if (last) {
+    const space = spaceBefore(xml, last.start);
+    edits.at(-1)!.text += more.map((entry) => space + entry).join("");
+  } else if (info.list) {
+    const at = info.list.contentStart;
+    edits.push({ start: at, end: at, text: more.join("") });
+  }
+  if (info.count) edits.push({ ...info.count, text: String(newPages.length) });
+
+  let updated = "";
+  let copied = 0;
+  for (const { start, end, text } of edits.sort((a, b) => a.start - b.start)) {
+    updated += xml.slice(copied, start) + text;
+    copied = end;
+  }
+  updated += xml.slice(copied);
+  return updated === xml ? undefined : updated;
+}
+
+/**
+ * The `<Page>` element of every page that has one, as written, by page path.
+ * Empty if `updateComicInfo` would not change the file.
+ */
+export function comicInfoEntries(
+  xml: string,
+  pages: readonly string[],
+): Map<string, string> {
+  return new Map(
+    parse(xml, pages)?.entries.map(({ element, page }) => [
+      page,
+      xml.slice(element.start, element.end),
+    ]),
+  );
+}
+
+/** What `xml` says about `pages`, or undefined if it is not safe to change. */
+function parse(xml: string, pages: readonly string[]): PageInfo | undefined {
+  const elements = findElements(xml);
+  if (!elements || elements.lists.length > 1 || elements.counts.length > 1) {
+    return undefined;
+  }
+  const info: PageInfo = { entries: [] };
+  const [list] = elements.lists;
+  if (list && list.contentStart < list.end) info.list = list;
+
+  const [count] = elements.counts;
+  const digits = count && xml.slice(count.contentStart, count.contentEnd);
+  if (count && digits?.trim()) {
+    if (!/^\s*\d+\s*$/.test(digits)) return undefined;
+    if (Number(digits) !== pages.length) return undefined;
+    const start = count.contentStart + digits.search(/\d/);
+    info.count = { start, end: start + digits.trim().length };
+  }
+
+  for (const element of elements.entries) {
+    const image = findImage(xml.slice(element.start, element.contentStart));
+    const page = image && pages[Number(image.text)];
+    if (page === undefined) return undefined;
+    info.entries.push({ element, page });
+  }
+  return info;
+}
+
+/** The elements that matter here, or undefined if the XML is malformed. */
+function findElements(xml: string) {
+  const lists: Element[] = [];
+  const entries: Element[] = [];
+  const counts: Element[] = [];
+  const open: Omit<Element, "contentEnd" | "end">[] = [];
   let hasRoot = false;
 
-  /** Handle a complete element. False if its page position is not usable. */
-  function visit(element: OpenElement, contentEnd: number, end: number) {
-    const path = [...open.map((e) => e.name), element.name].join("/");
-    if (path === "ComicInfo/PageCount") {
-      const count = xml.slice(element.contentStart, contentEnd);
-      if (/^\s*\d+\s*$/.test(count) && Number(count) === oldPages.length) {
-        const start = element.contentStart + count.search(/\d/);
-        const text = String(newPages.length);
-        edits.push({ start, end: start + count.trim().length, text });
+  /** Keep a complete element if it matters. `open` holds its ancestors. */
+  function visit(element: Element) {
+    if (open.length > 2 || open[0]?.name !== "ComicInfo") return;
+    if (open.length === 2) {
+      if (open[1]!.name === "Pages" && element.name === "Page") {
+        entries.push(element);
       }
-    } else if (path === "ComicInfo/Pages/Page") {
-      const image = findImage(xml, element);
-      const page = image && oldPages[Number(image.text)];
-      if (page === undefined) return false;
-      const position = newPositions.get(page);
-      if (position !== undefined) {
-        edits.push({ ...image!, text: String(position) });
-      } else {
-        // With the whitespace before it, so that no blank line is left.
-        const start = xml.slice(0, element.start).trimEnd().length;
-        edits.push({ start, end, text: "" });
-      }
-    }
-    return true;
+    } else if (element.name === "Pages") lists.push(element);
+    else if (element.name === "PageCount") counts.push(element);
   }
 
   let at = 0;
@@ -108,8 +206,8 @@ export function updateComicInfo(
     const endTag = END_TAG.exec(xml);
     if (endTag) {
       const element = open.pop();
-      if (element?.name !== endTag[1]) return undefined;
-      if (!visit(element!, at, END_TAG.lastIndex)) return undefined;
+      if (!element || element.name !== endTag[1]) return undefined;
+      visit({ ...element, contentEnd: at, end: END_TAG.lastIndex });
       at = END_TAG.lastIndex;
       continue;
     }
@@ -124,25 +222,26 @@ export function updateComicInfo(
     }
     const end = START_TAG.lastIndex;
     const element = { name: startTag[1]!, start: at, contentStart: end };
-    if (!startTag[3]) open.push(element);
-    else if (!visit(element, end, end)) return undefined;
+    if (startTag[3]) visit({ ...element, contentEnd: end, end });
+    else open.push(element);
     at = end;
   }
-  if (open.length > 0) return undefined;
-
-  let updated = "";
-  let copied = 0;
-  for (const { start, end, text } of edits.sort((a, b) => a.start - b.start)) {
-    updated += xml.slice(copied, start) + text;
-    copied = end;
-  }
-  updated += xml.slice(copied);
-  return updated === xml ? undefined : updated;
+  return hasRoot && open.length === 0 ? { lists, entries, counts } : undefined;
 }
 
-/** The digits of a `<Page>`'s `Image` attribute, if it has exactly one. */
-function findImage(xml: string, element: OpenElement): Edit | undefined {
-  const tag = xml.slice(element.start, element.contentStart);
+/** A `<Page>` element with another `Image`; undefined if it is not one. */
+function withPosition(entry: string, position: number): string | undefined {
+  // An entry from outside must not be able to break the file.
+  const found = findElements(`<ComicInfo><Pages>${entry}</Pages></ComicInfo>`);
+  if (found?.entries.length !== 1) return undefined;
+  START_TAG.lastIndex = 0;
+  const image = findImage(START_TAG.exec(entry)?.[0] ?? "");
+  if (!image) return undefined;
+  return entry.slice(0, image.start) + position + entry.slice(image.end);
+}
+
+/** The digits of a `<Page>` tag's `Image` attribute, if it has exactly one. */
+function findImage(tag: string): Edit | undefined {
   // Matches every attribute, so a value that contains ` Image="1"` is skipped.
   const attributes = tag.matchAll(
     new RegExp(`\\s(${NAME})\\s*=\\s*("[^"]*"|'[^']*')`, "g"),
@@ -152,6 +251,12 @@ function findImage(xml: string, element: OpenElement): Edit | undefined {
   if (!match || images.length > 1) return undefined;
   const text = match[2]!.slice(1, -1);
   if (!/^\d+$/.test(text)) return undefined;
-  const end = element.start + match.index + match[0].length - 1;
+  const end = match.index + match[0].length - 1;
   return { start: end - text.length, end, text };
+}
+
+/** The whitespace that ends at `at`. */
+function spaceBefore(xml: string, at: number): string {
+  const before = xml.slice(0, at);
+  return before.slice(before.trimEnd().length);
 }

@@ -784,11 +784,14 @@ describe("writeWalkthrough", () => {
 
   describe("ComicInfo.xml", () => {
     const image = new Blob([new Uint8Array([1, 2, 3, 4])]);
-    const xml = (count: number, ...positions: number[]) =>
-      `<ComicInfo><Title>Zoé</Title><PageCount>${count}</PageCount><Pages>` +
-      positions.map((n) => `<Page Image="${n}"/>`).join("") +
+    /** With an entry per page: its key, or null for a plain one. */
+    const xml = (...keys: (string | null)[]) =>
+      `<ComicInfo><Title>Zoé</Title><PageCount>${keys.length}</PageCount><Pages>` +
+      keys
+        .map((key, i) => `<Page Image="${i}"${key ? ` Key="${key}"` : ""}/>`)
+        .join("") +
       "</Pages></ComicInfo>";
-    const original = xml(3, 0, 1, 2);
+    const original = xml("1", "2", "3");
 
     const book = (data: string | Uint8Array, path = "ComicInfo.xml") =>
       makeCbz([
@@ -808,19 +811,19 @@ describe("writeWalkthrough", () => {
     const reorder = { pageOrder: ["003.jpg", "001.jpg", "002.jpg"] };
 
     test.each<[string, WriteWalkthroughOptions, string]>([
-      ["a reorder", reorder, xml(3, 1, 2, 0)],
+      ["a reorder", reorder, xml("3", "1", "2")],
       [
         "an insert",
         {
           pageOrder: ["001.jpg", "001a.png", "002.jpg", "003.jpg"],
           addedPages: new Map([["001a.png", image]]),
         },
-        xml(4, 0, 2, 3),
+        xml("1", null, "2", "3"),
       ],
       [
         "deleting the last page, which renames nothing",
         { pageOrder: ["001.jpg", "002.jpg"], removedPages: ["003.jpg"] },
-        xml(2, 0, 1),
+        xml("1", "2"),
       ],
       [
         "a reorder, an insert and a delete at once",
@@ -829,7 +832,7 @@ describe("writeWalkthrough", () => {
           addedPages: new Map([["001a.png", image]]),
           removedPages: ["002.jpg"],
         },
-        xml(3, 2, 0),
+        xml("3", null, "1"),
       ],
     ])("is updated after %s", async (_, options, expected) => {
       const { names, map } = await save(await book(original), options);
@@ -845,7 +848,7 @@ describe("writeWalkthrough", () => {
         reorder,
       );
       expect(new TextDecoder().decode(map.get("comicinfo.XML")!.data)).toBe(
-        xml(3, 1, 2, 0),
+        xml("3", "1", "2"),
       );
     });
 
@@ -869,6 +872,39 @@ describe("writeWalkthrough", () => {
       const source = await book(data, path);
       const { map } = await save(source, reorder);
       expect(map.get(path)).toEqual((await rawEntries(source)).map.get(path));
+    });
+
+    test("is copied raw if the CBZ has images that are not pages", async () => {
+      const source = await makeCbz([
+        { path: "000.bmp", data: "BM" },
+        { path: "001.jpg", data: new Uint8Array([1]) },
+        { path: "002.jpg", data: new Uint8Array([2]) },
+        { path: "003.jpg", data: new Uint8Array([3]) },
+        { path: "ComicInfo.xml", data: original },
+      ]);
+      const { map } = await save(source, reorder);
+      expect(map.get("ComicInfo.xml")).toEqual(
+        (await rawEntries(source)).map.get("ComicInfo.xml"),
+      );
+    });
+
+    test("gets a removed page's entry back with the page", async () => {
+      const cbz = await openWritableCbz(await book(original));
+      const entries = await cbz.comicInfoEntries();
+      expect(entries.get("002.jpg")).toBe('<Page Image="1" Key="2"/>');
+      const without = await cbz.writeWalkthrough(listing("001.jpg"), {
+        pageOrder: ["001.jpg", "003.jpg"],
+        removedPages: ["002.jpg"],
+      });
+      const { map } = await save(without, {
+        pageOrder: ["001.jpg", "002.jpg", "003.jpg"],
+        addedPages: new Map([["002.jpg", image]]),
+        addedPageEntries: entries,
+      });
+      expect(new TextDecoder().decode(map.get("ComicInfo.xml")!.data)).toBe(
+        original,
+      );
+      await cbz.close();
     });
 
     test("does not fail the save when it can't be read", async () => {
