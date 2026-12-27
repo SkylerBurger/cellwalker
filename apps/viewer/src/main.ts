@@ -53,6 +53,8 @@ const settings = el<HTMLDialogElement>("settings");
 const pageJump = el<HTMLDialogElement>("page-jump");
 
 const fullscreen = createFullscreen();
+/** Whether the toolbar was hidden before fullscreen, to put it back so. */
+let toolbarWasHidden = false;
 
 let messageTimer: ReturnType<typeof setTimeout> | undefined;
 function showMessage(text: string, tone: "info" | "error" = "info"): void {
@@ -161,6 +163,7 @@ function handleEvent(event: ReaderEvent): void {
       } else {
         // The splash stays until the first page is up; this is what it hides.
         covered = { toolbar: fullscreen.isActive(), emptyState: true };
+        toolbarWasHidden = false; // A new book starts with it.
         if (notice) showMessage(notice);
       }
       updateToolbar();
@@ -312,9 +315,14 @@ fullscreen.subscribe(() => {
   showFullscreen();
   // The page gets the whole screen; a tap on the menu zone shows the toolbar.
   // Without a book there is none to hide, and the splash puts it back later.
-  const active = fullscreen.isActive();
-  if (covered?.emptyState) covered.toolbar = active;
-  else if (covered === null && emptyState.hidden) toolbar.hidden = active;
+  const hiddenNow = (hidden: boolean): boolean => {
+    if (!fullscreen.isActive()) return toolbarWasHidden;
+    toolbarWasHidden = hidden;
+    return true;
+  };
+  if (covered?.emptyState) covered.toolbar = hiddenNow(covered.toolbar);
+  else if (covered === null && emptyState.hidden)
+    toolbar.hidden = hiddenNow(toolbar.hasAttribute("hidden"));
 });
 fullscreenButton.addEventListener("click", () => void fullscreen.toggle());
 document.addEventListener("keydown", (event) => {

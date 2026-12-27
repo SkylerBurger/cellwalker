@@ -26,7 +26,7 @@ Tapping the position readout, or pressing `G`, opens a dialog that goes to a pag
 
 ## Fullscreen
 
-The last button in the toolbar, or `F`, enters and leaves fullscreen while a book is open. Entering hides the toolbar, and a tap on the menu zone shows it. Esc leaves fullscreen too, also while a dialog is open. The button is hidden where the browser has no fullscreen for pages, and in the Android app, whose web view cancels it.
+The last button in the toolbar, or `F`, enters and leaves fullscreen while a book is open. Entering hides the toolbar, a tap on the menu zone shows it, and leaving puts it back as it was. Esc leaves fullscreen too, also while a dialog is open. The button is hidden where the browser has no fullscreen for pages, and in the Android app, whose web view cancels it.
 
 ## Reading position
 
