@@ -77,7 +77,7 @@ The full spec is [walkthrough-format.md](walkthrough-format.md) (v0.1). Key deci
 
 ## Editor Features
 
-This is the editor as it works today. A redesign is planned: tools in a rail beside the canvas, rare actions in a menu, and one tabbed side panel. See [editor-ui-spike.md](editor-ui-spike.md).
+This is the editor as it works today: tools in a rail beside the canvas, rare actions in a menu, and one tabbed side panel. See [editor-ui-spike.md](editor-ui-spike.md) for the layout and what is left to build.
 
 - Open a CBZ with the file picker or by dropping it on the window. An existing walkthrough is loaded, with notices for ignored parts, duplicates, missing pages and size mismatches; an unusable one is replaced by a new walkthrough.
 - **Thumbnail strip:** one item per view in reading order, labelled single, wide or pair. Pages in no view are dimmed at their place in the archive, with an "Add as view" action.
@@ -95,6 +95,7 @@ This is the editor as it works today. A redesign is planned: tools in a rail bes
 - **Autosave** (CW-15): drafts in IndexedDB keyed by a fingerprint of the CBZ's page list; a Restore/Discard banner appears on open and the draft is deleted after Save.
 - **Undo/redo** (CW-17): every edit goes through one `applyEdit`, which records it as before/after snapshots (the walkthrough plus the selected view and cell) in an in-memory history of up to 100 steps. Undo and redo both jump to the view and selection where the edit happened, so the change is always on screen. Opening a book, importing JSON or restoring a draft clears the history. Undo and Redo buttons in the header cover touch screens.
 - **Preferences** (CW-39): a dialog opened from the header's menu, for choices that belong to the user rather than the book. They are kept in the browser's `localStorage`, apply to every book, and stay out of the walkthrough and undo history. Cell badges can be hidden, sized (small, the default, medium or large), shown in high contrast (black and white, with the selected badge inverted), or given custom colors for normal and selected badges. On a custom color the number is black or white, whichever contrasts more (at least 4.5:1). High contrast overrides custom colors and does not follow the OS setting.
+- **Hidden panels** (CW-84): header buttons hide and show the pages panel and the side panel, to make room for a larger page. The choice is saved with the preferences. While the pages panel is hidden, the header shows Previous view, "View 2 of 4" and Next view.
 - **Keyboard shortcuts** (CW-17): Ctrl/⌘+Z undo; Ctrl/⌘+Shift+Z or Ctrl+Y redo; V, B and P tools; PageUp/PageDown previous/next view; Ctrl/⌘+D duplicates the selected cell; Delete or Backspace deletes it; Enter closes the polygon being drawn, or opens the preview when there is none; ? shows a help dialog listing every shortcut. One keymap table drives both the key handler and the help dialog. Shortcuts stand down in text fields, in modals and during a canvas drag; in the cell list only undo, redo and duplicate apply. The canvas keeps its own zoom, pan, Esc and polygon-Backspace keys.
 
 ## Milestones

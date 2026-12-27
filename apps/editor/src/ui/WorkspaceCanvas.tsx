@@ -29,6 +29,7 @@ import {
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
@@ -50,12 +51,16 @@ export function WorkspaceCanvas() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
   const viewIndex = useEditor((s) => s.selectedView);
+  const pagesOpen = usePreferences((s) => s.panels.pages);
   if (!book || !walkthrough) return null;
   if (walkthrough.views.length === 0) {
     return (
       <div className="canvas canvas-empty">
         <p>
-          This walkthrough has no views yet. Add a page from the strip to start.
+          This walkthrough has no views yet.{" "}
+          {pagesOpen
+            ? "Add a page from the strip to start."
+            : "Open the pages panel and add a page to start."}
         </p>
       </div>
     );

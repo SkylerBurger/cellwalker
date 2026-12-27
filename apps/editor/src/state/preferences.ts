@@ -15,8 +15,15 @@ export interface BadgePreferences {
   selectedColor: string | null;
 }
 
+/** Whether each panel beside the canvas is open. */
+export interface PanelPreferences {
+  pages: boolean;
+  side: boolean;
+}
+
 export interface Preferences {
   badges: BadgePreferences;
+  panels: PanelPreferences;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -27,6 +34,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     normalColor: null,
     selectedColor: null,
   },
+  panels: { pages: true, side: true },
 };
 
 export const PREFERENCES_KEY = "cellwalker-editor:preferences";
@@ -67,6 +75,7 @@ export function parsePreferences(text: string | null): Preferences {
     }
   }
   const badges = asRecord(asRecord(json).badges);
+  const panels = asRecord(asRecord(json).panels);
   const defaults = DEFAULT_PREFERENCES.badges;
   return {
     badges: {
@@ -76,6 +85,10 @@ export function parsePreferences(text: string | null): Preferences {
       normalColor: asColor(badges.normalColor),
       selectedColor: asColor(badges.selectedColor),
     },
+    panels: {
+      pages: asBoolean(panels.pages, DEFAULT_PREFERENCES.panels.pages),
+      side: asBoolean(panels.side, DEFAULT_PREFERENCES.panels.side),
+    },
   };
 }
 
@@ -84,6 +97,8 @@ export type PreferencesStorage = Pick<Storage, "getItem" | "setItem">;
 export interface PreferencesActions {
   /** Merges the given badge preferences and saves. */
   updateBadges(changes: Partial<BadgePreferences>): void;
+  /** Merges the given panel states and saves. */
+  updatePanels(changes: Partial<PanelPreferences>): void;
 }
 
 export type PreferencesStore = StoreApi<Preferences & PreferencesActions>;
@@ -99,20 +114,30 @@ export function createPreferencesStore(
     // Blocked storage: start from the defaults.
   }
 
-  return createStore<Preferences & PreferencesActions>()((set, get) => ({
-    ...parsePreferences(stored),
-    updateBadges(changes) {
-      set({ badges: { ...get().badges, ...changes } });
+  return createStore<Preferences & PreferencesActions>()((set, get) => {
+    /** Writes every preference: they share one key. */
+    function save() {
+      const { badges, panels } = get();
+      const all: Preferences = { badges, panels };
       try {
-        storage?.setItem(
-          PREFERENCES_KEY,
-          JSON.stringify({ badges: get().badges }),
-        );
+        storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
       } catch {
         // Blocked or full: the change still applies for this visit.
       }
-    },
-  }));
+    }
+
+    return {
+      ...parsePreferences(stored),
+      updateBadges(changes) {
+        set({ badges: { ...get().badges, ...changes } });
+        save();
+      },
+      updatePanels(changes) {
+        set({ panels: { ...get().panels, ...changes } });
+        save();
+      },
+    };
+  });
 }
 
 /** The parts of a `StorageEvent` that matter here. */

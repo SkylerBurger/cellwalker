@@ -15,11 +15,13 @@ import {
   type StripUnusedItem,
   type StripViewItem,
 } from "../model/index.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
 import { THUMBNAIL_CSS_HEIGHT } from "../thumbnails/render.js";
 import { LAYOUT_LABELS } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
+import { PANEL_IDS } from "./panel-ids.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
   VisibilityContext,
@@ -162,6 +164,7 @@ function StripList() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
+  const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
   const build = useState(createStripBuilder)[0];
   const [hub] = useState(() => createVisibilityHub());
@@ -185,12 +188,13 @@ function StripList() {
     );
 
   // Bring the selected view into sight when it changes from elsewhere, or when
-  // an edit moves it (pairing shifts the items even if the index stays).
+  // an edit moves it (pairing shifts the items even if the index stays). A
+  // hidden strip can't scroll, so catch up when it opens.
   useEffect(() => {
     listRef.current
       ?.querySelector(`[data-view-index="${selected}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [selected, walkthrough]);
+  }, [selected, walkthrough, open]);
 
   const onSelect = useCallback(
     (index: number) => editorStore.getState().selectView(index),
@@ -259,9 +263,15 @@ function StripList() {
 
 export function ThumbnailStrip() {
   const cbz = useEditor((s) => s.book?.cbz);
+  const open = usePreferences((s) => s.panels.pages);
   if (!cbz) return null;
   return (
-    <nav className="strip" aria-label="Pages and views">
+    <nav
+      id={PANEL_IDS.pages}
+      className="strip"
+      aria-label="Pages and views"
+      hidden={!open}
+    >
       <ThumbnailProviderGate cbz={cbz}>
         <StripList />
       </ThumbnailProviderGate>

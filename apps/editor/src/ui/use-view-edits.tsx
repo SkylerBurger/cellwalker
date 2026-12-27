@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import type { LoadedBook } from "../book/load-book.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import {
@@ -15,6 +16,7 @@ import {
 import { STALE_MESSAGE } from "../state/view-text.js";
 import { AutoPairDialog } from "./AutoPairDialog.js";
 import { ConfirmEditDialog } from "./ConfirmEditDialog.js";
+import { focusPanelToggle } from "./panel-ids.js";
 
 type DialogState = { book: LoadedBook; opener: HTMLElement } & (
   { kind: "confirm"; plan: ViewEditPlan } | { kind: "autopair" }
@@ -24,14 +26,15 @@ interface ViewEdits {
   /** Applies at once, or asks first if the edit would remove cells or lose settings. */
   request(plan: ViewEditPlan | null, opener: HTMLElement): void;
   openAutoPair(opener: HTMLElement): void;
-  /** The open dialog, if any. Render it outside the container. */
+  /** The open dialog, if any. Shown from the body, so hiding the panel can't hide it. */
   dialog: ReactNode;
 }
 
 /**
  * Edits to the layout of the views, with the dialogs that ask first. Focus
  * goes back to the button that was used, or to the first button in the
- * container if that one is gone.
+ * container if that one is gone. If the side panel was hidden meanwhile, it
+ * goes to the panel's toggle.
  */
 export function useViewEdits(
   container: RefObject<HTMLElement | null>,
@@ -55,6 +58,11 @@ export function useViewEdits(
   const restoreFocus = useCallback(
     (opener: HTMLElement) => {
       requestAnimationFrame(() => {
+        // Another tab can hide the panel while the dialog is open.
+        if (container.current?.closest("[hidden]")) {
+          focusPanelToggle("side");
+          return;
+        }
         const target = opener.isConnected
           ? opener
           : container.current?.querySelector<HTMLElement>(
@@ -117,5 +125,9 @@ export function useViewEdits(
       );
   }
 
-  return { request, openAutoPair, dialog };
+  return {
+    request,
+    openAutoPair,
+    dialog: dialog && createPortal(dialog, document.body),
+  };
 }

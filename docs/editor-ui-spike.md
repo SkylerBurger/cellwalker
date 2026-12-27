@@ -77,12 +77,15 @@ Each issue leaves the editor working, so they can ship one at a time.
 7. [#86](https://github.com/SkylerBurger/cellwalker/issues/86): Tablet support, after the redesign
 8. [#87](https://github.com/SkylerBurger/cellwalker/issues/87): Viewer toolbar icons
 
-### Still open
+### Hidden panels
 
-Both are for [#84](https://github.com/SkylerBurger/cellwalker/issues/84) to settle.
+Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
 
-- Whether the previous and next arrows flip for right-to-left books.
-- Whether hidden panels stay hidden the next time the editor opens.
+- The previous and next arrows point up and down, like the list in the pages panel
+  and the PageUp and PageDown keys. They mean the same in every book, so nothing
+  flips for right-to-left books.
+- Hidden panels stay hidden the next time the editor opens. The choice is kept in
+  the browser with the other preferences.
 
 The rest of this document lists the UI as it was before the redesign. It was made by
 reading the code, not by testing on a device.
