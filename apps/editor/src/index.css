@@ -233,9 +233,14 @@ h1 {
 }
 
 /* Fills the space that keeps the buttons after it at the right. */
+/* Beside the page field; the rest of the header goes to the right. */
+.page-grid-button {
+  margin-right: auto;
+}
+
 .page-field {
   position: relative;
-  flex: 1 0 auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.4rem;
