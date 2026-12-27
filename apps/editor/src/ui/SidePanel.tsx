@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
 import { BookTab } from "./BookTab.js";
 import { CellList } from "./CellList.js";
-import { PANEL_IDS } from "./panel-ids.js";
+import { ResizablePanel } from "./ResizablePanel.js";
 import { Tabs, type TabItem } from "./Tabs.js";
 import { ViewTab } from "./ViewTab.js";
 
@@ -16,7 +15,6 @@ type SidePanelTab = "cells" | "view" | "book";
  */
 export function SidePanel() {
   const [tab, setTab] = useState<SidePanelTab>("cells");
-  const open = usePreferences((s) => s.panels.side);
   const cellCount = useEditor(
     (s) => s.walkthrough?.views[s.selectedView]?.cells.length ?? 0,
   );
@@ -36,11 +34,11 @@ export function SidePanel() {
   ];
 
   return (
-    <aside
-      id={PANEL_IDS.side}
+    <ResizablePanel
+      panel="side"
+      as="aside"
       className="side-panel"
-      aria-label="Side panel"
-      hidden={!open}
+      label="Side panel"
     >
       <Tabs<SidePanelTab>
         label="Side panel"
@@ -48,6 +46,6 @@ export function SidePanel() {
         selected={tab}
         onSelect={setTab}
       />
-    </aside>
+    </ResizablePanel>
   );
 }

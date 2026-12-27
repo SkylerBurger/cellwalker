@@ -21,7 +21,7 @@ import { addUnusedPageAsView } from "../state/strip-actions.js";
 import { THUMBNAIL_CSS_HEIGHT } from "../thumbnails/render.js";
 import { LAYOUT_LABELS } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
-import { PANEL_IDS } from "./panel-ids.js";
+import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
   VisibilityContext,
@@ -263,18 +263,17 @@ function StripList() {
 
 export function ThumbnailStrip() {
   const cbz = useEditor((s) => s.book?.cbz);
-  const open = usePreferences((s) => s.panels.pages);
   if (!cbz) return null;
   return (
-    <nav
-      id={PANEL_IDS.pages}
+    <ResizablePanel
+      panel="pages"
+      as="nav"
       className="strip"
-      aria-label="Pages and views"
-      hidden={!open}
+      label="Pages and views"
     >
       <ThumbnailProviderGate cbz={cbz}>
         <StripList />
       </ThumbnailProviderGate>
-    </nav>
+    </ResizablePanel>
   );
 }

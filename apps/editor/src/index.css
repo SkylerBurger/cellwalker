@@ -674,10 +674,43 @@ h1 {
 
 .strip {
   flex: none;
+  position: relative;
+  box-sizing: border-box;
   width: 16rem;
+  /* The cap must match widthLimits in panel-width.ts. */
+  max-width: max(11rem, 30vw);
   display: flex;
   min-height: 0;
   border-right: 1px solid var(--border);
+}
+
+/* Beside the panel, not over it, so it never covers the scrollbar. No wider
+   than the tool rail's padding, so it never covers the rail's buttons. */
+.resize-handle {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 0.375rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle-pages {
+  left: 100%;
+}
+
+.resize-handle-side {
+  right: 100%;
+}
+
+.resize-handle:hover,
+.resize-handle:active {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.resize-handle:focus-visible {
+  outline: none;
+  background: var(--accent);
 }
 
 .strip-list {
@@ -875,7 +908,11 @@ h1 {
 
 .side-panel {
   flex: none;
+  position: relative;
+  box-sizing: border-box;
   width: 17rem;
+  /* The cap must match widthLimits in panel-width.ts. */
+  max-width: max(14rem, 30vw);
   display: flex;
   flex-direction: column;
   min-height: 0;
