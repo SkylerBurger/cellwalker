@@ -11,6 +11,7 @@ import {
   previewStartStep,
   selectionFromPosition,
   type PreviewSelection,
+  type PreviewSource,
 } from "../preview/preview-book.js";
 
 import {
@@ -20,6 +21,8 @@ import {
 
 export interface PreviewRequest {
   book: LoadedBook;
+  /** Where its pages come from, as they were when the preview was opened. */
+  source: PreviewSource;
   /** The working walkthrough when the preview was opened. */
   walkthrough: Walkthrough;
   view: number;
@@ -79,7 +82,7 @@ export function PreviewOverlay({
     handlers.current.onClose(lastSelection.current, shown.current);
   };
   const editTarget = guided
-    ? previewEditTarget(request.book.cbz, shownDoc, selection)
+    ? previewEditTarget(request.source, shownDoc, selection)
     : null;
   const editable = editTarget !== null;
   const target = editing && transform ? editTarget : null;
@@ -160,12 +163,12 @@ export function PreviewOverlay({
     window.addEventListener("resize", applySize);
     const detachInput = attachInput(stage, reader);
 
-    const { book, walkthrough, view, cell } = request;
+    const { source, walkthrough, view, cell } = request;
     void (async () => {
       try {
-        await reader.load(previewBook(book.cbz, walkthrough));
+        await reader.load(previewBook(source, walkthrough));
         if (!alive) return;
-        const start = previewStartStep(book.cbz, walkthrough, view, cell);
+        const start = previewStartStep(source, walkthrough, view, cell);
         if (reader.stepCount > 0) reader.goTo(start);
       } catch (error) {
         if (!alive) return;
@@ -227,7 +230,7 @@ export function PreviewOverlay({
             const next = handlers.current.onEdit(result);
             const reader = readerRef.current;
             if (!next || next === shown.current || !reader) return;
-            const after = previewEditTarget(request.book.cbz, next, selection);
+            const after = previewEditTarget(request.source, next, selection);
             if (!after) return;
             shown.current = next;
             reader.replaceWalkthrough(next, after.stepIndex);

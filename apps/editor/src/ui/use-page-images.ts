@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Cbz } from "@cellwalker/cbz";
+import type { PageReader } from "../book/page-source.js";
 import {
   createPageImages,
   type PageImages,
@@ -26,9 +26,9 @@ function createHost() {
   };
 
   return {
-    attach(cbz: Cbz) {
+    attach(reader: PageReader) {
       const images = createPageImages({
-        readPage: (path) => cbz.readPage(path),
+        readPage: (path) => reader.readPage(path),
         createObjectURL: (blob) => URL.createObjectURL(blob),
         revokeObjectURL: (url) => URL.revokeObjectURL(url),
       });
@@ -55,20 +55,20 @@ function createHost() {
 }
 
 /**
- * The page images for a book's archive: keeps the `current` pages loaded
+ * The page images from a book's reader: keeps the `current` pages loaded
  * first, then the `near` ones, and returns what has loaded. The set is
- * rebuilt when the book changes and disposed on unmount.
+ * rebuilt when the reader changes and disposed on unmount.
  */
 export function usePageImages(
-  cbz: Cbz,
+  reader: PageReader,
   current: readonly string[],
   near: readonly string[],
 ): Snapshot {
   const [host] = useState(createHost);
   useEffect(() => {
-    host.attach(cbz);
+    host.attach(reader);
     return () => host.detach();
-  }, [host, cbz]);
+  }, [host, reader]);
   useEffect(() => {
     host.setWindow(current, near);
   }, [host, current, near]);

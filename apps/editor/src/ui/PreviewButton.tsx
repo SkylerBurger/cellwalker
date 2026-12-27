@@ -1,6 +1,8 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
+import { previewSource } from "../book/page-source.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { shouldRestoreSelection } from "../preview/preview-book.js";
 import { PreviewOverlay, type PreviewRequest } from "./PreviewOverlay.js";
 
@@ -18,6 +20,11 @@ export function PreviewButton() {
     if (state.book && state.walkthrough) {
       setRequest({
         book: state.book,
+        source: previewSource(
+          state.book.cbz,
+          pageOrderOf(state),
+          state.blankPages,
+        ),
         walkthrough: state.walkthrough,
         view: state.selectedView,
         cell: state.selectedCell,

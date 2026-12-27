@@ -1,3 +1,4 @@
+import type { Cbz } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
@@ -20,7 +21,7 @@ import {
 } from "../model/index.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
-import { pageOrderOf } from "../state/editor-store.js";
+import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
 import {
   addUnusedPageAsView,
   beginStripDrag,
@@ -37,6 +38,7 @@ import {
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
+import { usePageReader } from "./use-page-reader.js";
 import { useReorderDrag } from "./use-reorder-drag.js";
 import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
@@ -197,6 +199,7 @@ function StripList() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
   const pageOrder = useEditor((s) => s.pageOrder);
+  const blankPages = useEditor((s) => s.blankPages);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
@@ -211,10 +214,10 @@ function StripList() {
         ? build({
             walkthrough,
             archiveOrder: pageOrderOf({ book, pageOrder }),
-            sizes: book.sizes,
+            sizes: pageSizesOf({ book, blankPages }),
           })
         : [],
-    [build, book, walkthrough, pageOrder],
+    [build, book, walkthrough, pageOrder, blankPages],
   );
 
   const viewButton = (index: number) =>
@@ -331,6 +334,14 @@ function StripList() {
   );
 }
 
+function StripThumbnails({ cbz }: { cbz: Cbz }) {
+  return (
+    <ThumbnailProviderGate reader={usePageReader(cbz)}>
+      <StripList />
+    </ThumbnailProviderGate>
+  );
+}
+
 export function ThumbnailStrip() {
   const cbz = useEditor((s) => s.book?.cbz);
   if (!cbz) return null;
@@ -341,9 +352,7 @@ export function ThumbnailStrip() {
       className="strip"
       label="Pages and views"
     >
-      <ThumbnailProviderGate cbz={cbz}>
-        <StripList />
-      </ThumbnailProviderGate>
+      <StripThumbnails cbz={cbz} />
     </ResizablePanel>
   );
 }

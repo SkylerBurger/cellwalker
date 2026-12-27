@@ -2,6 +2,7 @@ import type { ReadingDirection } from "@cellwalker/format";
 import { LayoutArrowRight, WandSparkles } from "lucide-react";
 import { useId, useRef } from "react";
 import { useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { planDirection } from "../state/view-actions.js";
 import { DIRECTION_LABELS } from "../state/view-text.js";
 import { pageCount, viewCount } from "./book-details.js";
@@ -14,6 +15,7 @@ const DIRECTIONS: ReadingDirection[] = ["ltr", "rtl"];
 export function BookTab() {
   const book = useEditor((s) => s.book);
   const fileName = useEditor((s) => s.fileName);
+  const pageOrder = useEditor((s) => s.pageOrder);
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
   const container = useRef<HTMLDivElement>(null);
@@ -29,7 +31,7 @@ export function BookTab() {
         <div className="book-details">
           <p className="book-name">{fileName}</p>
           <p>
-            {pageCount(book.pages.length)} ·{" "}
+            {pageCount(pageOrderOf({ book, pageOrder }).length)} ·{" "}
             {viewCount(walkthrough.views.length)}
           </p>
         </div>

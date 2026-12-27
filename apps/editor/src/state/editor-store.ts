@@ -1036,7 +1036,11 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       importJson(text) {
         const { book, status } = get();
         if (!book || status === "loading") return;
-        const read = walkthroughFromJson(text, book.pages, book.sizes);
+        const read = walkthroughFromJson(
+          text,
+          pageOrderOf(get()).map((path) => ({ path })),
+          pageSizesOf(get()),
+        );
         if (!read.ok) {
           set({ error: describeImportError(read.reason) });
           return;

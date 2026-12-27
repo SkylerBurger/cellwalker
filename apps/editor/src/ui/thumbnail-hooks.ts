@@ -5,7 +5,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import type { Cbz } from "@cellwalker/cbz";
+import type { PageReader } from "../book/page-source.js";
 import {
   createThumbnailProvider,
   type ThumbnailProvider,
@@ -17,9 +17,11 @@ import type { VisibilityHub } from "./visibility.js";
 export const ProviderContext = createContext<ThumbnailProvider | null>(null);
 export const VisibilityContext = createContext<VisibilityHub | null>(null);
 
-export function createBrowserThumbnailProvider(cbz: Cbz): ThumbnailProvider {
+export function createBrowserThumbnailProvider(
+  reader: PageReader,
+): ThumbnailProvider {
   return createThumbnailProvider({
-    readPage: (path) => cbz.readPage(path),
+    readPage: (path) => reader.readPage(path),
     makeThumbnail: renderBrowserThumbnail,
     createObjectURL: (blob) => URL.createObjectURL(blob),
     revokeObjectURL: (url) => URL.revokeObjectURL(url),
