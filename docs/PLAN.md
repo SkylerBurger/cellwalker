@@ -33,6 +33,7 @@ cellwalker/
 │   └── viewer/   # Installable offline PWA reader: opens a CBZ, plays it (guided or page mode)
 └── docs/
     ├── PLAN.md
+    ├── desktop-spike.md        # Whether to ship desktop apps (CW-118)
     ├── editor-ui-spike.md      # The editor layout to build next (CW-75)
     ├── mobile-spike.md         # What it takes to ship on phones (CW-18)
     └── walkthrough-format.md   # The spec
@@ -53,7 +54,7 @@ cellwalker/
 
 - Web: editor + viewer. The viewer is an installable PWA that works offline after the first visit (the service worker precaches the app shell only) and opens local files by picker, drag and drop, or OS "Open with" (desktop Chromium). It remembers the reading position per book in `localStorage`. `cbz` reads zips through zip.js's `zip-core-custom` entry, so deflate relies on the native `DecompressionStream`/`CompressionStream` (all current browsers, no fallback); pages must be stored or Deflate, not Deflate64 ([#50](https://github.com/SkylerBurger/cellwalker/issues/50)). Hosting only needs Vite `base` ([#47](https://github.com/SkylerBurger/cellwalker/issues/47)).
 - Mobile: `apps/mobile` wraps the viewer with Capacitor (reuses the web code). Android works with the plain file input; iOS is untested. See [mobile-spike.md](mobile-spike.md). Native apps later can use the spec directly.
-- Desktop: Tauri wrapper for the editor if file-system integration is needed.
+- Desktop: the web apps, installed from the browser. No desktop wrapper is planned; a Tauri prototype worked on Windows but added too little to be worth its upkeep. See [desktop-spike.md](desktop-spike.md) for when to look again.
 
 ## Walkthrough File Format
 
@@ -115,13 +116,13 @@ This is the editor as it works today: tools in a rail beside the canvas, rare ac
 | M2    | Player             | Camera + mask-morph playback working in a demo page                              |
 | M3    | Editor MVP         | Draw box/polygon cells, order them, preview, save into CBZ                       |
 | M4    | Viewer MVP         | Light PWA that opens a CBZ and plays its walkthrough (or falls back to pages)    |
-| M5    | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, desktop wrapper    |
+| M5    | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, installable editor |
 | Later | Nice to have       | Auto-detect cell suggestions (CV), library/bookshelf, reading progress, CBR/EPUB |
 
 ## Open Questions
 
 - Decided in CW-6: zip.js (lazy `BlobReader`) for `cbz`.
-- Decided in CW-7: saving copies existing entries raw with zip.js `ZipWriter#appendZip` (no recompression, no hand-written ZIP writer), passing the archive comment to `close()` because `appendZip` does not copy it. The root entry is matched case-insensitively per spec 2.1 (the exact name is preferred if several exist), every root variant is replaced on save by one lowercase `walkthrough.json`, and nested entries are copied untouched byte for byte. `writeWalkthrough` returns a `Blob`; streaming output is deferred to the desktop save-in-place work. Save recomputes `sha256` for every listed page that is in the archive (a listed page missing from it is kept as it is, since CW-15), one page at a time to bound memory; `fingerprints: false` writes the walkthrough as given.
+- Decided in CW-7: saving copies existing entries raw with zip.js `ZipWriter#appendZip` (no recompression, no hand-written ZIP writer), passing the archive comment to `close()` because `appendZip` does not copy it. The root entry is matched case-insensitively per spec 2.1 (the exact name is preferred if several exist), every root variant is replaced on save by one lowercase `walkthrough.json`, and nested entries are copied untouched byte for byte. `writeWalkthrough` returns a `Blob`; streaming output is deferred. Save recomputes `sha256` for every listed page that is in the archive (a listed page missing from it is kept as it is, since CW-15), one page at a time to bound memory; `fingerprints: false` writes the walkthrough as given.
 - Native file access on iOS without copying the whole CBZ. Android reads it lazily through the file input ([mobile-spike.md](mobile-spike.md)).
 
 ## License and Visibility
