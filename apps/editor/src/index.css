@@ -236,6 +236,11 @@ h1 {
   display: flex;
 }
 
+/* The panels set `display`, which would beat the browser's own rule. */
+.workspace > [hidden] {
+  display: none;
+}
+
 .stage {
   flex: 1;
   min-width: 0;

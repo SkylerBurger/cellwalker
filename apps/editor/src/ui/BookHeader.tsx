@@ -2,6 +2,7 @@ import { Save } from "lucide-react";
 import { useEditor } from "../state/app-store.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
+import { PanelToggle } from "./PanelToggle.js";
 import { PreviewButton } from "./PreviewButton.js";
 
 const count = (n: number, one: string, many: string) =>
@@ -17,6 +18,7 @@ export function BookHeader() {
   return (
     <header className="book-header">
       <EditorMenu />
+      <PanelToggle panel="pages" />
       <h1 title={book.fileName}>{book.fileName}</h1>
       <p className="book-facts">
         {count(book.pages.length, "page", "pages")} ·{" "}
@@ -36,6 +38,7 @@ export function BookHeader() {
         <Save className="icon" aria-hidden="true" />
         {saving ? "Saving…" : "Save"}
       </button>
+      <PanelToggle panel="side" />
     </header>
   );
 }

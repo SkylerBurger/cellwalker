@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import type { LoadedBook } from "../book/load-book.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import {
@@ -24,7 +25,7 @@ interface ViewEdits {
   /** Applies at once, or asks first if the edit would remove cells or lose settings. */
   request(plan: ViewEditPlan | null, opener: HTMLElement): void;
   openAutoPair(opener: HTMLElement): void;
-  /** The open dialog, if any. Render it outside the container. */
+  /** The open dialog, if any. Shown from the body, so hiding the panel can't hide it. */
   dialog: ReactNode;
 }
 
@@ -117,5 +118,9 @@ export function useViewEdits(
       );
   }
 
-  return { request, openAutoPair, dialog };
+  return {
+    request,
+    openAutoPair,
+    dialog: dialog && createPortal(dialog, document.body),
+  };
 }
