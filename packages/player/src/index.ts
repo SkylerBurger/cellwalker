@@ -15,5 +15,6 @@ export * from "./reader.js";
 export * from "./tap-zones.js";
 export * from "./gesture.js";
 export * from "./input.js";
+export * from "./fullscreen.js";
 export * from "./visible-area.js";
 export * from "./zoom.js";
