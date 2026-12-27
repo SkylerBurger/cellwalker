@@ -2,7 +2,7 @@ import type { ReadingDirection, Walkthrough } from "@cellwalker/format";
 import { isWidePage, type LayoutKind } from "../model/index.js";
 import type { ViewEditKind } from "./view-actions.js";
 
-// The words of the view controls and their dialogs, kept apart from the UI so
+// The words of the View and Book tabs and their dialogs, kept apart from the UI so
 // they can be tested.
 
 export const plural = (n: number, one: string, many: string) =>

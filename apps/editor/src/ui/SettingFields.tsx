@@ -3,8 +3,8 @@ import type { SettingKey, SettingValues } from "../model/index.js";
 import { SHOW_FULL_PAGE_LABELS } from "./setting-labels.js";
 import { parseTransitionMs } from "../state/settings-actions.js";
 
-// Inputs for the three display settings, shared by the book panel and the
-// per-view controls. Each reports only values the schema accepts.
+// Inputs for the three display settings, shared by the Book and View
+// tabs. Each reports only values the schema accepts.
 
 interface FieldProps<K extends SettingKey> {
   value: SettingValues[K];
