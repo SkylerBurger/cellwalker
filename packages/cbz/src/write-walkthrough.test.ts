@@ -6,8 +6,12 @@ import {
   type FileEntry,
 } from "@zip.js/zip.js";
 import type { Walkthrough } from "@cellwalker/format";
-import { openWritableCbz } from "./writable-cbz.js";
+import {
+  openWritableCbz,
+  type WriteWalkthroughOptions,
+} from "./writable-cbz.js";
 import type { CbzError } from "./cbz.js";
+import { crc32 } from "./crc32.js";
 import { sha256Hex } from "./sha256.js";
 import { makeCbz } from "./test/make-cbz.js";
 import { renameEntry } from "./test/rename-entries.js";
@@ -569,7 +573,7 @@ describe("writeWalkthrough", () => {
     test("does not use a reserved name", async () => {
       const cbz = await openWritableCbz(await makeCbz(baseEntries));
       const reservedNames = ["002.jpg", "001.jpg"];
-      const renames = cbz.pageRenames(walkthrough(), order, reservedNames);
+      const renames = cbz.pageRenames(walkthrough(), order, { reservedNames });
       expect([...renames.values()]).not.toContain("002.jpg");
       const out = await cbz.writeWalkthrough(walkthrough(), {
         pageOrder: order,
@@ -604,6 +608,175 @@ describe("writeWalkthrough", () => {
       const cbz = await openWritableCbz(await makeCbz(baseEntries));
       await expect(
         cbz.writeWalkthrough(walkthrough(), { pageOrder }),
+      ).rejects.toThrow(RangeError);
+      await cbz.close();
+    });
+  });
+
+  describe("addedPages and removedPages", () => {
+    const image = new Blob([new Uint8Array([1, 2, 3, 4])]);
+    const addedPages = new Map([["001a.png", image]]);
+    const withBlank = ["001.jpg", "001a.png", "002.png"];
+
+    test("adds a page and keeps every other entry as it was", async () => {
+      const source = await makeCbz(baseEntries);
+      const cbz = await openWritableCbz(source);
+      const out = await cbz.writeWalkthrough(
+        listing("001.jpg", "001a.png", "002.png"),
+        { pageOrder: withBlank, addedPages },
+      );
+      const before = await rawEntries(source);
+      const after = await rawEntries(out);
+      expect(after.names).toHaveLength(before.names.length + 2);
+      for (const name of before.names) {
+        expect(after.map.get(name), name).toEqual(before.map.get(name));
+      }
+      const { cbz: back, result } = await readBack(out);
+      expect(back.pages.map((p) => p.path)).toEqual(withBlank);
+      expect(await (await back.readPage("001a.png")).arrayBuffer()).toEqual(
+        await image.arrayBuffer(),
+      );
+      if (!result?.ok) throw new Error("the walkthrough did not parse");
+      expect(result.walkthrough.pages[1]!.sha256).toBe(await sha256Hex(image));
+      await back.close();
+      await cbz.close();
+    });
+
+    test("writes an added page so that streaming readers can read it", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const out = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: withBlank,
+        addedPages,
+      });
+      let checked = false;
+      await patchHeaders(out, "001a.png", (view, at, central) => {
+        if (central) return;
+        checked = true;
+        expect(view.getUint16(at + 6, true) & 8).toBe(0); // no data descriptor
+        expect(view.getUint16(at + 8, true)).toBe(0); // stored
+        expect(view.getUint32(at + 14, true)).toBe(
+          crc32(new Uint8Array([1, 2, 3, 4])),
+        );
+        expect(view.getUint32(at + 18, true)).toBe(4);
+        expect(view.getUint32(at + 22, true)).toBe(4);
+      });
+      expect(checked).toBe(true);
+      await cbz.close();
+    });
+
+    test("renames an added page along with the others", async () => {
+      const source = await makeCbz(baseEntries);
+      const cbz = await openWritableCbz(source);
+      const pageOrder = ["001a.png", "001.jpg", "002.png"];
+      const input = listing("001a.png", "001.jpg", "002.png");
+      const renames = cbz.pageRenames(input, pageOrder, { addedPages });
+      const out = await cbz.writeWalkthrough(input, { pageOrder, addedPages });
+      const { cbz: back, result } = await readBack(out);
+      const paths = back.pages.map((p) => p.path);
+      expect(paths).toEqual(pageOrder.map((p) => renames.get(p) ?? p));
+      expect(await (await back.readPage(paths[0]!)).arrayBuffer()).toEqual(
+        await image.arrayBuffer(),
+      );
+      expect(await back.hashPage(paths[1]!)).toBe(
+        await cbz.hashPage("001.jpg"),
+      );
+      if (!result?.ok) throw new Error("the walkthrough did not parse");
+      expect(result.walkthrough.pages.map((p) => p.file)).toEqual(paths);
+      await back.close();
+      await cbz.close();
+    });
+
+    test("removing an added page again gives the same pages", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const saved = await openWritableCbz(
+        await cbz.writeWalkthrough(walkthrough(), {
+          pageOrder: withBlank,
+          addedPages,
+        }),
+      );
+      const out = await saved.writeWalkthrough(walkthrough(), {
+        pageOrder: ["001.jpg", "002.png"],
+        removedPages: ["001a.png"],
+      });
+      const { cbz: back } = await readBack(out);
+      expect(await back.fingerprint()).toBe(await cbz.fingerprint());
+      expect((await rawEntries(out)).names).toContain("ComicInfo.xml");
+      await back.close();
+      await saved.close();
+      await cbz.close();
+    });
+
+    test("keeps a removed page the walkthrough lists as a missing file", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const input = listing("001.jpg", "002.png");
+      const out = await cbz.writeWalkthrough(input, {
+        pageOrder: ["001a.png", "001.jpg"],
+        addedPages,
+        removedPages: ["002.png"],
+      });
+      const { cbz: back, result } = await readBack(out);
+      expect(back.pages).toHaveLength(2);
+      expect(back.pages.map((p) => p.path)).not.toContain("002.png");
+      if (!result?.ok) throw new Error("the walkthrough did not parse");
+      expect(result.walkthrough.pages[1]).toEqual(input.pages[1]);
+      await back.close();
+      await cbz.close();
+    });
+
+    test("can add a page under the name of a removed one's neighbor", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const pageOrder = ["001a.png", "001.jpg"];
+      const input = listing("001.jpg");
+      const out = await cbz.writeWalkthrough(input, {
+        pageOrder,
+        addedPages,
+        removedPages: ["002.png"],
+      });
+      const { cbz: back } = await readBack(out);
+      expect(back.pages).toHaveLength(2);
+      expect(await back.hashPage(back.pages[1]!.path)).toBe(
+        await cbz.hashPage("001.jpg"),
+      );
+      await back.close();
+      await cbz.close();
+    });
+
+    test.each<[string, WriteWalkthroughOptions]>([
+      ["an added page has no place", { addedPages }],
+      ["a removed page has no order", { removedPages: ["002.png"] }],
+      [
+        "an added page is not in the order",
+        { addedPages, pageOrder: ["001.jpg", "002.png"] },
+      ],
+      [
+        "an added page is already there",
+        {
+          addedPages: new Map([["002.png", image]]),
+          pageOrder: ["001.jpg", "002.png"],
+        },
+      ],
+      [
+        "an added file is not a page",
+        {
+          addedPages: new Map([["note.txt", image]]),
+          pageOrder: ["001.jpg", "note.txt", "002.png"],
+        },
+      ],
+      [
+        "a removed page is still in the order",
+        { removedPages: ["002.png"], pageOrder: ["001.jpg", "002.png"] },
+      ],
+      [
+        "a removed file is not a page",
+        {
+          removedPages: ["ComicInfo.xml"],
+          pageOrder: ["001.jpg", "002.png"],
+        },
+      ],
+    ])("rejects when %s", async (_, options) => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      await expect(
+        cbz.writeWalkthrough(walkthrough(), options),
       ).rejects.toThrow(RangeError);
       await cbz.close();
     });

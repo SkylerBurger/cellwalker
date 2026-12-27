@@ -116,7 +116,8 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
 `WriteWalkthroughOptions`:
 
 - `fingerprints`: default `true`. See above.
-- `pageOrder`: the paths of all pages, each once, in the reading order to save.
+- `pageOrder`: the paths of all pages to save, each once, in reading order: the
+  CBZ's own and `addedPages`, without `removedPages`.
   Pages are renamed to sort that way, in the CBZ and in the walkthrough, and
   their data is copied raw. The existing names are reused in the new order and
   each page keeps its own extension. If those names would clash or sort wrongly,
@@ -124,12 +125,26 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
   `ComicInfo.xml` is not updated, so any page positions in it can be wrong
   afterwards. Rejects with a `RangeError` if a page is missing, unknown or
   repeated.
+- `addedPages`: new pages to add, as a map from path to image `Blob`. Needs a
+  `pageOrder` that says where they go. Rejects with a `RangeError` if a path is
+  not a page path or is already a page.
+- `removedPages`: paths of pages to leave out. Needs a `pageOrder` without them.
+  One that the walkthrough lists stays listed, as a missing file. Rejects with a
+  `RangeError` if one is not a page.
 - `reservedNames`: more names not to give to a renamed page. Missing files that
   the walkthrough lists are always avoided.
 
-`pageRenames(walkthrough, pageOrder, reservedNames?)` returns the names such a write uses, as a
+`pageRenames(walkthrough, pageOrder, options?)` returns the names such a write uses, as a
 map from old to new path, and `renamePages(walkthrough, renames)` applies them to
-a walkthrough.
+a walkthrough. Pass `pageRenames` the same `addedPages`, `removedPages` and
+`reservedNames` as the write.
+
+### Blank pages
+
+`blankPageImage({ width, height }, "white" | "black")` makes a small PNG of one
+color. `insertedPageName(pageOrder, index, taken?)` picks a name for it that sorts
+between its neighbors where possible (`012a.png` after `012.jpg`), so that adding
+it renames no other page.
 
 ### `CbzPage`
 

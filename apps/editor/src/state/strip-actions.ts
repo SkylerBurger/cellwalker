@@ -6,7 +6,7 @@ import {
   viewInsertionIndex,
 } from "../model/index.js";
 import type { LoadedBook } from "../book/load-book.js";
-import { pageOrderOf, type EditorStore } from "./editor-store.js";
+import { pageOrderOf, pageSizesOf, type EditorStore } from "./editor-store.js";
 
 /**
  * Adds an unused page as its own view and selects that view. Returns the new
@@ -19,7 +19,7 @@ export function addUnusedPageAsView(
 ): number | null {
   const { book, walkthrough, status, applyEdit } = store.getState();
   if (!book || !walkthrough || status === "loading") return null;
-  const size = knownPageSize(walkthrough, book.sizes, file);
+  const size = knownPageSize(walkthrough, pageSizesOf(store.getState()), file);
   if (!size) return null;
   const archiveOrder = pageOrderOf(store.getState());
   if (
@@ -37,12 +37,12 @@ export function addUnusedPageAsView(
 
 /** The strip's items as they are now; empty without a book. */
 function currentStrip(store: EditorStore) {
-  const { book, walkthrough, pageOrder } = store.getState();
+  const { book, walkthrough, pageOrder, blankPages } = store.getState();
   if (!book || !walkthrough) return [];
   return buildStrip({
     walkthrough,
     archiveOrder: pageOrderOf({ book, pageOrder }),
-    sizes: book.sizes,
+    sizes: pageSizesOf({ book, blankPages }),
   });
 }
 

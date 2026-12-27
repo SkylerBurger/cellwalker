@@ -139,9 +139,12 @@ export type WalkthroughFromJson =
   | { ok: true; walkthrough: Walkthrough; notices: string[] }
   | { ok: false; reason: string };
 
+/** Only the paths of the pages matter here. */
+type PagePath = Pick<CbzPage, "path">;
+
 function interpretParse(
   result: ParseResult,
-  pages: readonly CbzPage[],
+  pages: readonly PagePath[],
   sizes: ReadonlyMap<string, PageSize>,
 ): WalkthroughFromJson {
   if (result.ok) {
@@ -165,7 +168,7 @@ function interpretParse(
  */
 export function walkthroughFromJson(
   text: string,
-  pages: readonly CbzPage[],
+  pages: readonly PagePath[],
   sizes: ReadonlyMap<string, PageSize>,
 ): WalkthroughFromJson {
   return interpretParse(parseWalkthrough(text), pages, sizes);
@@ -293,7 +296,7 @@ function countIgnoredParts(issues: readonly Issue[]): number {
 function existingNotices(
   walkthrough: Walkthrough,
   issues: readonly Issue[],
-  pages: readonly CbzPage[],
+  pages: readonly PagePath[],
   sizes: ReadonlyMap<string, PageSize>,
 ): string[] {
   const inArchive = new Set(pages.map((p) => p.path));

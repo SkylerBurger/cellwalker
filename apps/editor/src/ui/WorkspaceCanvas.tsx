@@ -31,6 +31,7 @@ import { buildScene, imageWindow } from "../canvas/scene.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
+import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
@@ -39,6 +40,7 @@ import { ToolRail } from "./ToolRail.js";
 import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
+import { usePageReader } from "./use-page-reader.js";
 
 /** Screen pixels moved by one arrow key press. */
 const KEY_PAN_PX = 64;
@@ -109,9 +111,15 @@ function CanvasStage({
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
+  const pageOrder = useEditor((s) => s.pageOrder);
+  const blankPages = useEditor((s) => s.blankPages);
   const archivePaths = useMemo(
-    () => new Set(book.pages.map((p) => p.path)),
-    [book],
+    () => new Set(pageOrderOf({ book, pageOrder })),
+    [book, pageOrder],
+  );
+  const sizes = useMemo(
+    () => pageSizesOf({ book, blankPages }),
+    [book, blankPages],
   );
   const scene = useMemo(
     () =>
@@ -119,9 +127,9 @@ function CanvasStage({
         walkthrough,
         viewIndex,
         archivePaths,
-        sizes: book.sizes,
+        sizes,
       }),
-    [walkthrough, viewIndex, archivePaths, book.sizes],
+    [walkthrough, viewIndex, archivePaths, sizes],
   );
 
   const shapes = useMemo(
@@ -134,7 +142,11 @@ function CanvasStage({
     () => imageWindow(walkthrough, viewIndex, archivePaths),
     [walkthrough, viewIndex, archivePaths],
   );
-  const states = usePageImages(book.cbz, pageWindow.current, pageWindow.near);
+  const states = usePageImages(
+    usePageReader(book.cbz),
+    pageWindow.current,
+    pageWindow.near,
+  );
 
   // Camera state is local: panning re-renders only this component, and
   // the memoised content below stays as it is.

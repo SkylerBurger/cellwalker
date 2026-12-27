@@ -895,3 +895,28 @@ describe("preview and help flags", () => {
     expect(store.getState().helpOpen).toBe(false);
   });
 });
+
+describe("editing pages", () => {
+  it("is off for each book, and turning it off keeps the changes", async () => {
+    const store = createEditorStore({
+      loadBook: (file) => Promise.resolve(fakeBook(file.name)),
+    });
+    await store.getState().open({ name: "a.cbz" } as File);
+    expect(store.getState().editingPages).toBe(false);
+    store.getState().setEditingPages(true);
+    const walkthrough = store.getState().walkthrough!;
+    store.getState().applyEdit({
+      walkthrough: { ...walkthrough, views: walkthrough.views.toReversed() },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    const { walkthrough: edited } = store.getState();
+    store.getState().setEditingPages(false);
+    expect(store.getState()).toMatchObject({ edited: true, past: [{}] });
+    expect(store.getState().walkthrough).toBe(edited);
+
+    store.getState().setEditingPages(true);
+    await store.getState().open({ name: "b.cbz" } as File);
+    expect(store.getState().editingPages).toBe(false);
+  });
+});

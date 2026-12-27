@@ -9,17 +9,59 @@ export function samePageOrder(
   return a.length === b.length && a.every((file, i) => file === b[i]);
 }
 
-/** True if `order` lists every one of `pages` exactly once. */
+/**
+ * True if `order` lists every one of `pages` exactly once and nothing else,
+ * except that any of the `optional` pages may be in it or not.
+ */
 export function isPageOrderOf(
   order: readonly string[],
   pages: readonly string[],
+  optional: { has(file: string): boolean } = new Set(),
 ): boolean {
   const listed = new Set(order);
+  const known = new Set(pages);
   return (
-    order.length === pages.length &&
     listed.size === order.length &&
-    pages.every((file) => listed.has(file))
+    order.every((file) => known.has(file) || optional.has(file)) &&
+    pages.every((file) => listed.has(file) || optional.has(file))
   );
+}
+
+/**
+ * The page order after `doc` is imported. `order` is the current one, `archive`
+ * the CBZ's own pages, and `blankPages` the inserted ones, undone or not. An
+ * unsaved blank page that `doc` does not list goes, since the import clears the
+ * undo history that could remove it. A blank page that was undone but that `doc`
+ * uses comes back: next to its neighbor in the views, else at its place in the
+ * archive. Every other page stays where it is.
+ */
+export function importedPageOrder(
+  order: readonly string[],
+  doc: Walkthrough,
+  archive: readonly string[],
+  blankPages: { has(file: string): boolean },
+): readonly string[] {
+  const shown = doc.views.flatMap((v) => v.pages);
+  const used = new Set([...doc.pages.map((p) => p.file), ...shown]);
+  const inArchive = new Set(archive);
+  const next = order.filter((file) => inArchive.has(file) || used.has(file));
+  for (const sequence of [shown, archive]) {
+    sequence.forEach((file, i) => {
+      if (!used.has(file) || !blankPages.has(file) || next.includes(file)) {
+        return;
+      }
+      const before = sequence.slice(0, i).findLast((f) => next.includes(f));
+      const after = sequence.slice(i + 1).find((f) => next.includes(f));
+      const at =
+        before !== undefined
+          ? next.indexOf(before) + 1
+          : after !== undefined
+            ? next.indexOf(after)
+            : next.length;
+      next.splice(at, 0, file);
+    });
+  }
+  return next;
 }
 
 export interface StripMoveResult {

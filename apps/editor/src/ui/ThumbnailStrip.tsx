@@ -1,3 +1,4 @@
+import type { Cbz } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
@@ -20,7 +21,7 @@ import {
 } from "../model/index.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
-import { pageOrderOf } from "../state/editor-store.js";
+import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
 import {
   addUnusedPageAsView,
   beginStripDrag,
@@ -30,6 +31,7 @@ import {
 import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
 import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
+import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
@@ -37,6 +39,7 @@ import {
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
+import { usePageReader } from "./use-page-reader.js";
 import { useReorderDrag } from "./use-reorder-drag.js";
 import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
@@ -84,15 +87,22 @@ const ViewItem = memo(function ViewItem({
   item,
   index,
   selected,
+  editing,
   onSelect,
 }: {
   item: StripViewItem;
   /** Position in the strip, unused pages included. */
   index: number;
   selected: boolean;
+  /** Whether it can be moved, and shows its grip. */
+  editing: boolean;
   onSelect(index: number): void;
 }) {
-  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
+  const { ref, handleRef, isDragging } = useSortable({
+    id: item.key,
+    index,
+    disabled: !editing,
+  });
   const n = item.viewIndex + 1;
   const label =
     `View ${n}, ${item.pages.length === 1 ? "page" : "pages"} ` +
@@ -101,7 +111,9 @@ const ViewItem = memo(function ViewItem({
     (item.cellCount > 0 ? `, ${plural(item.cellCount, "cell", "cells")}` : "");
   return (
     <li
-      ref={ref}
+      // Without its grip, the whole item would be the drag handle, and be
+      // announced as a disabled button.
+      ref={editing ? ref : undefined}
       className={itemClass("strip-item", isDragging)}
       data-view-index={item.viewIndex}
     >
@@ -133,13 +145,15 @@ const ViewItem = memo(function ViewItem({
           <PageNames pages={item.pages} />
         </span>
       </button>
-      <IconButton
-        ref={handleRef}
-        className="strip-grip"
-        label={`Reorder view ${n}`}
-        icon={GripVertical}
-        tabIndex={selected ? 0 : -1}
-      />
+      {editing && (
+        <IconButton
+          ref={handleRef}
+          className="strip-grip"
+          label={`Reorder view ${n}`}
+          icon={GripVertical}
+          tabIndex={selected ? 0 : -1}
+        />
+      )}
     </li>
   );
 });
@@ -147,16 +161,25 @@ const ViewItem = memo(function ViewItem({
 const UnusedItem = memo(function UnusedItem({
   item,
   index,
+  editing,
   onAdd,
 }: {
   item: StripUnusedItem;
   index: number;
+  editing: boolean;
   onAdd(file: string): void;
 }) {
-  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
+  const { ref, handleRef, isDragging } = useSortable({
+    id: item.key,
+    index,
+    disabled: !editing,
+  });
   const reasonId = `unused-reason-${item.page.number}`;
   return (
-    <li ref={ref} className={itemClass("strip-item strip-unused", isDragging)}>
+    <li
+      ref={editing ? ref : undefined}
+      className={itemClass("strip-item strip-unused", isDragging)}
+    >
       <div className="strip-unused-page">
         <span className="strip-pages">
           <Thumb page={item.page} />
@@ -183,12 +206,14 @@ const UnusedItem = memo(function UnusedItem({
           Can’t add this page: its size is unknown.
         </p>
       )}
-      <IconButton
-        ref={handleRef}
-        className="strip-grip"
-        label={`Reorder unused page ${item.page.number}`}
-        icon={GripVertical}
-      />
+      {editing && (
+        <IconButton
+          ref={handleRef}
+          className="strip-grip"
+          label={`Reorder unused page ${item.page.number}`}
+          icon={GripVertical}
+        />
+      )}
     </li>
   );
 });
@@ -197,8 +222,10 @@ function StripList() {
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
   const pageOrder = useEditor((s) => s.pageOrder);
+  const blankPages = useEditor((s) => s.blankPages);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
+  const editing = useEditor((s) => s.editingPages);
   const listRef = useRef<HTMLOListElement>(null);
   const rememberPlace = useSteadyScroll(listRef);
   const build = useState(createStripBuilder)[0];
@@ -211,10 +238,10 @@ function StripList() {
         ? build({
             walkthrough,
             archiveOrder: pageOrderOf({ book, pageOrder }),
-            sizes: book.sizes,
+            sizes: pageSizesOf({ book, blankPages }),
           })
         : [],
-    [build, book, walkthrough, pageOrder],
+    [build, book, walkthrough, pageOrder, blankPages],
   );
 
   const viewButton = (index: number) =>
@@ -227,7 +254,10 @@ function StripList() {
   /** The walkthrough a drop made, which must not scroll the strip. */
   const dropped = useRef<Walkthrough | null>(null);
   const dragHandlers = useReorderDrag<StripDrag>({
-    open,
+    open: open && editing,
+    // Items let go of their elements only while nothing is dragged. Make them
+    // anew, or they would stay registered as draggable without their grips.
+    onHidden: () => setRound((n) => n + 1),
     begin: (key) => beginStripDrag(editorStore, key),
     drop: (drag, to) => {
       const before = editorStore.getState().walkthrough;
@@ -314,6 +344,7 @@ function StripList() {
                 item={item}
                 index={index}
                 selected={item.viewIndex === selected}
+                editing={editing}
                 onSelect={onSelect}
               />
             ) : (
@@ -321,6 +352,7 @@ function StripList() {
                 key={`${round}:${item.key}`}
                 item={item}
                 index={index}
+                editing={editing}
                 onAdd={onAdd}
               />
             ),
@@ -328,6 +360,14 @@ function StripList() {
         </ol>
       </DragDropProvider>
     </VisibilityContext.Provider>
+  );
+}
+
+function StripThumbnails({ cbz }: { cbz: Cbz }) {
+  return (
+    <ThumbnailProviderGate reader={usePageReader(cbz)}>
+      <StripList />
+    </ThumbnailProviderGate>
   );
 }
 
@@ -341,9 +381,10 @@ export function ThumbnailStrip() {
       className="strip"
       label="Pages and views"
     >
-      <ThumbnailProviderGate cbz={cbz}>
-        <StripList />
-      </ThumbnailProviderGate>
+      <div className="strip-content">
+        <PageTools />
+        <StripThumbnails cbz={cbz} />
+      </div>
     </ResizablePanel>
   );
 }

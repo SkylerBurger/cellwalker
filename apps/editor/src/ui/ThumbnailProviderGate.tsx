@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Cbz } from "@cellwalker/cbz";
+import type { PageReader } from "../book/page-source.js";
 import type { ThumbnailProvider } from "../thumbnails/provider.js";
 import {
   ProviderContext,
@@ -7,15 +7,15 @@ import {
 } from "./thumbnail-hooks.js";
 
 /**
- * Gives its children a thumbnail provider for the book's archive, and disposes
- * it when the book changes or the component unmounts. The provider is made in
+ * Gives its children a thumbnail provider for the book's pages, and disposes
+ * it when the reader changes or the component unmounts. The provider is made in
  * an effect, so StrictMode's second run gets a new one, never a disposed one.
  */
 export function ThumbnailProviderGate({
-  cbz,
+  reader,
   children,
 }: {
-  cbz: Cbz;
+  reader: PageReader;
   children: ReactNode;
 }) {
   const [current, setCurrent] = useState<{
@@ -25,13 +25,13 @@ export function ThumbnailProviderGate({
   const nextId = useRef(0);
 
   useEffect(() => {
-    const provider = createBrowserThumbnailProvider(cbz);
+    const provider = createBrowserThumbnailProvider(reader);
     setCurrent({ id: nextId.current++, provider });
     return () => {
       provider.dispose();
       setCurrent(null);
     };
-  }, [cbz]);
+  }, [reader]);
 
   if (!current) return null;
   return (

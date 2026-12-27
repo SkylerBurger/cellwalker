@@ -1,6 +1,7 @@
 import { Save } from "lucide-react";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import { pageCount } from "./book-details.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
@@ -15,6 +16,7 @@ import { ViewStepper } from "./ViewStepper.js";
 export function BookHeader() {
   const book = useEditor((s) => s.book);
   const fileName = useEditor((s) => s.fileName);
+  const pageOrder = useEditor((s) => s.pageOrder);
   const walkthrough = useEditor((s) => s.walkthrough);
   const selectedView = useEditor((s) => s.selectedView);
   const pagesOpen = usePreferences((s) => s.panels.pages);
@@ -38,7 +40,9 @@ export function BookHeader() {
       )}
       {/* Seen in the Book tab and the browser tab's title instead. */}
       <h1 className="visually-hidden">{fileName}</h1>
-      <p className="book-facts">{pageCount(book.pages.length)}</p>
+      <p className="book-facts">
+        {pageCount(pageOrderOf({ book, pageOrder }).length)}
+      </p>
       {polygonDraft && (
         <PolygonButtons
           draft={polygonDraft}
