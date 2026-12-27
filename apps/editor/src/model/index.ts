@@ -41,6 +41,11 @@ export {
   type InsertSide,
 } from "./blank-pages.js";
 export {
+  deletePage,
+  deletePageBlock,
+  type DeletePageBlock,
+} from "./delete-page.js";
+export {
   importedPageOrder,
   isPageOrderOf,
   moveStripItem,
