@@ -1,7 +1,8 @@
 import { useStore } from "zustand";
 import { installLeaveHandlers } from "../autosave/lifecycle.js";
 import { openDraftStore } from "../autosave/draft-store.js";
-import { loadBook } from "../book/load-book.js";
+import { openBook } from "../book/open-book.js";
+import { pickSaveFile, writeToTarget } from "../book/save-file.js";
 import {
   createEditorStore,
   type EditorActions,
@@ -10,7 +11,8 @@ import {
 
 /** The one store the app uses. */
 export const editorStore = createEditorStore({
-  loadBook: (file, signal) => loadBook(file, file.name, { signal }),
+  loadBook: (file, signal) => openBook(file, { signal }),
+  saveWindow: { pick: pickSaveFile, write: writeToTarget },
   drafts: openDraftStore(),
 });
 
