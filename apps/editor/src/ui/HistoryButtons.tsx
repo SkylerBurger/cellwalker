@@ -1,4 +1,4 @@
-import { Keyboard, Redo2, Undo2 } from "lucide-react";
+import { Redo2, Undo2 } from "lucide-react";
 import { selectCanRedo, selectCanUndo } from "../state/editor-store.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { IconButton } from "./IconButton.js";
@@ -26,18 +26,5 @@ export function HistoryButtons() {
         onClick={() => editorStore.getState().redo()}
       />
     </>
-  );
-}
-
-/** Opens the keyboard shortcut help. Shown in the book header, so only with a book. */
-export function HelpButton() {
-  return (
-    <IconButton
-      label="Keyboard shortcuts"
-      icon={Keyboard}
-      keys={shortcutKeys("help")}
-      aria-haspopup="dialog"
-      onClick={() => editorStore.getState().openHelp()}
-    />
   );
 }

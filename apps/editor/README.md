@@ -11,7 +11,7 @@ The cellwalker editor: open a CBZ, draw and order cells, set playback options, p
 
 ## Import and export JSON
 
-**Export JSON** downloads the walkthrough on its own. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
+In the header's menu, **Export JSON** downloads the walkthrough on its own. **Import JSON** loads a `walkthrough.json` into the open book. Import goes through the same path as opening a book, so it gets the same repairs and notices (duplicates, missing pages, ignored parts). If the book has unsaved edits, the editor asks before replacing them.
 
 ## Settings
 
