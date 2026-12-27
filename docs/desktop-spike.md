@@ -71,5 +71,7 @@ macOS or Linux. Electron was not tried.
 
 ## Suggested follow-ups
 
-1. A fullscreen button in the editor and the viewer.
-2. Make the editor installable, as the viewer is.
+1. A fullscreen button in the editor and the viewer
+   ([#123](https://github.com/SkylerBurger/cellwalker/issues/123)).
+2. Make the editor installable, as the viewer is
+   ([#124](https://github.com/SkylerBurger/cellwalker/issues/124)).
