@@ -91,9 +91,21 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
 
 - Replaces every root `walkthrough.json` entry, whatever its case, with one
   lowercase `walkthrough.json`, or adds one. Every other entry (pages,
-  `ComicInfo.xml`, directories, nested `walkthrough.json` files) and the
-  archive comment are copied raw, without recompression. If several entries
-  share a filename, only the last copy is kept (matching how pages are read).
+  directories, nested `walkthrough.json` files) and the archive comment are
+  copied raw, without recompression. If several entries share a filename, only
+  the last copy is kept (matching how pages are read).
+- Copies `ComicInfo.xml` raw too, unless `pageOrder` changes which pages there
+  are or their order. Then the one at the root (in any case) is updated:
+  - Every `<Page Image="n">` keeps referring to the same page, and the entries
+    are put in page order, which ComicRack reads as the reading order.
+  - The entry of a removed page is dropped. An added page gets its entry from
+    `addedPageEntries`, or else a plain one if every old page had an entry.
+  - `<PageCount>`, if there is one, becomes the number of pages.
+  - Nothing else in it changes. It is copied raw instead if it can't be read, is
+    not UTF-8, is malformed, or has a page position that is missing or out of
+    range. The same goes if it may count other pages than ours: its `<PageCount>`
+    is not the number of pages, or the CBZ has images that are not in `pages`,
+    such as `.bmp`. It never fails the write.
 - Validates `walkthrough` with the format package's `WritableWalkthroughSchema`
   first, before any page is read; an invalid one rejects with
   `invalid-walkthrough`. Besides the structure, it requires every view page to
@@ -122,12 +134,14 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
   their data is copied raw. The existing names are reused in the new order and
   each page keeps its own extension. If those names would clash or sort wrongly,
   every page gets a plain number instead. Renaming changes `fingerprint()`.
-  `ComicInfo.xml` is not updated, so any page positions in it can be wrong
-  afterwards. Rejects with a `RangeError` if a page is missing, unknown or
-  repeated.
+  Page entries in `ComicInfo.xml` are updated (see above). Rejects with a
+  `RangeError` if a page is missing, unknown or repeated.
 - `addedPages`: new pages to add, as a map from path to image `Blob`. Needs a
   `pageOrder` that says where they go. Rejects with a `RangeError` if a path is
   not a page path or is already a page.
+- `addedPageEntries`: the `<Page>` elements that `addedPages` get in
+  `ComicInfo.xml`, by path. `comicInfoEntries()` gives those of the open CBZ, so
+  a page that is removed and later added back can keep its entry.
 - `removedPages`: paths of pages to leave out. Needs a `pageOrder` without them.
   One that the walkthrough lists stays listed, as a missing file. Rejects with a
   `RangeError` if one is not a page.

@@ -297,6 +297,74 @@ describe("saving after a page was deleted", () => {
   });
 });
 
+describe("the ComicInfo.xml entry of a deleted page", () => {
+  const info = (...keys: string[]) =>
+    `<ComicInfo><PageCount>${keys.length}</PageCount><Pages>` +
+    keys.map((key, i) => `<Page Image="${i}" Bookmark="${key}"/>`).join("") +
+    "</Pages></ComicInfo>";
+  const file = () =>
+    makeZip([
+      ...["1.png", "2.png", "3.png"].map((path, i) => ({
+        path,
+        data: pngHeader(101 + i, 200),
+      })),
+      { path: "ComicInfo.xml", data: info("one", "two", "three") },
+    ]);
+  /** The bookmarks in a saved file, in page order. */
+  async function bookmarks(blob: Blob) {
+    const cbz = await openWritableCbz(blob);
+    const entries = await cbz.comicInfoEntries();
+    const found = cbz.pages.map(
+      ({ path }) => /Bookmark="(.*?)"/.exec(entries.get(path) ?? "")?.[1],
+    );
+    await cbz.close();
+    return found;
+  }
+
+  it("comes back when the delete is undone after a save", async () => {
+    const t = await setup({ file: await file() });
+    t.remove("2.png");
+    await t.save();
+    expect(await bookmarks(t.written.at(-1)!)).toEqual(["one", "three"]);
+    t.get().undo();
+    await t.save();
+    expect(await bookmarks(t.written.at(-1)!)).toEqual(["one", "two", "three"]);
+  });
+
+  it("follows a page that was also moved", async () => {
+    const t = await setup({ file: await file() });
+    t.move("view:0:3.png", 0);
+    t.remove("1.png");
+    await t.save();
+    expect(await bookmarks(t.written.at(-1)!)).toEqual(["three", "two"]);
+    t.get().undo();
+    await t.save();
+    expect(await bookmarks(t.written.at(-1)!)).toEqual(["three", "one", "two"]);
+  });
+
+  it("is kept in a draft", async () => {
+    const drafts = await openDraftStore(new IDBFactory());
+    const t = await setup({ file: await file(), drafts });
+    t.remove("2.png");
+    await t.save();
+    t.get().undo();
+    t.get().flushDraft();
+    const fingerprint = t.get().fingerprint!;
+    await vi.waitFor(async () =>
+      expect(await drafts.get(fingerprint)).toBeDefined(),
+    );
+    const later = await setup({ file: t.written[0]!, drafts });
+    await vi.waitFor(() => expect(later.get().pendingDraft).not.toBeNull());
+    later.get().restoreDraft();
+    await later.save();
+    expect(await bookmarks(later.written.at(-1)!)).toEqual([
+      "one",
+      "two",
+      "three",
+    ]);
+  });
+});
+
 describe("an import after a page was deleted and saved", () => {
   it("brings back a page that it lists but shows in no view", async () => {
     const t = await setup();

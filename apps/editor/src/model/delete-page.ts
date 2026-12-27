@@ -9,6 +9,8 @@ export interface DeletedPage {
   image?: Blob;
   /** Its size, if known. Goes with `image`. */
   size?: PageSize;
+  /** Its entry in `ComicInfo.xml` (a bookmark, say), if any. Goes with `image`. */
+  comicInfoEntry?: string;
 }
 
 /** The pages, by path, that the book can show without the CBZ having them. */

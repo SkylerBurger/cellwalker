@@ -13,9 +13,14 @@ import {
 import type { Walkthrough } from "@cellwalker/format";
 import { CbzError, openArchive } from "./cbz.js";
 import type { Cbz, OpenCbzOptions } from "./cbz.js";
+import {
+  comicInfoEntries,
+  isComicInfoPath,
+  updateComicInfo,
+} from "./comic-info.js";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { planPageRenames } from "./page-renames.js";
-import { isPagePath } from "./pages.js";
+import { isPagePath, isUnlistedImage } from "./pages.js";
 import { sha256Hex } from "./sha256.js";
 
 // Writing lives apart from cbz.ts so that apps which only read (the viewer)
@@ -26,9 +31,13 @@ export interface WritableCbz extends Cbz {
   /**
    * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
    * CBZ is not modified. With `options.pageOrder`, pages are renamed so that
-   * they sort in that order (see `pageRenames`). Every other entry (pages, `ComicInfo.xml`, nested
-   * `walkthrough.json`, directories) and the archive comment are copied as-is,
-   * without recompression. `options.addedPages` and `options.removedPages` add
+   * they sort in that order (see `pageRenames`), and if that changes which
+   * pages there are or their order, the page entries and page count in a root
+   * `ComicInfo.xml` are updated to match (see `updateComicInfo`); one that
+   * can't be read or understood, or that may count images which are not in
+   * `pages`, is copied as-is. Every other entry (pages,
+   * nested `walkthrough.json`, directories) and the archive comment are copied
+   * as-is, without recompression. `options.addedPages` and `options.removedPages` add
    * new pages and leave pages out. If several entries share a filename, only the last
    * copy is kept (as when reading). Every root `walkthrough.json` entry,
    * whatever its case, is dropped and replaced by the single lowercase
@@ -68,6 +77,14 @@ export interface WritableCbz extends Cbz {
     pageOrder: readonly string[],
     options?: PageChangeOptions,
   ): ReadonlyMap<string, string>;
+
+  /**
+   * The `<Page>` elements of the root `ComicInfo.xml`, as written, by page path.
+   * Pages without one are left out. Empty where `writeWalkthrough` would copy
+   * the file as-is. Keep the one of a page that is removed, to give it back as
+   * `addedPageEntries` if the page returns. Never rejects.
+   */
+  comicInfoEntries(): Promise<ReadonlyMap<string, string>>;
 }
 
 /** The options of a write that decide which pages there are and their names. */
@@ -97,6 +114,12 @@ export interface WriteWalkthroughOptions {
    * or belongs to a page of this CBZ.
    */
   addedPages?: ReadonlyMap<string, Blob>;
+  /**
+   * The `<Page>` elements that `addedPages` get in `ComicInfo.xml`, by path, as
+   * from `comicInfoEntries`. Their `Image` is updated. Without one, a page gets
+   * a plain entry if all other pages have one.
+   */
+  addedPageEntries?: ReadonlyMap<string, string>;
   /**
    * Pages of this CBZ to leave out of the copy, by path. Their images are lost
    * in it. If the walkthrough lists one, it is kept there as a missing file.
@@ -229,6 +252,9 @@ export async function openWritableCbz(
     }
     output = renamePages(output, renames);
     const json = new TextEncoder().encode(serializeWalkthrough(output));
+    const comicInfos = options.pageOrder
+      ? await updatedComicInfos(options.pageOrder, options.addedPageEntries)
+      : new Map<string, Uint8Array>();
 
     try {
       const writer = new ZipWriter(new BlobWriter("application/zip"), {
@@ -239,6 +265,7 @@ export async function openWritableCbz(
           lastOffsetByName.get(entry.filename) === entry.offset &&
           !renames.has(entry.filename) &&
           !removed.has(entry.filename) &&
+          !comicInfos.has(entry.filename) &&
           (entry.directory || !isWalkthroughPath(entry.filename)),
         readerOptions: { useWebWorkers: false },
       });
@@ -257,12 +284,76 @@ export async function openWritableCbz(
           useWebWorkers: false,
         });
       }
+      for (const [path, xml] of comicInfos) {
+        await writer.add(path, new Uint8ArrayReader(xml), {
+          useWebWorkers: false,
+        });
+      }
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {
         useWebWorkers: false,
       });
       return await writer.close(comment);
     } catch (cause) {
       throw new CbzError("write-failed", "Could not write the CBZ", { cause });
+    }
+  }
+
+  /**
+   * The new contents of every root `ComicInfo.xml` that has to change to fit
+   * `pageOrder`, by path. One that can't be read or updated is left out, so it
+   * is copied as it is: it must never fail a save.
+   */
+  async function updatedComicInfos(
+    pageOrder: readonly string[],
+    addedPageEntries?: ReadonlyMap<string, string>,
+  ): Promise<Map<string, Uint8Array>> {
+    const updated = new Map<string, Uint8Array>();
+    const oldOrder = cbz.pages.map((page) => page.path);
+    if (
+      oldOrder.length === pageOrder.length &&
+      oldOrder.every((path, i) => path === pageOrder[i])
+    ) {
+      return updated;
+    }
+    await eachComicInfo((path, xml) => {
+      const text = updateComicInfo(xml, oldOrder, pageOrder, addedPageEntries);
+      if (text !== undefined) updated.set(path, new TextEncoder().encode(text));
+    });
+    return updated;
+  }
+
+  async function readComicInfoEntries(): Promise<ReadonlyMap<string, string>> {
+    const found = new Map<string, string>();
+    const pages = cbz.pages.map((page) => page.path);
+    await eachComicInfo((_, xml) => {
+      for (const [page, entry] of comicInfoEntries(xml, pages)) {
+        found.set(page, entry);
+      }
+    });
+    return found;
+  }
+
+  /**
+   * Call `use` with the text of every root `ComicInfo.xml` whose page positions
+   * can be trusted. Skips one that can't be read, or for which `use` throws.
+   */
+  async function eachComicInfo(use: (path: string, xml: string) => void) {
+    if ([...filesByPath.keys()].some(isUnlistedImage)) return;
+    for (const [path, entry] of filesByPath) {
+      if (!isComicInfoPath(path)) continue;
+      try {
+        const chunks = await readEntry(entry);
+        const bytes = await new Blob(chunks as BlobPart[]).arrayBuffer();
+        // Strict, and keeping a byte order mark, so that encoding the text
+        // again gives the same bytes. Throws for other encodings.
+        const decoder = new TextDecoder("utf-8", {
+          fatal: true,
+          ignoreBOM: true,
+        });
+        use(path, decoder.decode(bytes));
+      } catch {
+        // Left as it is.
+      }
     }
   }
 
@@ -288,7 +379,12 @@ export async function openWritableCbz(
     }
   }
 
-  return { ...cbz, writeWalkthrough, pageRenames };
+  return {
+    ...cbz,
+    writeWalkthrough,
+    pageRenames,
+    comicInfoEntries: readComicInfoEntries,
+  };
 }
 
 /** Copy an entry's stored bytes and metadata under another name. */

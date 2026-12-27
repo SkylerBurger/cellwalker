@@ -782,6 +782,146 @@ describe("writeWalkthrough", () => {
     });
   });
 
+  describe("ComicInfo.xml", () => {
+    const image = new Blob([new Uint8Array([1, 2, 3, 4])]);
+    /** With an entry per page: its key, or null for a plain one. */
+    const xml = (...keys: (string | null)[]) =>
+      `<ComicInfo><Title>Zoé</Title><PageCount>${keys.length}</PageCount><Pages>` +
+      keys
+        .map((key, i) => `<Page Image="${i}"${key ? ` Key="${key}"` : ""}/>`)
+        .join("") +
+      "</Pages></ComicInfo>";
+    const original = xml("1", "2", "3");
+
+    const book = (data: string | Uint8Array, path = "ComicInfo.xml") =>
+      makeCbz([
+        { path: "001.jpg", data: new Uint8Array([1]) },
+        { path: "002.jpg", data: new Uint8Array([2]) },
+        { path: "003.jpg", data: new Uint8Array([3]) },
+        { path, data },
+      ]);
+
+    async function save(source: Blob, options?: WriteWalkthroughOptions) {
+      const cbz = await openWritableCbz(source);
+      const out = await cbz.writeWalkthrough(listing("001.jpg"), options);
+      await cbz.close();
+      return rawEntries(out);
+    }
+
+    const reorder = { pageOrder: ["003.jpg", "001.jpg", "002.jpg"] };
+
+    test.each<[string, WriteWalkthroughOptions, string]>([
+      ["a reorder", reorder, xml("3", "1", "2")],
+      [
+        "an insert",
+        {
+          pageOrder: ["001.jpg", "001a.png", "002.jpg", "003.jpg"],
+          addedPages: new Map([["001a.png", image]]),
+        },
+        xml("1", null, "2", "3"),
+      ],
+      [
+        "deleting the last page, which renames nothing",
+        { pageOrder: ["001.jpg", "002.jpg"], removedPages: ["003.jpg"] },
+        xml("1", "2"),
+      ],
+      [
+        "a reorder, an insert and a delete at once",
+        {
+          pageOrder: ["003.jpg", "001a.png", "001.jpg"],
+          addedPages: new Map([["001a.png", image]]),
+          removedPages: ["002.jpg"],
+        },
+        xml("3", null, "1"),
+      ],
+    ])("is updated after %s", async (_, options, expected) => {
+      const { names, map } = await save(await book(original), options);
+      expect(names.filter((name) => name === "ComicInfo.xml")).toHaveLength(1);
+      expect(new TextDecoder().decode(map.get("ComicInfo.xml")!.data)).toBe(
+        expected,
+      );
+    });
+
+    test("is updated whatever the case of its name", async () => {
+      const { map } = await save(
+        await book(original, "comicinfo.XML"),
+        reorder,
+      );
+      expect(new TextDecoder().decode(map.get("comicinfo.XML")!.data)).toBe(
+        xml("3", "1", "2"),
+      );
+    });
+
+    test.each<[string, WriteWalkthroughOptions | undefined]>([
+      ["no page order", undefined],
+      ["the current order", { pageOrder: ["001.jpg", "002.jpg", "003.jpg"] }],
+    ])("is copied raw with %s", async (_, options) => {
+      const source = await book(original);
+      const { map } = await save(source, options);
+      expect(map.get("ComicInfo.xml")).toEqual(
+        (await rawEntries(source)).map.get("ComicInfo.xml"),
+      );
+    });
+
+    const utf16 = new Uint8Array(new Uint16Array([0xfeff, 0x3c, 0x61]).buffer);
+    test.each<[string, string | Uint8Array, string]>([
+      ["malformed", original.slice(0, -3), "ComicInfo.xml"],
+      ["not UTF-8", utf16, "ComicInfo.xml"],
+      ["nested", original, "extras/ComicInfo.xml"],
+    ])("is copied raw when %s", async (_, data, path) => {
+      const source = await book(data, path);
+      const { map } = await save(source, reorder);
+      expect(map.get(path)).toEqual((await rawEntries(source)).map.get(path));
+    });
+
+    test("is copied raw if the CBZ has images that are not pages", async () => {
+      const source = await makeCbz([
+        { path: "000.bmp", data: "BM" },
+        { path: "001.jpg", data: new Uint8Array([1]) },
+        { path: "002.jpg", data: new Uint8Array([2]) },
+        { path: "003.jpg", data: new Uint8Array([3]) },
+        { path: "ComicInfo.xml", data: original },
+      ]);
+      const { map } = await save(source, reorder);
+      expect(map.get("ComicInfo.xml")).toEqual(
+        (await rawEntries(source)).map.get("ComicInfo.xml"),
+      );
+    });
+
+    test("gets a removed page's entry back with the page", async () => {
+      const cbz = await openWritableCbz(await book(original));
+      const entries = await cbz.comicInfoEntries();
+      expect(entries.get("002.jpg")).toBe('<Page Image="1" Key="2"/>');
+      const without = await cbz.writeWalkthrough(listing("001.jpg"), {
+        pageOrder: ["001.jpg", "003.jpg"],
+        removedPages: ["002.jpg"],
+      });
+      const { map } = await save(without, {
+        pageOrder: ["001.jpg", "002.jpg", "003.jpg"],
+        addedPages: new Map([["002.jpg", image]]),
+        addedPageEntries: entries,
+      });
+      expect(new TextDecoder().decode(map.get("ComicInfo.xml")!.data)).toBe(
+        original,
+      );
+      await cbz.close();
+    });
+
+    test("does not fail the save when it can't be read", async () => {
+      const source = await encryptEntry(await book(original), "ComicInfo.xml");
+      const cbz = await openWritableCbz(source);
+      const out = await cbz.writeWalkthrough(listing("001.jpg"), reorder);
+      const reader = new ZipReader(new BlobReader(out), {
+        useWebWorkers: false,
+      });
+      const entries = await reader.getEntries();
+      const entry = entries.find((e) => e.filename === "ComicInfo.xml");
+      expect(entry?.encrypted).toBe(true);
+      await reader.close();
+      await cbz.close();
+    });
+  });
+
   describe("duplicated filenames", () => {
     async function duplicated() {
       const first = new Uint8Array(3000).fill(1);
