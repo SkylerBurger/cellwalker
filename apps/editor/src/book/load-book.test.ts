@@ -295,7 +295,7 @@ describe("loadBook with a walkthrough", () => {
       png("1.png"),
       { path: "walkthrough.json", data: "{ not json" },
     ]);
-    expect(book.walkthroughSource).toBe("new");
+    expect(book.walkthroughSource).toBe("replaced");
     expect(book.walkthrough.views).toHaveLength(1);
     expect(book.notices).toEqual([
       "The walkthrough in this file can't be used (it is not a valid walkthrough). A new one was started, and saving will replace the old one.",
@@ -316,7 +316,7 @@ describe("loadBook with a walkthrough", () => {
         }),
       },
     ]);
-    expect(book.walkthroughSource).toBe("new");
+    expect(book.walkthroughSource).toBe("replaced");
     expect(book.notices[0]).toMatch(
       /newer version of the format.*newer version of this app/,
     );
@@ -335,7 +335,7 @@ describe("loadBook with a walkthrough", () => {
       openCbz: async () => real,
       decodeSize: noDecode,
     });
-    expect(book.walkthroughSource).toBe("new");
+    expect(book.walkthroughSource).toBe("replaced");
     expect(book.notices[0]).toMatch(/it is too large/);
     await real.close();
   });

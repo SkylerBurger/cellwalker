@@ -40,8 +40,11 @@ export interface LoadedBook {
   /** Actual pixel sizes by page path. Pages whose size is unknown are absent. */
   sizes: ReadonlyMap<string, PageSize>;
   walkthrough: Walkthrough;
-  /** "archive" if `walkthrough` was read from the file, "new" if it was created. */
-  walkthroughSource: "archive" | "new";
+  /**
+   * "archive" if `walkthrough` was read from the file. Otherwise it was created:
+   * "new" if the file had none, "replaced" if the one it had can't be used.
+   */
+  walkthroughSource: "archive" | "new" | "replaced";
   /** User-facing notes about what was found while opening. */
   notices: string[];
 }
@@ -244,7 +247,7 @@ export async function loadBook(
     } else {
       const created = newWalkthrough(pages, report);
       walkthrough = created.walkthrough;
-      walkthroughSource = "new";
+      walkthroughSource = existing.kind === "unusable" ? "replaced" : "new";
       notices = [
         ...(existing.kind === "unusable"
           ? [unusableWalkthroughNotice(existing.reason)]
