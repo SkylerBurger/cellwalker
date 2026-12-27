@@ -1,10 +1,12 @@
 import {
   memo,
   useCallback,
-  useContext,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -15,13 +17,11 @@ import {
 import { editorStore, useEditor } from "../state/app-store.js";
 import { viewLabel } from "../state/view-text.js";
 import { focusCanvas } from "./canvas-focus.js";
-import { gridKeyTarget } from "./grid-keys.js";
+import { gridKeyScroll, gridKeyTarget } from "./grid-keys.js";
 import { Modal } from "./Modal.js";
 import { PageNames, Thumb } from "./Thumb.js";
-import {
-  ThumbnailSourceContext,
-  VisibilityContext,
-} from "./thumbnail-hooks.js";
+import { swallowSecondClick } from "./second-click.js";
+import { VisibilityContext } from "./thumbnail-hooks.js";
 import { useStripItems } from "./use-strip-items.js";
 import { createVisibilityHub } from "./visibility.js";
 
@@ -37,7 +37,7 @@ const ViewTile = memo(function ViewTile({
   selected: boolean;
   /** Whether Tab reaches it: one tile at a time, moved by the arrow keys. */
   tabStop: boolean;
-  onPick(viewIndex: number): void;
+  onPick(viewIndex: number, event: MouseEvent): void;
 }) {
   return (
     <li className="grid-item">
@@ -49,7 +49,7 @@ const ViewTile = memo(function ViewTile({
         tabIndex={tabStop ? 0 : -1}
         data-view-index={item.viewIndex}
         data-autofocus={selected ? true : undefined}
-        onClick={() => onPick(item.viewIndex)}
+        onClick={(event) => onPick(item.viewIndex, event)}
       >
         <span className="grid-pages">
           {/* A view can list the same page twice. */}
@@ -94,28 +94,48 @@ function PageGrid() {
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
 
-  const onPick = useCallback((viewIndex: number) => {
+  const onPick = useCallback((viewIndex: number, event: MouseEvent) => {
+    // Zero if a key did it.
+    if (event.detail > 0) swallowSecondClick(event);
     editorStore.getState().selectView(viewIndex);
     close();
     // The canvas can't take focus until the dialog is gone.
     requestAnimationFrame(focusCanvas);
   }, []);
 
+  const listRef = useRef<HTMLOListElement>(null);
+  // A save can rename the pages, which makes the tiles anew and drops focus.
+  useLayoutEffect(() => {
+    if (document.activeElement !== document.body) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-view-index="${active}"]`)
+      ?.focus({ preventScroll: true });
+  }, [items, active]);
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       return;
     const list = event.currentTarget;
     const tiles = [...list.querySelectorAll<HTMLElement>(".grid-tile")];
-    const target = gridKeyTarget({
+    const view = list.parentElement;
+    if (!view) return;
+    const input = {
       key: event.key,
       current: tiles.findIndex((tile) => tile === document.activeElement),
       tiles: tiles.map((tile) => tile.getBoundingClientRect()),
-      viewHeight: list.parentElement?.clientHeight ?? 0,
-      rtl: rtl === true,
-    });
+      viewHeight: view.clientHeight,
+    };
+    const target = gridKeyTarget({ ...input, rtl: rtl === true });
     const tile = target === null ? undefined : tiles[target];
-    if (!tile) return;
+    if (target === null || !tile) return;
     event.preventDefault();
+    const viewTop = view.getBoundingClientRect().top;
+    const by = gridKeyScroll({ ...input, target, viewTop });
+    if (by !== null) {
+      // Not Infinity itself: scrolling treats that as zero.
+      view.scrollTop += Math.max(-1e7, Math.min(by, 1e7));
+      return;
+    }
     setActive(Number(tile.dataset.viewIndex));
     tile.focus({ preventScroll: true });
     tile.scrollIntoView({ block: "nearest" });
@@ -125,6 +145,7 @@ function PageGrid() {
     <VisibilityContext.Provider value={hub}>
       <div ref={(element) => hub.setRoot(element)} className="grid-scroll">
         <ol
+          ref={listRef}
           className={rtl ? "grid-list grid-rtl" : "grid-list"}
           onKeyDown={onKeyDown}
         >
@@ -150,8 +171,7 @@ function PageGrid() {
 /** Large thumbnails of the whole book, to find a page by eye. Shown while `gridOpen` is set. */
 export function PageGridDialog() {
   const open = useEditor((s) => s.gridOpen);
-  const source = useContext(ThumbnailSourceContext);
-  if (!open || !source) return null;
+  if (!open) return null;
   return createPortal(
     <Modal
       title="Find a page"
@@ -159,7 +179,7 @@ export function PageGridDialog() {
       onCancel={close}
       returnFocus
     >
-      <PageGrid key={source.id} />
+      <PageGrid />
       <div className="modal-actions">
         <button type="button" className="button" onClick={close}>
           Close

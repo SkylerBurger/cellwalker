@@ -136,7 +136,7 @@ export interface EditorState {
   future: HistoryEntry[];
   /** True while the preview overlay is open. Reset when a document is replaced. */
   previewOpen: boolean;
-  /** True while the thumbnail grid is open. Reset when a document is replaced. */
+  /** True while the thumbnail grid is open. Reset by another document, not by a save. */
   gridOpen: boolean;
   /** True while the shortcut help dialog is open. */
   helpOpen: boolean;
@@ -762,7 +762,6 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         fingerprint: s.fingerprint === null ? null : newFingerprint,
         pendingDraft,
         previewOpen: false,
-        gridOpen: false,
         saving: false,
       });
       void importCheck.then(() => book.cbz.close()).catch(() => undefined);

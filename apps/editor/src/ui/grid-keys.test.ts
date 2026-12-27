@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gridKeyTarget, type TileBox } from "./grid-keys.js";
+import { gridKeyScroll, gridKeyTarget, type TileBox } from "./grid-keys.js";
 
 /** Rows of tiles 100 high, 120 apart, from each tile's left edge and width. */
 const layout = (...rows: [left: number, width: number][][]): TileBox[] =>
@@ -95,5 +95,45 @@ describe("gridKeyTarget", () => {
     expect(move("Enter", 0, even)).toBeNull();
     expect(move("a", 0, even)).toBeNull();
     expect(move("Home", 0, [])).toBeNull();
+  });
+});
+
+describe("gridKeyScroll", () => {
+  // Two rows, then a gap of pages that can't be picked, then another row.
+  const tiles = [0, 120, 2000].map((top) => ({
+    left: 0,
+    top,
+    width: 80,
+    height: 100,
+  }));
+  const scroll = (key: string, current: number, target: number, viewTop = 0) =>
+    gridKeyScroll({ key, current, target, tiles, viewTop, viewHeight: 340 });
+
+  it("moves to a tile that is close", () => {
+    expect(scroll("ArrowDown", 0, 1)).toBeNull();
+    expect(scroll("PageUp", 1, 0, 120)).toBeNull();
+    expect(scroll("ArrowRight", 1, 2)).toBeNull();
+    expect(scroll("End", 0, 2)).toBeNull();
+  });
+
+  it("scrolls when there is no further tile", () => {
+    expect(scroll("ArrowDown", 2, 2, 1900)).toBe(100);
+    expect(scroll("PageDown", 2, 2, 1900)).toBe(340);
+    expect(scroll("ArrowUp", 0, 0)).toBe(-100);
+    expect(scroll("PageUp", 0, 0)).toBe(-340);
+    expect(scroll("End", 2, 2)).toBe(Infinity);
+    expect(scroll("Home", 0, 0)).toBe(-Infinity);
+  });
+
+  it("scrolls through a long gap, then moves once the tile is near", () => {
+    expect(scroll("ArrowDown", 1, 2)).toBe(100);
+    expect(scroll("ArrowDown", 1, 2, 1500)).toBeNull();
+    expect(scroll("ArrowUp", 2, 1, 1900)).toBe(-100);
+    expect(scroll("ArrowUp", 2, 1, 400)).toBeNull();
+  });
+
+  it("does not scroll sideways at an edge", () => {
+    expect(scroll("ArrowRight", 2, 2)).toBeNull();
+    expect(scroll("ArrowLeft", 0, 0)).toBeNull();
   });
 });

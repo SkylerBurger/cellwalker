@@ -89,3 +89,40 @@ export function gridKeyTarget({
   }
   return best;
 }
+
+/**
+ * How far a key scrolls the grid instead of moving to `target`, or null if it
+ * should move. Pages that can't be picked are only seen this way: past the
+ * first or last tile, or in a gap too long to jump over. Infinite for an end.
+ */
+export function gridKeyScroll({
+  key,
+  current,
+  target,
+  tiles,
+  viewTop,
+  viewHeight,
+}: Pick<GridKeyInput, "key" | "current" | "tiles" | "viewHeight"> & {
+  /** From `gridKeyTarget`. */
+  target: number;
+  /** The top of the visible part, in the tiles' coordinates. */
+  viewTop: number;
+}): number | null {
+  const tile = tiles[target];
+  if (!tile) return null;
+  if (key === "Home") return target === current ? -Infinity : null;
+  if (key === "End") return target === current ? Infinity : null;
+  const page = key === "PageUp" || key === "PageDown";
+  if (!page && key !== "ArrowUp" && key !== "ArrowDown") return null;
+
+  const up = key === "ArrowUp" || key === "PageUp";
+  /** How much of the way to the tile is out of sight. */
+  const beyond = up
+    ? viewTop - tile.top
+    : tile.top + tile.height - (viewTop + viewHeight);
+  if (target !== current && beyond <= Math.max(viewHeight, 2 * tile.height)) {
+    return null;
+  }
+  const step = page ? viewHeight : tile.height;
+  return up ? -step : step;
+}
