@@ -46,7 +46,14 @@
         </svg>
         <span id="mode-label"></span>
       </button>
-      <span id="position"></span>
+      <button
+        id="position"
+        type="button"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="G"
+        title="Go to page (G)"
+        hidden
+      ></button>
       <button
         id="settings-button"
         type="button"
@@ -118,6 +125,25 @@
       <form method="dialog">
         <button id="reset-zones" type="button">Reset to default</button>
         <button>Done</button>
+      </form>
+    </dialog>
+    <dialog id="page-jump" aria-labelledby="page-jump-title">
+      <h2 id="page-jump-title">Go to page</h2>
+      <form method="dialog">
+        <p>
+          <input
+            type="text"
+            inputmode="numeric"
+            enterkeyhint="go"
+            autocomplete="off"
+            aria-labelledby="page-jump-title"
+            aria-describedby="page-jump-count page-jump-error"
+          />
+          <output id="page-jump-count"></output>
+        </p>
+        <p id="page-jump-error" role="alert"></p>
+        <button type="button">Cancel</button>
+        <button>Go</button>
       </form>
     </dialog>
     <main id="empty-state">

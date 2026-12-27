@@ -11,6 +11,7 @@ import {
   pageLanding,
   mapSliceCamera,
   pageSliceStep,
+  pageStep,
   stepLanding,
   stepPage,
   suggestPageMode,
@@ -143,15 +144,30 @@ const DEFAULT_MODE_SWITCH_MS = 400;
 
 /**
  * A move asked of the reader during an animated exit from guided mode. A
- * goTo index is a guided step index, translated to a page when replayed.
+ * goTo index is a guided step index, translated to a page when replayed; a
+ * goToPage index is a page already.
  */
 type BufferedMove =
-  { type: "next" } | { type: "prev" } | { type: "goTo"; index: number };
+  | { type: "next" }
+  | { type: "prev" }
+  | { type: "goTo"; index: number }
+  | { type: "goToPage"; index: number };
 
 /** An animated guided-to-page switch waiting for the camera to arrive. */
 interface Exit {
   /** Moves asked meanwhile, to apply to the page player once it exists. */
   moves: BufferedMove[];
+}
+
+/** A mode switch in progress. */
+interface Switching {
+  token: number;
+  mode: ReaderMode;
+  /**
+   * The page asked of `goToPage` while a switch to page mode waits for a page
+   * size, to land on instead of the step's page. Null if none was.
+   */
+  page: number | null;
 }
 
 function switchMs(value: number): number {
@@ -289,7 +305,7 @@ export class Reader {
    * the token is current, so anything that supersedes or stops the switch
    * (which all bump `switchCount`) ends it without a reset of its own.
    */
-  private switching: { token: number; mode: ReaderMode } | null = null;
+  private switching: Switching | null = null;
   private destroyed = false;
 
   constructor(options: ReaderOptions) {
@@ -357,6 +373,30 @@ export class Reader {
     return this.stepCountValue;
   }
 
+  /** How many pages the open book has, in either mode; 0 when there is none. */
+  get pageCount(): number {
+    return this.modeValue === null ? 0 : this.open!.files.length;
+  }
+
+  /**
+   * The page the reader is at or heading for, as an index into the book's
+   * pages, in either mode. Null when there is none.
+   */
+  get pageIndex(): number | null {
+    const { open, place } = this;
+    if (!open || this.modeValue === null) return null;
+    const asked = this.waitingSwitch?.page ?? null;
+    if (asked !== null) return asked;
+    const step = open.steps[place];
+    const index =
+      this.modeValue === "page"
+        ? place
+        : step
+          ? open.files.indexOf(stepPage(step))
+          : -1;
+    return index in open.files ? index : null;
+  }
+
   get readingDirection(): ReadingDirection {
     return this.modeValue === null ? "ltr" : this.open!.direction;
   }
@@ -415,14 +455,14 @@ export class Reader {
     }
     if (mode === "guided" && open.steps.length === 0) return;
     const token = ++this.switchCount;
-    const switching = { token, mode };
+    const switching: Switching = { token, mode, page: null };
     this.switching = switching;
     const live = (): boolean =>
       !this.destroyed && this.open === open && this.switchCount === token;
     try {
       await this.delivering((out) =>
         mode === "page"
-          ? this.switchToPage(open, live, out)
+          ? this.switchToPage(open, switching, live, out)
           : this.switchToGuided(open, out),
       );
     } finally {
@@ -508,7 +548,7 @@ export class Reader {
    */
   next(): void {
     if (this.exiting) this.exiting.moves.push({ type: "next" });
-    else {
+    else if (!this.turnAskedPage(1)) {
       this.player?.next();
       this.aimSizes();
     }
@@ -516,7 +556,7 @@ export class Reader {
 
   prev(): void {
     if (this.exiting) this.exiting.moves.push({ type: "prev" });
-    else {
+    else if (!this.turnAskedPage(-1)) {
       this.player?.previous();
       this.aimSizes();
     }
@@ -540,8 +580,42 @@ export class Reader {
       this.exiting.moves.push({ type: "goTo", index: stepIndex });
     } else {
       this.player?.goTo(stepIndex);
+      const waiting = this.waitingSwitch;
+      if (waiting) waiting.page = null;
       this.aimSizes();
     }
+  }
+
+  /**
+   * Goes to a page of the book, in either mode. In guided mode that is the
+   * page's first step. Returns false, and stays, if guided mode never shows the
+   * page, or with no open book. During a switch to page mode the page is shown
+   * when the switch ends.
+   * @throws RangeError if `pageIndex` is not a page index of the open book.
+   */
+  goToPage(pageIndex: number): boolean {
+    const { open } = this;
+    if (!open || this.modeValue === null) return false;
+    if (!(pageIndex in open.files)) {
+      throw new RangeError("index is not a page index");
+    }
+    if (this.exiting) {
+      this.exiting.moves.push({ type: "goToPage", index: pageIndex });
+      return true;
+    }
+    const waiting = this.waitingSwitch;
+    if (waiting) {
+      waiting.page = pageIndex;
+      this.aimSizes();
+      return true;
+    }
+    const index =
+      this.modeValue === "page"
+        ? pageIndex
+        : pageStep(open.files[pageIndex]!, open.steps);
+    if (index === null) return false;
+    this.goTo(index);
+    return true;
   }
 
   /** As `Player.restingTransform`. Null with no player. */
@@ -642,6 +716,27 @@ export class Reader {
   /** Where the reader is heading: the step it waits for, else the one shown. */
   private get place(): number {
     return this.player?.target ?? this.startIndex;
+  }
+
+  /** The switch to page mode waiting for a page size, before it animates. */
+  private get waitingSwitch(): Switching | null {
+    return this.modeValue === "guided" &&
+      this.targetMode === "page" &&
+      !this.exiting
+      ? this.switching
+      : null;
+  }
+
+  /**
+   * Turns the page that a waiting switch was asked to land on. False if there
+   * is none: the move is the player's then.
+   */
+  private turnAskedPage(by: 1 | -1): boolean {
+    const waiting = this.waitingSwitch;
+    if (!waiting || waiting.page === null) return false;
+    waiting.page = Math.max(0, Math.min(waiting.page + by, this.pageCount - 1));
+    this.aimSizes();
+    return true;
   }
 
   private get renderer(): HoldingRenderer {
@@ -808,28 +903,34 @@ export class Reader {
 
   private async switchToPage(
     open: OpenBook,
+    switching: Switching,
     live: () => boolean,
     out: Delivery,
   ): Promise<void> {
     const failed = (i: number): boolean =>
       open.sizer.state(i).status === "failed";
-    /** The page to show for guided step `step`, passing over failed ones. */
+    /** The page to show for `page`, passing over failed ones. */
+    const usable = (page: string): number | null =>
+      pageLanding(page, open.files, (i) => !failed(i));
     const landing = (step: number): number | null =>
-      pageLanding(stepPage(open.steps[step]!), open.files, (i) => !failed(i));
+      usable(stepPage(open.steps[step]!));
     open.measuring = true;
     let step: number;
+    let wanted: number | null;
     let index: number | null;
     for (;;) {
       // Decided anew after each wait: the reader may have moved meanwhile.
       // There is always one wait, so a request made right after this one can
       // still stop the switch.
       step = this.place;
-      index = landing(step);
+      wanted = switching.page;
+      index = wanted === null ? landing(step) : usable(open.files[wanted]!);
       await (index === null ? Promise.resolve() : this.sizeOf(open, index));
       if (!live()) return;
-      if (this.place === step && (index === null || !failed(index))) break;
+      if (this.place !== step || switching.page !== wanted) continue;
+      if (index === null || !failed(index)) break;
     }
-    const asked = open.files.indexOf(stepPage(open.steps[step]!));
+    const asked = wanted ?? open.files.indexOf(stepPage(open.steps[step]!));
     const passed = asked === index ? undefined : open.sizer.state(asked);
     const reportPassed = (): void => {
       if (passed?.status !== "failed") return;
@@ -842,7 +943,8 @@ export class Reader {
       return;
     }
     const page = open.files[index]!;
-    open.departure = { step, page };
+    // On a page asked for, the step left behind is not the place to resume.
+    open.departure = wanted === null ? { step, page } : undefined;
     const exit = await this.animateExit(open, page, live);
     if (exit === false) return;
     // With an animation, the mode event comes at the swap, when the camera has
@@ -858,7 +960,9 @@ export class Reader {
         // Each move on its own, so a throwing callback keeps the rest.
         if (move.type === "next") out.run(() => player.next());
         else if (move.type === "prev") out.run(() => player.previous());
-        else {
+        else if (move.type === "goToPage") {
+          out.run(() => player.goTo(move.index));
+        } else {
           // The host still counted guided steps when this was asked, so it
           // lands on that step's page, as the switch itself does.
           const to = landing(move.index);
@@ -987,15 +1091,7 @@ export class Reader {
   private aimSizes(): void {
     const { open } = this;
     if (!open?.measuring || this.modeValue === null) return;
-    const { place } = this;
-    const step = open.steps[place];
-    const index =
-      this.modeValue === "page"
-        ? place
-        : step
-          ? open.files.indexOf(stepPage(step))
-          : -1;
-    open.sizer.aim(Math.max(index, 0));
+    open.sizer.aim(this.pageIndex ?? 0);
   }
 
   /**

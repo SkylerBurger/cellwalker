@@ -8,10 +8,10 @@ import path from "node:path";
 import url from "node:url";
 import zlib from "node:zlib";
 
-// 60 KB gzip (60,000 bytes), set in CW-48: the bundle measured 56.5 KB, plus
-// about 3 KB of headroom for small features. A big jump usually means the ZIP
+// 62 KB gzip (62,000 bytes), raised from 60 KB in CW-104 for the "Go to page"
+// dialog, plus a little headroom for small features. A big jump usually means the ZIP
 // writer (`openWritableCbz`) or full `zod` got into the viewer.
-export const BUDGET_BYTES = 60_000;
+export const BUDGET_BYTES = 62_000;
 
 export interface FileSize {
   file: string;

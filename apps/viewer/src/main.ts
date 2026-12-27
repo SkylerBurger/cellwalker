@@ -3,6 +3,7 @@ import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
 import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
+import { setUpPageJump } from "./page-jump.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
 import { findSavedStart } from "./saved-start.js";
@@ -40,6 +41,7 @@ const cover = createCover(el<HTMLImageElement>("cover"), slideSplashOff);
 const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 const settings = el<HTMLDialogElement>("settings");
+const pageJump = el<HTMLDialogElement>("page-jump");
 
 let messageTimer: ReturnType<typeof setTimeout> | undefined;
 function showMessage(text: string, tone: "info" | "error" = "info"): void {
@@ -106,6 +108,16 @@ function firstPageSettled(): void {
   cover.finish(uncover, hideLoading);
 }
 
+/**
+ * Counts pages in guided mode too, as "Go to page" does. Hidden until something
+ * is shown, as there is then no page to go from either.
+ */
+function showPosition(): void {
+  const page = reader.index === null ? null : reader.pageIndex;
+  position.textContent = formatPosition(page, reader.pageCount);
+  position.hidden = position.textContent === "";
+}
+
 function updateToolbar(): void {
   // The toggle follows where the reader is heading, so it can reverse a switch.
   const mode = reader.targetMode;
@@ -116,7 +128,7 @@ function updateToolbar(): void {
     pageIcon.toggleAttribute("hidden", otherMode(mode) !== "page");
     guidedIcon.toggleAttribute("hidden", otherMode(mode) !== "guided");
   }
-  position.textContent = formatPosition(reader.index, reader.stepCount);
+  showPosition();
 }
 
 /** Never throws, so a rejected `Reader.load` or `setMode` is not ours. */
@@ -147,7 +159,7 @@ function handleEvent(event: ReaderEvent): void {
       updateToolbar();
       break;
     case "position":
-      position.textContent = formatPosition(event.index, event.stepCount);
+      showPosition();
       if (reader.mode !== null) {
         saver.record({ mode: reader.mode, index: event.index });
       }
@@ -224,8 +236,9 @@ const open = createBookOpener<Cbz>({
  */
 async function openWithSplash(file: File): Promise<boolean> {
   pendingOpens++;
-  // It would cover the splash: a file can be dropped or launched over it.
+  // They would cover the splash: a file can be dropped or launched over them.
   settings.close();
+  pageJump.close();
   showLoading();
   try {
     return await open(file);
@@ -243,15 +256,16 @@ new ResizeObserver(resize).observe(canvas);
 window.addEventListener("resize", resize);
 resize();
 
-// The splash hides the page, so keys must not turn it. Nor behind the settings,
-// where focus can be on the body (the dialog handles keys inside it). Capturing
-// on the window comes before the reader's own listener on the document.
+// The splash hides the page, so keys must not turn it. Nor behind a dialog,
+// where focus can be on the body (each dialog handles the keys inside it).
+// Capturing on the window comes before the reader's own listener on the
+// document.
 window.addEventListener(
   "keydown",
   (event) => {
-    const behindSettings =
-      settings.open && !settings.contains(event.target as Node);
-    if (!loadingState.hidden || behindSettings) event.stopPropagation();
+    const dialog = document.querySelector("dialog[open]");
+    const behindDialog = dialog && !dialog.contains(event.target as Node);
+    if (!loadingState.hidden || behindDialog) event.stopPropagation();
   },
   { capture: true },
 );
@@ -262,6 +276,14 @@ setUpTapZoneSettings(settings, tapZones, (changed) => {
   saveTapZones(storage, changed);
 });
 el("settings-button").addEventListener("click", () => settings.showModal());
+
+const openPageJump = setUpPageJump(pageJump, position, reader);
+document.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (event.key.toLowerCase() !== "g" || position.hidden) return;
+  event.preventDefault(); // Else the G is typed into the field.
+  openPageJump();
+});
 
 attachInput(canvas, reader, {
   // Asked at every tap, so a change works at once.
