@@ -2,7 +2,16 @@ import react from "@vitejs/plugin-react";
 import { defaultClientConditions, defineConfig } from "vite";
 import { VitePWA, type ManifestOptions } from "vite-plugin-pwa";
 
-const manifest: Partial<ManifestOptions> = {
+/** Manifest members the plugin's types do not know about yet. */
+type Manifest = Partial<ManifestOptions> & {
+  file_handlers: {
+    action: string;
+    accept: Record<string, string[]>;
+  }[];
+  launch_handler: { client_mode: string };
+};
+
+const manifest: Manifest = {
   name: "cellwalker editor",
   short_name: "cw editor",
   description: "Add guided walkthroughs to comics",
@@ -23,6 +32,13 @@ const manifest: Partial<ManifestOptions> = {
     },
     { src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
   ],
+  file_handlers: [
+    {
+      action: "./",
+      accept: { "application/vnd.comicbook+zip": [".cbz"] },
+    },
+  ],
+  launch_handler: { client_mode: "focus-existing" },
 };
 
 export default defineConfig({
