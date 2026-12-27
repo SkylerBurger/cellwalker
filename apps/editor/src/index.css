@@ -799,26 +799,64 @@ h1 {
   pointer-events: none;
 }
 
-.cell-list {
+.side-panel {
   flex: none;
-  width: 14rem;
+  width: 17rem;
   display: flex;
   flex-direction: column;
   min-height: 0;
   border-left: 1px solid var(--border);
 }
 
-.cell-list-header {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.9rem;
+.tab-list {
+  flex: none;
+  display: flex;
   border-bottom: 1px solid var(--border);
 }
 
-.cell-list-count {
+.tab {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-count {
   margin-left: 0.25rem;
   font-weight: 400;
   opacity: 0.7;
+}
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Inside the edge, so the panel and window do not cut the outline off. */
+.tab:focus-visible,
+.tab-panel:focus-visible {
+  outline-offset: -3px;
+}
+
+.cell-list {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .cell-list-empty {

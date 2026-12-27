@@ -3,9 +3,9 @@ import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { BookHeader } from "./ui/BookHeader.js";
-import { CellList } from "./ui/CellList.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
+import { SidePanel } from "./ui/SidePanel.js";
 import { ViewControls } from "./ui/ViewControls.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
@@ -36,7 +36,7 @@ export function App() {
               <ViewControls />
               <WorkspaceCanvas />
             </div>
-            <CellList />
+            <SidePanel />
           </main>
         </>
       ) : (

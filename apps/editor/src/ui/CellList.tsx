@@ -93,10 +93,8 @@ export function CellList() {
   if (!walkthrough) return null;
 
   return (
-    <aside className="cell-list" aria-label="Cells">
-      <h2 className="cell-list-header">
-        Cells <span className="cell-list-count">{rows.length}</span>
-      </h2>
+    // The canvas shortcuts look for this class (see cell-list-target.ts).
+    <div className="cell-list">
       {rows.length === 0 ? (
         <p className="cell-list-empty">
           No cells yet — draw one with the Box (B) or Polygon (P) tool.
@@ -131,6 +129,6 @@ export function CellList() {
           </ol>
         </DragDropProvider>
       )}
-    </aside>
+    </div>
   );
 }
