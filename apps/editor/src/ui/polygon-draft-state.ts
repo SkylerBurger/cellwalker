@@ -1,15 +1,45 @@
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+
+/** The polygon being drawn, as the rest of the editor sees it. */
+export interface PolygonDraft {
+  /** Whether the points so far make a shape that can be closed. */
+  canClose: boolean;
+  /** Removes the last point; removing the only one ends the draft. */
+  undoPoint(): void;
+  /** Closes the shape; does nothing if it cannot close yet. */
+  close(): void;
+  /** Drops the draft without an edit. */
+  cancel(): void;
+}
+
 /**
- * The polygon being drawn, as the global shortcuts see it: null, or how to
- * close it. Set by the polygon tool while its draft has points, so Enter can
- * close the shape instead of opening the preview.
+ * Null while no polygon is being drawn. The points stay in the polygon tool,
+ * which publishes this so the shortcuts and the header can act on them.
  */
-let closeDraft: (() => void) | null = null;
+const draftStore = createStore<{ draft: PolygonDraft | null }>(() => ({
+  draft: null,
+}));
 
-export const setPolygonDraftCloser = (close: (() => void) | null) => {
-  closeDraft = close;
-};
+/** For the polygon tool only. Publishing an equal draft notifies nobody. */
+export function setPolygonDraft(next: PolygonDraft | null) {
+  const { draft } = draftStore.getState();
+  if (
+    draft?.canClose === next?.canClose &&
+    draft?.undoPoint === next?.undoPoint &&
+    draft?.close === next?.close &&
+    draft?.cancel === next?.cancel
+  ) {
+    return;
+  }
+  draftStore.setState({ draft: next });
+}
 
-export const polygonDraftIsOpen = () => closeDraft !== null;
+/** The polygon being drawn, or null, read once. */
+export const getPolygonDraft = () => draftStore.getState().draft;
 
-/** Closes the draft; does nothing if it cannot close yet or there is none. */
-export const closePolygonDraft = () => closeDraft?.();
+export const subscribePolygonDraft = (listener: () => void) =>
+  draftStore.subscribe(listener);
+
+/** The polygon being drawn, or null. */
+export const usePolygonDraft = () => useStore(draftStore, (s) => s.draft);
