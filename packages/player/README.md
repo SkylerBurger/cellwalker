@@ -150,12 +150,12 @@ Reset a loading indicator on `loaded` and `mode`, as well as on `loading: false`
 
 `attachInput(element, reader, options)` listens on `element` for taps and swipes (pointer events) and on `options.keyTarget` (default: the element's document) for the arrow keys. It returns a function that detaches everything; calling it again does nothing. A touch tap that acts (it moves, or calls `onMenu`) produces no `click` on the element, because the browser would send that click to whatever the tap just opened, such as a menu; taps in no zone, swipes and gestures on links or controls keep their `click`. It sets `touch-action: pan-y pinch-zoom` on the element while attached, so a horizontal swipe reaches the page instead of starting a pan. While the page is pinch-zoomed it sets `pan-x pan-y pinch-zoom` instead, so the browser can pan the zoomed page in every direction; it follows the `visualViewport` `resize` event. Detaching restores the element's previous inline value.
 
-| Option      | Default                | Meaning                                                                      |
-| ----------- | ---------------------- | ---------------------------------------------------------------------------- |
-| `tapZones`  | `DEFAULT_TAP_ZONES`    | The tap zones. Fixed while attached: detach and attach again to change them. |
-| `onMenu`    | none                   | Called when a tap lands in a `menu` zone.                                    |
-| `keyTarget` | the element's document | Where arrow keys are heard.                                                  |
-| `doubleTap` | on, 250 ms             | `{ enabled?, delay? }`: see Double-tap below.                                |
+| Option      | Default                | Meaning                                                                                                  |
+| ----------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
+| `tapZones`  | `DEFAULT_TAP_ZONES`    | The tap zones: a list, fixed while attached, or a function of the reading direction, asked at every tap. |
+| `onMenu`    | none                   | Called when a tap lands in a `menu` zone.                                                                |
+| `keyTarget` | the element's document | Where arrow keys are heard.                                                                              |
+| `doubleTap` | on, 250 ms             | `{ enabled?, delay? }`: see Double-tap below.                                                            |
 
 The second argument needs only `next()`, `prev()` and `readingDirection` (`InputTarget`), so a wrapper around a reader works too, for example to stop auto-play on a user move. Double-tap works when it also has `doubleTapTarget` and `doubleTapAt`, which a `Reader` has; without them taps stay instant.
 
@@ -168,7 +168,7 @@ A double-tap switches between guided and page mode, or goes back to the fit when
 - At fit in guided mode: a double-tap inside the current cell's mask switches to page mode on that cell's page, at the normal page fit, animated. Outside it, nothing happens.
 - While a transition runs, a double-tap is ignored.
 
-The cost is a delay: a tap where `doubleTapTarget` is true (anywhere over a cell, including the next and previous zones) is held for `delay` ms in case a second tap follows, then acts as a plain tap. Taps where it is false, such as off every cell, stay instant. Pass `doubleTap: { enabled: false }` or `{ delay: 0 }` to make every tap instant and turn double-tap off, or a shorter `delay` to trade reliability for speed. Like `tapZones`, the option is fixed while attached. Browser double-tap zoom is a separate thing: the element's `touch-action` already stops it, and the viewer's CSS sets `touch-action: manipulation` on the page.
+The cost is a delay: a tap where `doubleTapTarget` is true (anywhere over a cell, including the next and previous zones) is held for `delay` ms in case a second tap follows, then acts as a plain tap. Taps where it is false, such as off every cell, stay instant. Pass `doubleTap: { enabled: false }` or `{ delay: 0 }` to make every tap instant and turn double-tap off, or a shorter `delay` to trade reliability for speed. Like a `tapZones` list, the option is fixed while attached. Browser double-tap zoom is a separate thing: the element's `touch-action` already stops it, and the viewer's CSS sets `touch-action: manipulation` on the page.
 
 ### Tap zones
 
@@ -188,7 +188,7 @@ The default, `DEFAULT_TAP_ZONES`, is three full-height vertical thirds: previous
 
 A right-to-left book mirrors the tap point, not the zones: a left/right layout flips (the previous third is on the right), and a top/bottom layout does not. The direction is read at every gesture, so a book that changes direction needs no re-attaching.
 
-To change the layout, call the detach function and `attachInput` again with other `tapZones`. Any layout works: two L shapes, a narrow centre band, top and bottom zones.
+To change the layout while attached, pass a function as `tapZones`. It gets the reading direction (`"ltr"` or `"rtl"`) at every tap, so right-to-left books can have a layout of their own; its zones are still described for a left-to-right book and mirrored. With a list, call the detach function and `attachInput` again. Any layout works: two L shapes, a narrow centre band, top and bottom zones.
 
 ### Gestures
 

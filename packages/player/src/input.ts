@@ -28,9 +28,16 @@ export interface InputTarget {
   doubleTapAt?(x: number, y: number): boolean;
 }
 
+/** Gives the tap zones to use for a book read in `direction`. */
+export type TapZoneSource = (direction: ReadingDirection) => readonly TapZone[];
+
 export interface InputOptions {
-  /** Where taps go. Fixed while attached: detach and attach again to change. */
-  tapZones?: readonly TapZone[];
+  /**
+   * Where taps go. A list is fixed while attached. A function is asked at every
+   * tap, so the layout can change at any time and differ by reading direction.
+   * Its zones are described for a left-to-right book too, and still mirrored.
+   */
+  tapZones?: readonly TapZone[] | TapZoneSource;
   /** Called when a tap lands in a "menu" zone. */
   onMenu?: () => void;
   /** Where arrow keys are heard. Default: the element's document. */
@@ -365,7 +372,7 @@ export function attachInput(
     const direction = reader.readingDirection;
     if (kind === "tap") {
       const action = tapActionAt(
-        zones,
+        typeof zones === "function" ? zones(direction) : zones,
         current.fractionX,
         current.fractionY,
         direction,
