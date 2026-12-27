@@ -18,7 +18,7 @@ import {
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
-import { LAYOUT_LABELS } from "../state/view-text.js";
+import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
@@ -34,9 +34,6 @@ const FALLBACK_ASPECT = 2 / 3;
 
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
-
-const pageLabel = (page: StripPage) =>
-  page.number === null ? page.file : `${page.number} (${page.file})`;
 
 function Thumb({ page }: { page: StripPage }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -61,15 +58,12 @@ function Thumb({ page }: { page: StripPage }) {
   );
 }
 
-const PageNames = ({ pages }: { pages: StripPage[] }) => (
-  <>
-    {pages.map((page) => (
-      <span key={page.file} className="strip-name" title={page.file}>
-        {pageLabel(page)}
-      </span>
-    ))}
-  </>
-);
+const PageNames = ({ pages }: { pages: StripPage[] }) =>
+  pageCaptions(pages).map((line) => (
+    <span key={line} className="strip-name">
+      {line}
+    </span>
+  ));
 
 const ViewItem = memo(function ViewItem({
   item,

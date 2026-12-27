@@ -791,11 +791,14 @@ h1 {
   font-size: 0.8rem;
 }
 
+/* In a narrow panel the cell count moves to its own line. */
 .strip-title {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0 0.5rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .strip-heading,
@@ -809,6 +812,23 @@ h1 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.view-pages {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.view-page-number {
+  font-weight: 600;
+}
+
+.view-page-file {
+  overflow-wrap: anywhere;
 }
 
 /* Told apart by fill and border as well as by text, not by hue alone. */
@@ -836,10 +856,9 @@ h1 {
   opacity: 0.8;
 }
 
+/* A missing page's file name wraps, as nothing else shows the whole name. */
 .strip-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   opacity: 0.8;
 }
 
@@ -853,6 +872,7 @@ h1 {
 
 .strip-add {
   width: 100%;
+  padding-inline: 0.4rem;
   margin-top: 0.4rem;
 }
 
