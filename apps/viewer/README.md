@@ -20,6 +20,10 @@ The service worker is disabled in dev. To test offline and install behavior, bui
 
 While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current position.
 
+## Go to a page
+
+Tapping the position readout, or pressing `G`, opens a dialog that goes to a page by number. It counts the book's pages in both modes, while the readout counts steps in guided mode. In guided mode it goes to the page's first step. A number that is out of range, or a page the guided view never shows, gives a message in the dialog and changes nothing.
+
 ## Reading position
 
 The viewer remembers the mode and step for each book in `localStorage`, keyed by the CBZ's fingerprint. It keeps the 200 most recently read books. The position stays in that browser; it does not sync between browsers or devices.
@@ -55,7 +59,7 @@ The build ships two notices. Deploy both with the app.
 
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 60 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 59 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 62 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 60 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 
