@@ -18,10 +18,11 @@ function ViewPages({ files }: { files: readonly string[] }) {
   const pages = useEditor((s) => s.book?.pages);
   return (
     <ul className="view-pages" aria-label="Pages in this view">
-      {files.map((file) => {
+      {files.map((file, i) => {
         const index = pages?.findIndex((page) => page.path === file) ?? -1;
         return (
-          <li key={file}>
+          // A view can list the same page twice.
+          <li key={`${i}:${file}`}>
             <span className="view-page-number">
               {index < 0 ? "Missing page" : `Page ${index + 1}`}
             </span>{" "}

@@ -37,6 +37,11 @@ export function clampWidth(width: number, { min, max }: WidthLimits): number {
   return Math.max(min, Math.min(width, max));
 }
 
+/** Whether two widths look the same: less than a pixel apart. */
+export function sameWidth(a: number, b: number): boolean {
+  return Math.abs(a - b) < 0.05;
+}
+
 /**
  * The width after the panel's inner edge moves right by `distance` (left if
  * negative). The panels are on opposite sides, so the same move widens one and

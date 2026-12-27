@@ -3,6 +3,7 @@ import {
   clampWidth,
   movedWidth,
   PANEL_WIDTH_LIMITS,
+  sameWidth,
   widthAfterKey,
   widthLimits,
 } from "./panel-width.js";
@@ -31,6 +32,13 @@ describe("clampWidth", () => {
     [40, 28],
   ])("turns %d into %d", (width, expected) => {
     expect(clampWidth(width, limits)).toBe(expected);
+  });
+});
+
+describe("sameWidth", () => {
+  it("ignores rounding, but not a one pixel change", () => {
+    expect(sameWidth(18, 18.01)).toBe(true);
+    expect(sameWidth(18, 18 + 1 / 16)).toBe(false);
   });
 });
 

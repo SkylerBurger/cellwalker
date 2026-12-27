@@ -1,6 +1,12 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import {
   movedWidth,
+  sameWidth,
   widthAfterKey,
   type WidthLimits,
 } from "../state/panel-width.js";
@@ -28,7 +34,10 @@ interface ResizeHandleProps {
 
 /**
  * The inner edge of a panel: drag it, or focus it and use the arrow keys, Home
- * and End. A double click goes back to the default width.
+ * and End. A double click goes back to the default width, and Esc cancels a drag.
+ *
+ * A small window can show less than the saved width. A drag or key press that
+ * changes nothing on screen saves nothing, so the saved width survives.
  */
 export function ResizeHandle({
   panel,
@@ -45,16 +54,39 @@ export function ResizeHandle({
     startX: number;
     startWidth: number;
     width: number | null;
+    /** Stops listening for Esc. */
+    listener: AbortController;
   } | null>(null);
+
+  useEffect(() => () => drag.current?.listener.abort(), []);
+
+  function endDrag() {
+    drag.current?.listener.abort();
+    drag.current = null;
+  }
 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0 || drag.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    const listener = new AbortController();
+    // Before anything else sees the key: Esc also drops an unfinished polygon.
+    window.addEventListener(
+      "keydown",
+      (key) => {
+        if (key.key !== "Escape") return;
+        key.preventDefault();
+        key.stopPropagation();
+        endDrag();
+        onPreview(null);
+      },
+      { capture: true, signal: listener.signal },
+    );
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startWidth: measure(),
       width: null,
+      listener,
     };
   }
 
@@ -70,23 +102,26 @@ export function ResizeHandle({
   function onPointerUp(event: PointerEvent) {
     const current = drag.current;
     if (current?.pointerId !== event.pointerId) return;
-    drag.current = null;
-    if (current.width !== null) onCommit(current.width);
+    endDrag();
+    if (current.width === null) return;
+    if (sameWidth(current.width, current.startWidth)) onPreview(null);
+    else onCommit(current.width);
   }
 
   /** Also fires after a normal release, when there is nothing left to do. */
   function onLostPointerCapture(event: PointerEvent) {
     if (drag.current?.pointerId !== event.pointerId) return;
-    drag.current = null;
+    endDrag();
     onPreview(null);
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey || drag.current) return;
-    const next = widthAfterKey(panel, event.key, measure(), limits);
+    const current = measure();
+    const next = widthAfterKey(panel, event.key, current, limits);
     if (next === null) return;
     event.preventDefault();
-    onCommit(next);
+    if (!sameWidth(next, current)) onCommit(next);
   }
 
   const px = (rem: number) => Math.round(rem * remPx);

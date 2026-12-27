@@ -27,6 +27,7 @@ import {
   useNearVisible,
   useThumbnail,
 } from "./thumbnail-hooks.js";
+import { useSteadyScroll } from "./use-steady-scroll.js";
 import { createVisibilityHub } from "./visibility.js";
 
 /** Used for pages whose size is unknown. */
@@ -59,8 +60,8 @@ function Thumb({ page }: { page: StripPage }) {
 }
 
 const PageNames = ({ pages }: { pages: StripPage[] }) =>
-  pageCaptions(pages).map((line) => (
-    <span key={line} className="strip-name">
+  pageCaptions(pages).map((line, i) => (
+    <span key={`${i}:${line}`} className="strip-name">
       {line}
     </span>
   ));
@@ -91,8 +92,9 @@ const ViewItem = memo(function ViewItem({
         onClick={() => onSelect(item.viewIndex)}
       >
         <span className="strip-pages">
-          {item.pages.map((page) => (
-            <Thumb key={page.file} page={page} />
+          {/* A view can list the same page twice. */}
+          {item.pages.map((page, i) => (
+            <Thumb key={`${i}:${page.file}`} page={page} />
           ))}
         </span>
         <span className="strip-caption">
@@ -159,6 +161,7 @@ function StripList() {
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const listRef = useRef<HTMLOListElement>(null);
+  const rememberPlace = useSteadyScroll(listRef);
   const build = useState(createStripBuilder)[0];
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
@@ -187,7 +190,8 @@ function StripList() {
     listRef.current
       ?.querySelector(`[data-view-index="${selected}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [selected, walkthrough, open]);
+    rememberPlace();
+  }, [selected, walkthrough, open, rememberPlace]);
 
   const onSelect = useCallback(
     (index: number) => editorStore.getState().selectView(index),

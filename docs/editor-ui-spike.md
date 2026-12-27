@@ -96,7 +96,7 @@ Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
 Settled in [#101](https://github.com/SkylerBurger/cellwalker/issues/101).
 
 - Each panel's inner edge is a handle: drag it, or focus it and use the arrow keys,
-  Home and End. A double click goes back to the default width.
+  Home and End. A double click goes back to the default width, and Esc cancels a drag.
 - The pages panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
   more than 30% of the window. Widths are kept with the other preferences.
 - Thumbnails grow and shrink with the pages panel.

@@ -675,6 +675,9 @@ h1 {
 .strip {
   flex: none;
   position: relative;
+  /* Above the tool rail: some browsers make a size container its own layer,
+     which would trap the resize handle under the rail. */
+  z-index: 1;
   box-sizing: border-box;
   width: 16rem;
   /* The cap must match widthLimits in panel-width.ts. */
