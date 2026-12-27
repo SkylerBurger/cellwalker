@@ -40,7 +40,7 @@ export function TooltipButton({
   children,
   ...rest
 }: TooltipButtonProps) {
-  const { bubbleRef, triggerProps, bubbleProps } = useTooltip();
+  const { bubbleRef, triggerProps } = useTooltip();
   const keysId = useId();
   return (
     <>
@@ -56,13 +56,7 @@ export function TooltipButton({
       >
         {children}
       </button>
-      <span
-        {...bubbleProps}
-        ref={bubbleRef}
-        popover="manual"
-        role="tooltip"
-        className="tooltip"
-      >
+      <span ref={bubbleRef} popover="manual" role="tooltip" className="tooltip">
         {tooltip}
         {keys && <kbd id={keysId}>{keys}</kbd>}
       </span>
