@@ -1,5 +1,51 @@
+import type { PageSize } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
+import type { BlankPage } from "./blank-pages.js";
 import type { EditResult } from "./types.js";
+
+/** What is kept of a deleted page, so that undo can bring it back. */
+export interface DeletedPage {
+  /** Its image, once the open CBZ does not have it any more. */
+  image?: Blob;
+  /** Its size, if known. Goes with `image`. */
+  size?: PageSize;
+}
+
+/** The pages, by path, that the book can show without the CBZ having them. */
+export interface ExtraPages {
+  blankPages: ReadonlyMap<string, BlankPage>;
+  deletedPages: ReadonlyMap<string, DeletedPage>;
+}
+
+/** Both, with an image kept if either has one. */
+export function mergeDeletedPages(
+  a: ReadonlyMap<string, DeletedPage>,
+  b: ReadonlyMap<string, DeletedPage>,
+): ReadonlyMap<string, DeletedPage> {
+  const merged = new Map(a);
+  for (const [file, page] of b) {
+    if (page.image || !merged.has(file)) merged.set(file, page);
+  }
+  return merged;
+}
+
+/**
+ * What a draft has to keep of the deleted pages. A draft has no undo history, so
+ * an image matters only if the order has the page and the archive does not. A
+ * page that neither has can't come back.
+ */
+export function draftDeletedPages(
+  deletedPages: ReadonlyMap<string, DeletedPage>,
+  archive: readonly string[],
+  pageOrder: readonly string[],
+): ReadonlyMap<string, DeletedPage> {
+  const kept = new Map<string, DeletedPage>();
+  for (const [file, page] of deletedPages) {
+    if (archive.includes(file)) kept.set(file, {});
+    else if (pageOrder.includes(file)) kept.set(file, page);
+  }
+  return kept;
+}
 
 /**
  * Why a page can't be deleted: the CBZ has no such page, it is the comic's last

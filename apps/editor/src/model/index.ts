@@ -43,7 +43,11 @@ export {
 export {
   deletePage,
   deletePageBlock,
+  draftDeletedPages,
+  mergeDeletedPages,
+  type DeletedPage,
   type DeletePageBlock,
+  type ExtraPages,
 } from "./delete-page.js";
 export {
   importedPageOrder,

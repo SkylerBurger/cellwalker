@@ -26,14 +26,19 @@ export interface BlankPageChoice {
 function placeFor(
   state: Pick<
     EditorState,
-    "book" | "walkthrough" | "pageOrder" | "blankPages" | "selectedView"
+    | "book"
+    | "walkthrough"
+    | "pageOrder"
+    | "blankPages"
+    | "deletedPages"
+    | "selectedView"
   >,
   side: InsertSide,
 ) {
   const { book, walkthrough, selectedView } = state;
   if (!book || !walkthrough?.views[selectedView]) return null;
   const order = pageOrderOf(state);
-  const known = pageSizesOf({ book, blankPages: state.blankPages });
+  const known = pageSizesOf(state);
   const pageIndex = pageInsertionIndex(walkthrough, order, selectedView, side);
   const sizes = blankPageSizes(
     order,

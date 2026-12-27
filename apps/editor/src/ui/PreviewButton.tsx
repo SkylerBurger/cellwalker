@@ -20,11 +20,7 @@ export function PreviewButton() {
     if (state.book && state.walkthrough) {
       setRequest({
         book: state.book,
-        source: previewSource(
-          state.book.cbz,
-          pageOrderOf(state),
-          state.blankPages,
-        ),
+        source: previewSource(state.book.cbz, pageOrderOf(state), state),
         walkthrough: state.walkthrough,
         view: state.selectedView,
         cell: state.selectedCell,

@@ -223,6 +223,7 @@ function StripList() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const pageOrder = useEditor((s) => s.pageOrder);
   const blankPages = useEditor((s) => s.blankPages);
+  const deletedPages = useEditor((s) => s.deletedPages);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const editing = useEditor((s) => s.editingPages);
@@ -238,10 +239,10 @@ function StripList() {
         ? build({
             walkthrough,
             archiveOrder: pageOrderOf({ book, pageOrder }),
-            sizes: pageSizesOf({ book, blankPages }),
+            sizes: pageSizesOf({ book, blankPages, deletedPages }),
           })
         : [],
-    [build, book, walkthrough, pageOrder, blankPages],
+    [build, book, walkthrough, pageOrder, blankPages, deletedPages],
   );
 
   const viewButton = (index: number) =>
