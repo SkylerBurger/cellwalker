@@ -78,8 +78,11 @@ export const browserRenderDeps: RenderDeps = {
   },
 };
 
-/** Displayed thumbnail height in CSS pixels; the strip's CSS must match. */
-export const THUMBNAIL_CSS_HEIGHT = 140;
+/**
+ * Sharp on a 2x screen at the pages panel's widest: 28rem shows thumbnails
+ * about 245 CSS pixels high (see `.strip-pages` in index.css).
+ */
+export const THUMBNAIL_RENDER_HEIGHT = 490;
 
 export const renderBrowserThumbnail = (page: Blob) =>
-  renderThumbnail(page, THUMBNAIL_CSS_HEIGHT * 2, browserRenderDeps);
+  renderThumbnail(page, THUMBNAIL_RENDER_HEIGHT, browserRenderDeps);

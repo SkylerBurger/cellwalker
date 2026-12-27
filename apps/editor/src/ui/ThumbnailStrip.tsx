@@ -18,7 +18,6 @@ import {
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { addUnusedPageAsView } from "../state/strip-actions.js";
-import { THUMBNAIL_CSS_HEIGHT } from "../thumbnails/render.js";
 import { LAYOUT_LABELS } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { ResizablePanel } from "./ResizablePanel.js";
@@ -239,9 +238,6 @@ function StripList() {
         }}
         className="strip-list"
         aria-label="Views"
-        style={
-          { "--thumb-height": `${THUMBNAIL_CSS_HEIGHT}px` } as CSSProperties
-        }
         onKeyDown={onKeyDown}
       >
         {items.map((item) =>

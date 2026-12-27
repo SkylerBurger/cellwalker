@@ -679,6 +679,8 @@ h1 {
   width: 16rem;
   /* The cap must match widthLimits in panel-width.ts. */
   max-width: max(11rem, 30vw);
+  /* Thumbnails take their size from the panel: see .strip-pages. */
+  container-type: inline-size;
   display: flex;
   min-height: 0;
   border-right: 1px solid var(--border);
@@ -749,7 +751,8 @@ h1 {
 .strip-pages {
   display: flex;
   justify-content: center;
-  height: var(--thumb-height);
+  /* Grows and shrinks with the panel: 140px at its default width. */
+  height: 54.9cqi;
 }
 
 .thumb {
