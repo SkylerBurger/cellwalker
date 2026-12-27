@@ -47,7 +47,79 @@
         <span id="mode-label"></span>
       </button>
       <span id="position"></span>
+      <button
+        id="settings-button"
+        type="button"
+        aria-label="Tap zones"
+        title="Tap zones"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 17H5" />
+          <path d="M19 7h-9" />
+          <circle cx="17" cy="17" r="3" />
+          <circle cx="7" cy="7" r="3" />
+        </svg>
+      </button>
     </header>
+    <dialog id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Tap zones</h2>
+      <p>Choose what tapping each part of the screen does, in every book.</p>
+      <div
+        id="ltr-zones"
+        class="zones"
+        role="group"
+        aria-labelledby="ltr-title"
+      >
+        <div class="preview" aria-hidden="true"></div>
+        <div>
+          <h3 id="ltr-title">Left-to-right books</h3>
+          <div class="controls">
+            <label
+              >Layout
+              <select></select
+            ></label>
+            <label
+              >Menu size <output aria-hidden="true"></output>
+              <input type="range"
+            /></label>
+          </div>
+        </div>
+      </div>
+      <div
+        id="rtl-zones"
+        class="zones"
+        role="group"
+        aria-labelledby="rtl-title"
+      >
+        <div class="preview" aria-hidden="true"></div>
+        <div>
+          <h3 id="rtl-title">Right-to-left books</h3>
+          <label>
+            <input id="own-rtl" type="checkbox" />
+            Use a different layout for right-to-left books
+          </label>
+          <div class="controls" hidden>
+            <label
+              >Layout
+              <select></select
+            ></label>
+            <label
+              >Menu size <output aria-hidden="true"></output>
+              <input type="range"
+            /></label>
+          </div>
+        </div>
+      </div>
+      <p class="key">
+        <span class="previous">Previous</span>
+        <span class="menu">Menu</span>
+        <span class="next">Next</span>
+      </p>
+      <form method="dialog">
+        <button id="reset-zones" type="button">Reset to default</button>
+        <button>Done</button>
+      </form>
+    </dialog>
     <main id="empty-state">
       <h1>cellwalker</h1>
       <button id="open-comic" type="button">Open comic</button>

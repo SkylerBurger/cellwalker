@@ -312,6 +312,36 @@ describe("taps", () => {
     expect(reader.calls).toEqual(["next"]);
   });
 
+  it("ask a zone function at every tap, with the reading direction", () => {
+    const whole = (action: TapZone["action"]): TapZone[] => [
+      { x: 0, y: 0, w: 1, h: 1, action },
+    ];
+    let ltr = whole("next");
+    const tapZones = vi.fn((direction: ReadingDirection) =>
+      direction === "ltr" ? ltr : whole("previous"),
+    );
+    const { element, reader } = setup({ tapZones });
+    gesture(element, at(0.5, 0.5), at(0.5, 0.5));
+    ltr = whole("previous");
+    gesture(element, at(0.5, 0.5), at(0.5, 0.5));
+    ltr = whole("next");
+    reader.readingDirection = "rtl";
+    gesture(element, at(0.5, 0.5), at(0.5, 0.5));
+    expect(reader.calls).toEqual(["next", "prev", "prev"]);
+    expect(tapZones.mock.calls).toEqual([["ltr"], ["ltr"], ["rtl"]]);
+  });
+
+  it("mirror the zones a function gives for a right-to-left book", () => {
+    const { element, reader } = setup({
+      tapZones: () => [{ x: 0, y: 0, w: 0.5, h: 1, action: "next" }],
+    });
+    reader.readingDirection = "rtl";
+    gesture(element, at(0.1, 0.5), at(0.1, 0.5));
+    expect(reader.calls).toEqual([]);
+    gesture(element, at(0.9, 0.5), at(0.9, 0.5));
+    expect(reader.calls).toEqual(["next"]);
+  });
+
   it("ignore an element with no size", () => {
     const { element, reader } = setup();
     element.rect = { left: 0, top: 0, width: 0, height: 0 };

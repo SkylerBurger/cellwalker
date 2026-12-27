@@ -69,6 +69,102 @@ button {
   stroke-linejoin: round;
 }
 
+#settings {
+  box-sizing: border-box;
+  width: 26rem;
+  max-width: calc(100vw - 2rem);
+  padding: 1rem;
+  border: 1px solid #666;
+  border-radius: 6px;
+  background: #1c1c1c;
+  color: inherit;
+}
+
+#settings::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+#settings h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+#settings form {
+  display: flex;
+  justify-content: space-between;
+}
+
+.zones {
+  display: flex;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.zones > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.zones h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.controls label {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.controls label:has(output) {
+  grid-template-columns: 1fr auto;
+}
+
+.controls [type="range"] {
+  grid-column: 1 / -1;
+}
+
+.controls select {
+  padding: 0.35rem;
+  font: inherit;
+}
+
+/* About the shape of a phone held upright. */
+.preview {
+  position: relative;
+  flex-shrink: 0;
+  width: 6rem;
+  height: 10rem;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.preview div {
+  position: absolute;
+}
+
+.key {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.key span {
+  padding: 0.15rem 0.6rem;
+  border-radius: 4px;
+}
+
+#settings .previous {
+  background: #75451c;
+}
+
+#settings .menu {
+  background: #444;
+}
+
+#settings .next {
+  background: #1d5578;
+}
+
 #empty-state {
   position: fixed;
   inset: 0;
