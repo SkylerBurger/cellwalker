@@ -38,9 +38,11 @@ describe("moveStripItem", () => {
     expect(r.walkthrough.views[2]).toBe(r.doc.views[1]);
   });
 
-  it("shows every item where it was dropped, unused pages included", () => {
+  it.each([
+    ["around the spread", ["a", "b", "c", "d", "e", "f", "g"]],
+    ["inside the spread", ["a", "b", "c", "e", "g", "d", "f"]],
+  ])("shows every item where it was dropped, unused pages %s", (_, order) => {
     const views = [["b"], ["c", "d"], ["f"]];
-    const order = ["a", "b", "c", "d", "e", "f", "g"];
     for (let from = 0; from < 6; from++) {
       for (let to = 0; to < 6; to++) {
         const r = move(views, order, from, to);
@@ -62,6 +64,12 @@ describe("moveStripItem", () => {
     const r = move([["a"], ["b"], ["a"]], ["a", "b"], 2, 0);
     expect(r.views).toEqual([["a"], ["a"], ["b"]]);
     expect(r.pageOrder).toEqual(["a", "b"]);
+  });
+
+  it("keeps the keys of views of one page apart when they swap", () => {
+    const r = move([["a"], ["a"]], ["a"], 0, 1);
+    expect(new Set(r.before).size).toBe(2);
+    expect(r.after).toEqual(r.before.toReversed());
   });
 
   it("skips a view whose page is missing from the archive", () => {

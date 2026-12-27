@@ -222,6 +222,8 @@ function StripList() {
       `[data-view-index="${index}"] .strip-view`,
     );
 
+  /** Part of the items' keys: a new number puts them back in their real order. */
+  const [round, setRound] = useState(0);
   /** The walkthrough a drop made, which must not scroll the strip. */
   const dropped = useRef<Walkthrough | null>(null);
   const dragHandlers = useReorderDrag<StripDrag>({
@@ -229,7 +231,9 @@ function StripList() {
     begin: (key) => beginStripDrag(editorStore, key),
     drop: (drag, to) => {
       const before = editorStore.getState().walkthrough;
-      dropStripItem(editorStore, drag, to);
+      // The drag already moved the element. If the strip did not follow, React
+      // would not put it back, so make the items anew.
+      if (!dropStripItem(editorStore, drag, to)) setRound((n) => n + 1);
       const after = editorStore.getState().walkthrough;
       if (after !== before) dropped.current = after;
     },
@@ -306,7 +310,7 @@ function StripList() {
           {items.map((item, index) =>
             item.kind === "view" ? (
               <ViewItem
-                key={item.key}
+                key={`${round}:${item.key}`}
                 item={item}
                 index={index}
                 selected={item.viewIndex === selected}
@@ -314,7 +318,7 @@ function StripList() {
               />
             ) : (
               <UnusedItem
-                key={item.key}
+                key={`${round}:${item.key}`}
                 item={item}
                 index={index}
                 onAdd={onAdd}

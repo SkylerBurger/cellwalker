@@ -67,8 +67,9 @@ export function beginStripDrag(
 
 /**
  * Finishes a drag by moving the item to index `to` of the strip, as one edit.
- * The selection stays on the same view and cell. Ignored (returns false) if
- * another book is open or loading, or the item is gone.
+ * The selection stays on the same view and cell. Returns whether the strip now
+ * shows the item there: false if another book is open or loading, if the item
+ * is gone, or if no page order can put it there (between two views of one page).
  */
 export function dropStripItem(
   store: EditorStore,
@@ -98,5 +99,7 @@ export function dropStripItem(
       selectCell: selectedCell,
     },
   );
-  return true;
+  const expected = items.toSpliced(from, 1).toSpliced(target, 0, items[from]!);
+  const shown = currentStrip(store);
+  return expected.every((item, i) => item.key === shown[i]?.key);
 }

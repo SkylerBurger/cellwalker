@@ -127,6 +127,8 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalIsOpen()) return;
       if (isInCellList(event.target)) return;
+      // Already used, to cancel a reorder drag (which loses the focus).
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && gesture.current) cancel();
     };
     window.addEventListener("keydown", onKeyDown);

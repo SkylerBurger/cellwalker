@@ -161,6 +161,13 @@ describe("dropStripItem", () => {
     expect(store.getState().pageOrder).toBeNull();
   });
 
+  it("says so when no page order can show the item there", async () => {
+    const store = await openedStore([["p1"], ["p1"]], ["p1", "p2"]);
+    expect(drag(store, "unused:p2", 1)).toBe(false);
+    expect(store.getState().past).toEqual([]);
+    expect(drag(store, "unused:p2", 0)).toBe(true);
+  });
+
   it("adds no undo step for a drop in the same place", async () => {
     const store = await openedStore([["p1"], ["p2"]], ["p1", "p2"]);
     drag(store, "view:0:p1", 0);

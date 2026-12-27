@@ -32,6 +32,8 @@ export interface FitKey {
   /** The open book (compared by identity). */
   book: unknown;
   viewIndex: number;
+  /** The view (compared by identity): the same when it only moved. */
+  view: unknown;
   /** Changes when the view's pages, their sizes or the direction change. */
   layoutKey: string;
 }
@@ -41,7 +43,7 @@ export function shouldRefit(prev: FitKey | null, next: FitKey): boolean {
   return (
     prev === null ||
     prev.book !== next.book ||
-    prev.viewIndex !== next.viewIndex ||
+    (prev.viewIndex !== next.viewIndex && prev.view !== next.view) ||
     prev.layoutKey !== next.layoutKey
   );
 }

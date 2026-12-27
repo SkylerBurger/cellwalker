@@ -29,7 +29,8 @@ describe("fitCamera", () => {
 
 describe("shouldRefit", () => {
   const book = {};
-  const key = { book, viewIndex: 2, layoutKey: "ltr|a:1x1" };
+  const view = {};
+  const key = { book, viewIndex: 2, view, layoutKey: "ltr|a:1x1" };
 
   it("fits the first time", () => {
     expect(shouldRefit(null, key)).toBe(true);
@@ -37,12 +38,17 @@ describe("shouldRefit", () => {
 
   it("refits for another book, view or layout", () => {
     expect(shouldRefit(key, { ...key, book: {} })).toBe(true);
-    expect(shouldRefit(key, { ...key, viewIndex: 3 })).toBe(true);
+    expect(shouldRefit(key, { ...key, viewIndex: 3, view: {} })).toBe(true);
     expect(shouldRefit(key, { ...key, layoutKey: "rtl|a:1x1" })).toBe(true);
   });
 
   it("does not refit when nothing relevant changed (cell edits)", () => {
     expect(shouldRefit(key, { ...key })).toBe(false);
+    expect(shouldRefit(key, { ...key, view: {} })).toBe(false);
+  });
+
+  it("does not refit when the view only moved", () => {
+    expect(shouldRefit(key, { ...key, viewIndex: 1 })).toBe(false);
   });
 });
 

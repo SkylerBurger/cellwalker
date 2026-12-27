@@ -11,6 +11,7 @@ Drag the grip on an item in the thumbnail strip to move it. With the keyboard, f
 - **Saving renames the page files** so that they sort in the new order, in every comic reader. The existing names are reused: a page moved to third place takes the third page's name and keeps its own extension. If that can't give a correct order, all pages get plain numbers. The images themselves don't change.
 - **After that save, the editor continues with the saved copy**, so thumbnails load again and the zoom resets. You can still undo the move.
 - **`ComicInfo.xml` is not updated.** If it refers to pages by position (bookmarks, for example), those can point at the wrong page after a reorder.
+- **JSON exported before a reorder doesn't fit the saved comic afterwards**, because the same names now belong to other pages. Export includes a hash of each page, so importing such a file shows a warning. Files without hashes can't be checked.
 - **Exported JSON holds the order of the views, not of the page files.** Importing it into the original comic doesn't rename any pages.
 
 ## Saving

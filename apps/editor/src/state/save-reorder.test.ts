@@ -4,6 +4,7 @@ import type { Draft, DraftStore } from "../autosave/draft-store.js";
 import { loadBook } from "../book/load-book.js";
 import type { PickSaveResult, SaveTarget } from "../book/save-file.js";
 import { makeZip, pngHeader } from "../book/test-cbz.js";
+import { viewIdentity } from "../model/index.js";
 import { rect } from "../model/test-helpers.js";
 import { createEditorStore } from "./editor-store.js";
 import { beginStripDrag, dropStripItem } from "./strip-actions.js";
@@ -239,5 +240,81 @@ describe("saving a new page order", () => {
     expect(t.get().book).toBe(book);
     expect(t.get()).toMatchObject({ edited: true, saving: false });
     expect(t.get().pageOrder).toEqual(["3.png", "1.png", "2.png"]);
+  });
+
+  it("keeps the identity of each view", async () => {
+    const t = await setup();
+    t.move("view:0:3.png", 0);
+    const before = t.get().walkthrough!.views;
+    await t.get().save();
+    const after = t.get().walkthrough!.views;
+    expect(after[0]).not.toBe(before[0]);
+    expect(after.map(viewIdentity)).toEqual(before.map(viewIdentity));
+    expect(viewIdentity(after[0])).toBe(viewIdentity(before[0]));
+    expect(viewIdentity(after[0])).not.toBe(viewIdentity(after[1]));
+  });
+
+  it("gives no page the name of a missing file in an undecided draft", async () => {
+    const first = await setup();
+    const doc = first.get().walkthrough!;
+    // Moving 1.jpg to second place below would reuse this name.
+    first.get().applyEdit({
+      walkthrough: {
+        ...doc,
+        pages: [...doc.pages, { file: "2.jpg", width: 1, height: 1 }],
+        views: [...doc.views, { pages: ["2.jpg"], cells: [rect(0, 0, 9, 9)] }],
+      },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    await settle();
+    const [draft] = first.drafts.values();
+
+    const store = createEditorStore({
+      loadBook: (file) => loadBook(file, "book.cbz"),
+      download: () => {},
+      drafts: {
+        available: true,
+        get: () => Promise.resolve(draft),
+        put: () => Promise.resolve(),
+        delete: () => Promise.resolve(),
+      },
+    });
+    await store.getState().open(
+      makeZip([
+        { path: "1.jpg", data: pngHeader(101, 200) },
+        { path: "2.png", data: pngHeader(102, 200) },
+      ]) as File,
+    );
+    await settle();
+    dropStripItem(store, beginStripDrag(store, "view:0:2.png")!, 0);
+    await store.getState().save();
+    const s = store.getState();
+    expect(s.book!.pages.map((p) => p.path)).toEqual(["001.png", "002.jpg"]);
+    expect(s.pendingDraft!.walkthrough.pages.map((p) => p.file)).toContain(
+      "2.jpg",
+    );
+  });
+
+  it("warns when an import was exported before the pages moved", async () => {
+    const t = await setup();
+    t.pick.mockResolvedValueOnce({
+      kind: "picked",
+      target: { name: "walkthrough.json" } as SaveTarget,
+    });
+    await t.get().exportJson();
+    const old = await t.written[0]!.text();
+    t.get().importJson(old);
+    await settle();
+    expect(t.get().notices).toEqual([]);
+
+    t.move("view:0:3.png", 0);
+    await t.get().save();
+    t.get().importJson(old);
+    await vi.waitFor(() =>
+      expect(t.get().notices.map((n) => n.text)).toContainEqual(
+        expect.stringMatching(/^3 pages are not the same/),
+      ),
+    );
   });
 });

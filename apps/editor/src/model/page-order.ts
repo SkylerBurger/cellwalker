@@ -31,8 +31,10 @@ export interface StripMoveResult {
 /**
  * Moves the strip item at `from` to index `to`. A view moves whole, with its
  * cells. Its pages, or the unused page, move in `pageOrder` to right after the
- * pages of the item now before them, and no other page changes its relative
- * order. A page that another view also shows stays where it is.
+ * pages of the item now before them. Unused pages shown right after it move
+ * along if they would otherwise come before it (one can sit between the two
+ * pages of a spread). No other page changes its relative order, and a page that
+ * another view also shows stays where it is, so a few moves are not possible.
  */
 export function moveStripItem(
   doc: Walkthrough,
@@ -71,5 +73,21 @@ export function moveStripItem(
     const files = new Set(filesOf(after[i]!));
     insertAt = rest.findLastIndex((file) => files.has(file)) + 1;
   }
-  return { walkthrough, pageOrder: rest.toSpliced(insertAt, 0, ...block) };
+  if (block.length > 0) {
+    const early = new Set<string>();
+    for (const item of after.slice(to + 1)) {
+      if (item.kind === "view") break;
+      if (rest.indexOf(item.page.file) < insertAt) early.add(item.page.file);
+    }
+    block.push(...rest.filter((file) => early.has(file)));
+    return {
+      walkthrough,
+      pageOrder: [
+        ...rest.slice(0, insertAt).filter((file) => !early.has(file)),
+        ...block,
+        ...rest.slice(insertAt),
+      ],
+    };
+  }
+  return { walkthrough, pageOrder };
 }

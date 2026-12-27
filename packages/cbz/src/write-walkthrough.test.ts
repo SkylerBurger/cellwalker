@@ -566,6 +566,21 @@ describe("writeWalkthrough", () => {
       await cbz.close();
     });
 
+    test("does not use a reserved name", async () => {
+      const cbz = await openWritableCbz(await makeCbz(baseEntries));
+      const reservedNames = ["002.jpg", "001.jpg"];
+      const renames = cbz.pageRenames(walkthrough(), order, reservedNames);
+      expect([...renames.values()]).not.toContain("002.jpg");
+      const out = await cbz.writeWalkthrough(walkthrough(), {
+        pageOrder: order,
+        reservedNames,
+      });
+      const { cbz: back } = await readBack(out);
+      expect(back.pages.map((p) => p.path)).toEqual([...renames.values()]);
+      await back.close();
+      await cbz.close();
+    });
+
     test("renames an encrypted page it cannot read", async () => {
       const source = await encryptEntry(await makeCbz(baseEntries), "002.png");
       const cbz = await openWritableCbz(source);

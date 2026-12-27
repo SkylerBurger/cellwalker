@@ -2,6 +2,7 @@ import type { PageSize } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { layoutKind, type LayoutKind } from "./layout.js";
 import { effectiveDirection } from "./remap.js";
+import { viewNumber } from "./view-identity.js";
 import { viewInsertionIndex } from "./walkthrough.js";
 
 export interface StripPage {
@@ -16,7 +17,10 @@ export interface StripPage {
 
 export interface StripViewItem {
   kind: "view";
-  /** Names the view by its first page, so it stays the same when views move. */
+  /**
+   * Names the view by its first page, so it stays the same when views move.
+   * Views that start with the same page are also told apart by a number.
+   */
   key: string;
   viewIndex: number;
   /** In screen order: for an rtl spread the page read first is last. */
@@ -91,17 +95,19 @@ export function buildStrip(input: StripInput): StripItem[] {
 
   const rtl = effectiveDirection(doc) === "rtl";
   const items: StripItem[] = [];
-  const seen = new Map<string, number>();
+  const starts = new Map<string, number>();
+  for (const { pages } of doc.views) {
+    const first = pages[0] ?? "";
+    starts.set(first, (starts.get(first) ?? 0) + 1);
+  }
   doc.views.forEach((view, viewIndex) => {
     items.push(...(before.get(viewIndex) ?? []));
     const pages = view.pages.map(stripPage);
-    // Two views can start with the same page.
     const first = view.pages[0] ?? "";
-    const repeat = seen.get(first) ?? 0;
-    seen.set(first, repeat + 1);
+    const number = starts.get(first)! > 1 ? viewNumber(view) : 0;
     items.push({
       kind: "view",
-      key: `view:${repeat}:${first}`,
+      key: `view:${number}:${first}`,
       viewIndex,
       pages: rtl ? pages.reverse() : pages,
       cellCount: view.cells.length,

@@ -124,8 +124,10 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
   `ComicInfo.xml` is not updated, so any page positions in it can be wrong
   afterwards. Rejects with a `RangeError` if a page is missing, unknown or
   repeated.
+- `reservedNames`: more names not to give to a renamed page. Missing files that
+  the walkthrough lists are always avoided.
 
-`pageRenames(walkthrough, pageOrder)` returns the names such a write uses, as a
+`pageRenames(walkthrough, pageOrder, reservedNames?)` returns the names such a write uses, as a
 map from old to new path, and `renamePages(walkthrough, renames)` applies them to
 a walkthrough.
 

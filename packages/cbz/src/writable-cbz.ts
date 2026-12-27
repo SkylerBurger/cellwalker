@@ -59,10 +59,12 @@ export interface WritableCbz extends Cbz {
    * are reused in the new order and each page keeps its own extension, or, if
    * those names would clash or sort wrongly, all pages get plain numbers.
    * Throws a `RangeError` unless `pageOrder` lists every page exactly once.
+   * Pass the same `reservedNames` as to `writeWalkthrough`.
    */
   pageRenames(
     walkthrough: Walkthrough,
     pageOrder: readonly string[],
+    reservedNames?: Iterable<string>,
   ): ReadonlyMap<string, string>;
 }
 
@@ -80,6 +82,11 @@ export interface WriteWalkthroughOptions {
    * unknown or repeated. Leave it out to keep every name.
    */
   pageOrder?: readonly string[];
+  /**
+   * More names not to give to a renamed page. Missing files that `walkthrough`
+   * lists are always avoided. Names of the CBZ's own pages are ignored.
+   */
+  reservedNames?: Iterable<string>;
 }
 
 /** Like `openCbz`, with `writeWalkthrough` added. */
@@ -106,6 +113,7 @@ export async function openWritableCbz(
   function pageRenames(
     walkthrough: Walkthrough,
     pageOrder: readonly string[],
+    reservedNames: Iterable<string> = [],
   ): ReadonlyMap<string, string> {
     const listed = new Set(pageOrder);
     if (
@@ -116,9 +124,10 @@ export async function openWritableCbz(
       throw new RangeError("pageOrder must list every page exactly once");
     }
     // A listed file that is not in the CBZ keeps its name, so no page may take it.
-    const missing = walkthrough.pages
-      .map((page) => page.file)
-      .filter((file) => !listed.has(file));
+    const missing = [
+      ...walkthrough.pages.map((page) => page.file),
+      ...reservedNames,
+    ].filter((file) => !listed.has(file));
     return planPageRenames(pageOrder, missing);
   }
 
@@ -142,7 +151,7 @@ export async function openWritableCbz(
     }
 
     const renames = options.pageOrder
-      ? pageRenames(walkthrough, options.pageOrder)
+      ? pageRenames(walkthrough, options.pageOrder, options.reservedNames)
       : new Map<string, string>();
 
     let output = walkthrough;

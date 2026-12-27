@@ -141,7 +141,7 @@ describe("importJson", () => {
 describe("exportJson", () => {
   it("downloads walkthrough.json and leaves edited alone", async () => {
     const { store, download } = await opened();
-    store.getState().exportJson();
+    await store.getState().exportJson();
     expect(download).toHaveBeenCalledTimes(1);
     const [blob, name] = download.mock.calls[0]!;
     expect(name).toBe("walkthrough.json");
@@ -155,7 +155,7 @@ describe("exportJson", () => {
   it("keeps edited true when it was already", async () => {
     const { store } = await opened();
     store.getState().importJson(IMPORTED);
-    store.getState().exportJson();
+    await store.getState().exportJson();
     expect(store.getState().edited).toBe(true);
   });
 
@@ -163,7 +163,7 @@ describe("exportJson", () => {
     const { store, download } = await opened();
     const bad = { ...store.getState().walkthrough!, format: "nope" };
     store.setState({ walkthrough: bad as never });
-    store.getState().exportJson();
+    await store.getState().exportJson();
     expect(download).not.toHaveBeenCalled();
     expect(store.getState().error).toMatch(/could not be exported/);
   });
