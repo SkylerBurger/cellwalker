@@ -213,6 +213,20 @@ describe("guards", () => {
     expect(match(e, ctx({ tool: "polygon" }))).toBe("duplicate-cell");
   });
 
+  it.each([
+    ["undo", key("z", { ctrlKey: true })],
+    ["undo", key("z", { metaKey: true })],
+    ["redo", key("z", { ctrlKey: true, shiftKey: true })],
+    ["redo", key("y", { ctrlKey: true })],
+  ])("claims %s without acting while a polygon is being drawn", (id, e) => {
+    const drawing = ctx({ tool: "polygon", polygonDraft: true });
+    expect(match(e, drawing)).toBeNull();
+    expect(isClaimedOnly(e, drawing)).toBe(true);
+    const list = { typing: false, interactive: false, inCellList: true };
+    expect(isClaimedOnly(e, { ...drawing, target: list })).toBe(true);
+    expect(match(e, ctx({ tool: "polygon" }))).toBe(id);
+  });
+
   it("deletes only with a selected cell, and never on repeat", () => {
     expect(match(key("Delete"), ctx({ selectedCell: null }))).toBeNull();
     expect(match(key("Backspace"), ctx({ selectedCell: null }))).toBeNull();
