@@ -136,6 +136,8 @@ export interface EditorState {
   future: HistoryEntry[];
   /** True while the preview overlay is open. Reset when a document is replaced. */
   previewOpen: boolean;
+  /** True while the thumbnail grid is open. Reset by another document, not by a save. */
+  gridOpen: boolean;
   /** True while the shortcut help dialog is open. */
   helpOpen: boolean;
 }
@@ -239,6 +241,9 @@ export interface EditorActions {
   /** Opens the preview. Does nothing without a book or without views. */
   openPreview(): void;
   closePreview(): void;
+  /** Opens the thumbnail grid. Does nothing without a book or without views. */
+  openGrid(): void;
+  closeGrid(): void;
   openHelp(): void;
   closeHelp(): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
@@ -985,6 +990,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       past: [],
       future: [],
       previewOpen: false,
+      gridOpen: false,
       helpOpen: false,
 
       async open(file) {
@@ -1043,6 +1049,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           past: [],
           future: [],
           previewOpen: false,
+          gridOpen: false,
           notices: loaded.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         void startAutosave(loaded);
@@ -1183,6 +1190,16 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         set({ previewOpen: false });
       },
 
+      openGrid() {
+        const { book, walkthrough } = get();
+        if (!book || !walkthrough || walkthrough.views.length === 0) return;
+        set({ gridOpen: true });
+      },
+
+      closeGrid() {
+        set({ gridOpen: false });
+      },
+
       openHelp() {
         set({ helpOpen: true });
       },
@@ -1291,6 +1308,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           past: [],
           future: [],
           previewOpen: false,
+          gridOpen: false,
           notices: read.notices.map((text) => ({ id: nextNoticeId++, text })),
         });
         const mine = ++documents;
@@ -1335,6 +1353,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           past: [],
           future: [],
           previewOpen: false,
+          gridOpen: false,
         });
       },
 

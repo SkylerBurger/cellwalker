@@ -233,9 +233,14 @@ h1 {
 }
 
 /* Fills the space that keeps the buttons after it at the right. */
+/* Beside the page field; the rest of the header goes to the right. */
+.page-grid-button {
+  margin-right: auto;
+}
+
 .page-field {
   position: relative;
-  flex: 1 0 auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -299,7 +304,7 @@ h1 {
     gap: 0.5rem;
   }
 
-  .book-header:has(.polygon-buttons) .page-field-count {
+  .book-header:has(.polygon-buttons) :is(.page-field-count, .page-grid-button) {
     display: none;
   }
 }
@@ -338,6 +343,13 @@ h1 {
   .book-header:has(.polygon-buttons) :is(.page-field, .view-stepper),
   .polygon-buttons-title {
     display: none;
+  }
+}
+
+/* Fits a small tablet held upright (744px), with the pages panel hidden. */
+@media (max-width: 768px) {
+  .book-header {
+    gap: 0.25rem;
   }
 }
 
@@ -972,6 +984,95 @@ h1 {
 
 .strip-unused {
   padding: 0.4rem;
+}
+
+.grid-modal {
+  box-sizing: border-box;
+  width: calc(100vw - 2rem);
+  max-width: none;
+  height: calc(100dvh - 2rem);
+  max-height: none;
+}
+
+/* Only while open: `display` would show a closed dialog. */
+.grid-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.grid-list {
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.grid-rtl {
+  direction: rtl;
+}
+
+/* A spread's pages are already in screen order. */
+.grid-item {
+  direction: ltr;
+  max-width: 100%;
+}
+
+.grid-tile,
+.grid-unused {
+  box-sizing: border-box;
+  padding: 0.4rem;
+  border: 2px solid transparent;
+  border-radius: 0.375rem;
+}
+
+.grid-tile {
+  display: block;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.grid-tile:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.grid-tile[aria-current="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* Kept under half of THUMBNAIL_RENDER_HEIGHT, to be sharp on a 2x screen. */
+.grid-pages {
+  display: flex;
+  justify-content: center;
+  min-width: 6rem;
+  height: 240px;
+}
+
+.grid-unused .grid-pages {
+  opacity: 0.5;
+}
+
+/* Wraps to the tile's width instead of widening it. */
+.grid-caption {
+  display: flex;
+  flex-direction: column;
+  width: 0;
+  min-width: 100%;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  text-align: center;
 }
 
 .strip-item {

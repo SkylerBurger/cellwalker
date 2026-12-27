@@ -33,7 +33,7 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 | Area                  | What it holds                                                                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page number field and page count                 |
+| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page number field and page count, Find a page    |
 | Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                              |
 | Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                              |
 | Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |
@@ -103,6 +103,18 @@ Settled in [#101](https://github.com/SkylerBurger/cellwalker/issues/101).
 - Captions show page numbers, not file names. The View tab lists the file names, so
   they don't depend on a tooltip that touch users can't open. A missing page's
   caption is its file name, because it has no number.
+
+### Thumbnail grid
+
+Settled in [#112](https://github.com/SkylerBurger/cellwalker/issues/112).
+
+- A Find a page button (`layout-grid`) beside the page number field, or `T`, opens a
+  near-fullscreen dialog. In the header it stays reachable with the pages panel hidden.
+- One tile per view, 240px high, so a spread is one wide tile. Pages in no view are
+  dimmed and can't be picked.
+- Moving through the grid does not select a view. Enter, Space or a click does.
+- The button hides with the page count while a polygon is being drawn in a window of
+  1400px or less.
 
 ### Polygon buttons
 

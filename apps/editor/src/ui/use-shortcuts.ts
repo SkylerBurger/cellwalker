@@ -56,6 +56,8 @@ export function runShortcut(id: ShortcutId) {
       return state.selectView(state.selectedView + 1);
     case "go-to-page":
       return focusPageField();
+    case "page-grid":
+      return state.openGrid();
     case "delete-cell": {
       const { walkthrough, selectedCell, selectedView } = state;
       if (!walkthrough || selectedCell === null) return;

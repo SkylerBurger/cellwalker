@@ -5,7 +5,9 @@ import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { documentTitle } from "./ui/book-details.js";
 import { BookHeader } from "./ui/BookHeader.js";
+import { BookThumbnails } from "./ui/BookThumbnails.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { PageGridDialog } from "./ui/PageGridDialog.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { SidePanel } from "./ui/SidePanel.js";
 import { Toast } from "./ui/Toast.js";
@@ -38,7 +40,10 @@ export function App() {
         <>
           <BookHeader />
           <main className="workspace" inert={status === "loading"}>
-            <ThumbnailStrip />
+            <BookThumbnails cbz={book.cbz}>
+              <ThumbnailStrip />
+              <PageGridDialog />
+            </BookThumbnails>
             <div className="stage">
               <WorkspaceCanvas />
             </div>

@@ -84,6 +84,14 @@ describe("bindings", () => {
     expect(match(key("g"), target({ typing: true }))).toBeNull();
   });
 
+  it("T opens the thumbnail grid, in either case, without Ctrl/Cmd/Alt", () => {
+    expect(match(key("t"))).toBe("page-grid");
+    expect(match(key("T", { shiftKey: true }))).toBe("page-grid");
+    expect(match(key("t", { ctrlKey: true }))).toBeNull();
+    expect(match(key("t", { metaKey: true }))).toBeNull();
+    expect(match(key("t"), target({ typing: true }))).toBeNull();
+  });
+
   it("Delete and Backspace delete the selected cell", () => {
     expect(match(key("Delete"))).toBe("delete-cell");
     expect(match(key("Backspace"))).toBe("delete-cell");
@@ -283,6 +291,7 @@ describe("gesture guard", () => {
     key("PageUp"),
     key("PageDown"),
     key("g"),
+    key("t"),
     key("Enter"),
     key("?", { shiftKey: true }),
   ];

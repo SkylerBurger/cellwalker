@@ -1,4 +1,3 @@
-import type { Cbz } from "@cellwalker/cbz";
 import type { Walkthrough } from "@cellwalker/format";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
@@ -6,17 +5,15 @@ import { GripVertical, SquarePlus, Trash2 } from "lucide-react";
 import {
   memo,
   useCallback,
+  useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import type { LoadedBook } from "../book/load-book.js";
 import {
-  createStripBuilder,
   deletePageBlock,
   type DeletePageBlock,
   type StripPage,
@@ -34,65 +31,28 @@ import {
   SPLIT_FIRST,
   type DeletePageTarget,
 } from "../state/delete-page-text.js";
-import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
 import {
   addUnusedPageAsView,
   beginStripDrag,
   dropStripItem,
   type StripDrag,
 } from "../state/strip-actions.js";
-import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
+import { plural, viewLabel } from "../state/view-text.js";
 import { DeletePageDialog } from "./DeletePageDialog.js";
 import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
-import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
+import { PageNames, Thumb } from "./Thumb.js";
 import {
+  ThumbnailSourceContext,
   VisibilityContext,
-  useNearVisible,
-  useThumbnail,
 } from "./thumbnail-hooks.js";
-import { usePageReader } from "./use-page-reader.js";
 import { useReorderDrag } from "./use-reorder-drag.js";
 import { useSteadyScroll } from "./use-steady-scroll.js";
+import { useStripItems } from "./use-strip-items.js";
 import { createVisibilityHub } from "./visibility.js";
-
-/** Used for pages whose size is unknown. */
-const FALLBACK_ASPECT = 2 / 3;
-
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
-
-function Thumb({ page }: { page: StripPage }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const near = useNearVisible(ref);
-  const state = useThumbnail(page.file, near && page.exists);
-  const style = {
-    "--aspect": page.aspect ?? FALLBACK_ASPECT,
-  } as CSSProperties;
-
-  let content;
-  if (!page.exists) {
-    content = <span className="thumb-note">Missing from the archive</span>;
-  } else if (state?.status === "ready") {
-    content = <img src={state.url} alt="" draggable={false} />;
-  } else if (state?.status === "unreadable") {
-    content = <span className="thumb-note">Can’t read this page</span>;
-  }
-  return (
-    <span ref={ref} className="thumb" style={style}>
-      {content}
-    </span>
-  );
-}
-
-const PageNames = ({ pages }: { pages: StripPage[] }) =>
-  pageCaptions(pages).map((line, i) => (
-    <span key={`${i}:${line}`} className="strip-name">
-      {line}
-    </span>
-  ));
 
 const itemClass = (base: string, isDragging: boolean) =>
   isDragging ? `${base} is-dragging` : base;
@@ -151,11 +111,6 @@ const ViewItem = memo(function ViewItem({
     disabled: !editing,
   });
   const n = item.viewIndex + 1;
-  const label =
-    `View ${n}, ${item.pages.length === 1 ? "page" : "pages"} ` +
-    item.pages.map((p) => p.number ?? `${p.file} (missing)`).join(" and ") +
-    `, ${LAYOUT_LABELS[item.layout].long.toLowerCase()}` +
-    (item.cellCount > 0 ? `, ${plural(item.cellCount, "cell", "cells")}` : "");
   return (
     <li
       // Without its grip, the whole item would be the drag handle, and be
@@ -168,7 +123,7 @@ const ViewItem = memo(function ViewItem({
         type="button"
         className="strip-view"
         aria-current={selected ? "true" : undefined}
-        aria-label={label}
+        aria-label={viewLabel(item)}
         tabIndex={selected ? 0 : -1}
         onClick={() => onSelect(item.viewIndex)}
       >
@@ -285,31 +240,17 @@ const UnusedItem = memo(function UnusedItem({
 });
 
 function StripList() {
+  const items = useStripItems();
   const book = useEditor((s) => s.book);
   const walkthrough = useEditor((s) => s.walkthrough);
   const pageOrder = useEditor((s) => s.pageOrder);
-  const blankPages = useEditor((s) => s.blankPages);
-  const deletedPages = useEditor((s) => s.deletedPages);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
   const editing = useEditor((s) => s.editingPages);
   const listRef = useRef<HTMLOListElement>(null);
   const rememberPlace = useSteadyScroll(listRef);
-  const build = useState(createStripBuilder)[0];
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
-
-  const items = useMemo(
-    () =>
-      book && walkthrough
-        ? build({
-            walkthrough,
-            archiveOrder: pageOrderOf({ book, pageOrder }),
-            sizes: pageSizesOf({ book, blankPages, deletedPages }),
-          })
-        : [],
-    [build, book, walkthrough, pageOrder, blankPages, deletedPages],
-  );
 
   const viewButton = (index: number) =>
     listRef.current?.querySelector<HTMLElement>(
@@ -489,17 +430,12 @@ function StripList() {
   );
 }
 
-function StripThumbnails({ cbz }: { cbz: Cbz }) {
-  return (
-    <ThumbnailProviderGate reader={usePageReader(cbz)}>
-      <StripList />
-    </ThumbnailProviderGate>
-  );
+function StripThumbnails() {
+  const source = useContext(ThumbnailSourceContext);
+  return source && <StripList key={source.id} />;
 }
 
 export function ThumbnailStrip() {
-  const cbz = useEditor((s) => s.book?.cbz);
-  if (!cbz) return null;
   return (
     <ResizablePanel
       panel="pages"
@@ -509,7 +445,7 @@ export function ThumbnailStrip() {
     >
       <div className="strip-content">
         <PageTools />
-        <StripThumbnails cbz={cbz} />
+        <StripThumbnails />
       </div>
     </ResizablePanel>
   );

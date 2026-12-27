@@ -10,11 +10,14 @@ export function Modal({
   title,
   onCancel,
   returnFocus = false,
+  className,
   children,
 }: {
   title: string;
   onCancel(): void;
   returnFocus?: boolean;
+  /** Added to the dialog's own class. */
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -47,7 +50,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={className ? `modal ${className}` : "modal"}
       aria-labelledby={titleId}
       onCancel={(event) => {
         // Close by unmounting, so the parent stays in charge.

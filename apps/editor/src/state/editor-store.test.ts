@@ -887,6 +887,24 @@ describe("preview and help flags", () => {
     expect(store.getState().previewOpen).toBe(false);
   });
 
+  it("opens the grid only with a book, and another book closes it", async () => {
+    const { store, pending, file } = controlledStore();
+    store.getState().openGrid();
+    expect(store.getState().gridOpen).toBe(false);
+    const first = store.getState().open(file("a.cbz"));
+    pending[0]!.resolve(fakeBook("a.cbz"));
+    await first;
+    store.getState().openGrid();
+    expect(store.getState().gridOpen).toBe(true);
+    store.getState().closeGrid();
+    expect(store.getState().gridOpen).toBe(false);
+    store.getState().openGrid();
+    const second = store.getState().open(file("b.cbz"));
+    pending[1]!.resolve(fakeBook("b.cbz"));
+    await second;
+    expect(store.getState().gridOpen).toBe(false);
+  });
+
   it("opens and closes help", () => {
     const store = createEditorStore({ loadBook: () => Promise.reject() });
     store.getState().openHelp();

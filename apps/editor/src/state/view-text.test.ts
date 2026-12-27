@@ -9,6 +9,7 @@ import {
   droppedSettingsSentence,
   pageCaptions,
   removalSentence,
+  viewLabel,
 } from "./view-text.js";
 
 const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
@@ -38,6 +39,42 @@ describe("pageCaptions", () => {
     ],
   ])("captions %s", (_, pages, expected) => {
     expect(pageCaptions(pages)).toEqual(expected);
+  });
+});
+
+describe("viewLabel", () => {
+  const page = (file: string, number: number | null) => ({
+    file,
+    number,
+    aspect: null,
+    exists: number !== null,
+  });
+
+  it("names the view, its pages, its layout and its cells", () => {
+    const item = {
+      kind: "view",
+      key: "view:0:a",
+      viewIndex: 2,
+      pages: [page("a.png", 4), page("b.png", 5)],
+      cellCount: 2,
+      layout: "pair",
+    } as const;
+    expect(viewLabel({ ...item, pages: [...item.pages] })).toBe(
+      "View 3, pages 4 and 5, two pages paired, 2 cells",
+    );
+  });
+
+  it("names a missing page by its file, and leaves out an empty cell count", () => {
+    expect(
+      viewLabel({
+        kind: "view",
+        key: "view:0:gone.png",
+        viewIndex: 0,
+        pages: [page("gone.png", null)],
+        cellCount: 0,
+        layout: "single",
+      }),
+    ).toBe("View 1, page gone.png (missing), single page");
   });
 });
 

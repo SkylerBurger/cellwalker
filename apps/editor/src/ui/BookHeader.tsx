@@ -1,4 +1,4 @@
-import { Save } from "lucide-react";
+import { LayoutGrid, Save } from "lucide-react";
 import { usePreferences } from "../state/app-preferences.js";
 import { viewPageNumbers } from "../model/index.js";
 import { editorStore, useEditor } from "../state/app-store.js";
@@ -7,11 +7,13 @@ import { jumpToPage } from "../state/page-jump-actions.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
+import { IconButton } from "./IconButton.js";
 import { PageField } from "./PageField.js";
 import { PanelToggle } from "./PanelToggle.js";
 import { usePolygonDraft } from "./polygon-draft-state.js";
 import { PolygonButtons } from "./PolygonButtons.js";
 import { PreviewButton } from "./PreviewButton.js";
+import { shortcutKeys } from "./shortcuts.js";
 import { runShortcut } from "./use-shortcuts.js";
 import { ViewStepper } from "./ViewStepper.js";
 
@@ -50,6 +52,15 @@ export function BookHeader() {
         disabled={loading}
         onJump={(text) => jumpToPage(editorStore, text)}
         onLeave={focusCanvas}
+      />
+      <IconButton
+        className="button button-icon page-grid-button"
+        label="Find a page"
+        icon={LayoutGrid}
+        keys={shortcutKeys("page-grid")}
+        aria-haspopup="dialog"
+        unavailable={loading || walkthrough.views.length === 0}
+        onClick={() => runShortcut("page-grid")}
       />
       {polygonDraft && (
         <PolygonButtons
