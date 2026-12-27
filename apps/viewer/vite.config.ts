@@ -45,7 +45,12 @@ export default defineConfig(({ mode }) => ({
     conditions: ["source", ...defaultClientConditions],
   },
   server: { port: 5174, strictPort: true },
-  build: { outDir: "dist" },
+  build: {
+    outDir: "dist",
+    // The licenses of every bundled package. The Lucide icons are copied into
+    // index.html by hand, so theirs is in public/lucide-license.txt.
+    license: { fileName: "third-party-licenses.md" },
+  },
   plugins: [
     VitePWA({
       // The Capacitor shell (`--mode mobile`) ships these files inside the app.
