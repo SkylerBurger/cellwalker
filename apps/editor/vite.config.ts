@@ -31,9 +31,10 @@ export default defineConfig({
     VitePWA({
       strategies: "generateSW",
       // Not "autoUpdate": that reloads every open window, unsaved work or not.
-      // A new version waits instead until no window uses the old one.
+      // A new version waits until someone updates or closes every window.
       registerType: "prompt",
-      injectRegister: "inline",
+      // src/update/register.ts registers it.
+      injectRegister: false,
       manifest,
       workbox: {
         globPatterns: ["**/*.{html,js,css,svg,png,ico,webmanifest}"],
