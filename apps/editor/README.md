@@ -99,6 +99,28 @@ While you edit, the editor saves your work in progress as a draft about a second
 - **When it is cleared:** after a successful Save, or when you choose Discard. Save leaves a draft you haven't decided on alone. Importing a walkthrough while the banner is showing replaces that draft with the import.
 - **Per browser:** drafts live in one browser profile on one machine. They don't follow you to another browser or device, and clearing site data removes them. If IndexedDB isn't available, autosave is off and nothing else changes.
 
+## Installing and working offline
+
+The editor is an installable web app (vite-plugin-pwa, `generateSW`), like the viewer. In Chrome or Edge, install it from the address bar or the browser's menu to get its own window and icon. Installing needs HTTPS or localhost.
+
+- **Offline:** after the first visit the editor starts, opens, edits and saves without a connection. The service worker stores the app only, never your comics. It is off in dev, so build and use `pnpm --filter @cellwalker/editor preview` to try it.
+- **Open with:** once installed, the system can open `.cbz` files with the editor (desktop Chromium only). It reuses the open window, and asks first if that has unsaved edits. The viewer offers to open them too, so pick a default in the system's settings.
+- **Hosting:** all paths are relative to Vite's `base`, so a sub-path only needs that set. Host the editor and viewer side by side, such as `/editor/` and `/viewer/`. If one is inside the other's folder, the outer app's scope covers both.
+
+### Updates
+
+A new version downloads in the background, and a banner offers it. **Update** reloads the editor into it, which closes the open book. The button is off while there are unsaved edits or a file is being written. **Later** hides the banner. The new version is then used once every editor window has been closed.
+
+The editor never reloads by itself. All its windows share one service worker, so updating in one window switches the worker for all of them, but the other windows keep running and show the banner until you update them too. The code is in `src/update/`.
+
+### App icons
+
+The PNG icons in `public/` are made from `public/icon.svg`. After changing it, run:
+
+```
+pnpm --filter @cellwalker/editor pwa-assets
+```
+
 ## Buttons and icons
 
 - Use `IconButton` (`src/ui/IconButton.tsx`) for a button that shows only an icon, and `TooltipButton` for one that also shows text. Their tooltip shows on hover and on keyboard focus, so don't add a `title`.
