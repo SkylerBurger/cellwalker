@@ -16,6 +16,7 @@ const count = (n: number, one: string, many: string) =>
 
 export function BookHeader() {
   const book = useEditor((s) => s.book);
+  const fileName = useEditor((s) => s.fileName);
   const walkthrough = useEditor((s) => s.walkthrough);
   const selectedView = useEditor((s) => s.selectedView);
   const pagesOpen = usePreferences((s) => s.panels.pages);
@@ -45,7 +46,7 @@ export function BookHeader() {
           onNext={() => runShortcut("view-next")}
         />
       )}
-      <h1 title={book.fileName}>{book.fileName}</h1>
+      <h1 title={fileName ?? undefined}>{fileName}</h1>
       <p className="book-facts" title={facts}>
         {facts}
       </p>
