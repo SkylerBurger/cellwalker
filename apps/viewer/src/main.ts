@@ -273,8 +273,7 @@ setUpTapZoneSettings(settings, tapZones, (changed) => {
 });
 el("settings-button").addEventListener("click", () => settings.showModal());
 
-const openPageJump = setUpPageJump(pageJump, reader);
-position.addEventListener("click", openPageJump);
+const openPageJump = setUpPageJump(pageJump, position, reader);
 document.addEventListener("keydown", (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   if (event.key.toLowerCase() !== "g" || position.hidden) return;

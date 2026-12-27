@@ -2454,6 +2454,59 @@ describe("animated mode switch", () => {
       expect(modeEvents(h)).toHaveLength(0);
     });
 
+    describe("a page asked for while sizes are read", () => {
+      /** Asks for page mode, runs `ask` in the wait, and lets it finish. */
+      async function during(ask: (h: Harness) => void) {
+        const h = await slowSizes();
+        const p = h.reader.setMode("page");
+        await settle();
+        expect(h.reader.mode).toBe("guided");
+        ask(h);
+        h.open();
+        await settle();
+        await h.run(1000);
+        await p;
+        await h.run(1000);
+        return h;
+      }
+
+      it("is where the switch lands, even with no guided step", async () => {
+        const h = await during(({ reader }) => {
+          expect(reader.goToPage(5)).toBe(true);
+          expect(reader.pageIndex).toBe(5);
+        });
+        expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p5"] });
+        // Back in guided mode: near that page, not the step left behind.
+        await h.reader.setMode("guided");
+        await h.run(1000);
+        expect(h.reader.index).toBe(4);
+      });
+
+      it("is turned by next and prev, and replaced by goTo", async () => {
+        const turned = await during(({ reader }) => {
+          reader.goToPage(5);
+          reader.next();
+          reader.prev();
+        });
+        expect(turned.reader.pageIndex).toBe(4);
+        const replaced = await during(({ reader }) => {
+          reader.goToPage(5);
+          reader.goTo(3);
+        });
+        expect(replaced.reader.pageIndex).toBe(3);
+      });
+
+      it("is dropped when the switch is cancelled", async () => {
+        const h = await during(({ reader }) => {
+          reader.goToPage(5);
+          void reader.setMode("guided");
+          expect(reader.pageIndex).toBe(1);
+        });
+        expect(h.reader.mode).toBe("guided");
+        expect(h.reader.index).toBe(0);
+      });
+    });
+
     it("returns targetMode to mode after a load or destroy mid-switch", async () => {
       const h = await slowSizes();
       const p = h.reader.setMode("page");

@@ -19,14 +19,22 @@ export function jumpToPage(text: string, reader: PageReader): string | null {
     : `Page ${page} isn’t in the guided view.`;
 }
 
-/** Connects the dialog's controls. Returns what opens it. */
+/** A held Enter would open the dialog, submit it, open it again, and so on. */
+function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.key === "Enter" && event.repeat) event.preventDefault();
+}
+
+/** Connects the dialog and the button that opens it. Returns what opens it. */
 export function setUpPageJump(
   dialog: HTMLDialogElement,
+  button: HTMLElement,
   reader: PageReader,
 ): () => void {
   const input = dialog.querySelector("input")!;
   const count = dialog.querySelector("output")!;
   const error = dialog.querySelector("[role=alert]")!;
+  /** The page number the dialog opened with. */
+  let current = "";
 
   function showError(text: string | null): void {
     error.textContent = text;
@@ -35,7 +43,9 @@ export function setUpPageJump(
 
   input.addEventListener("input", () => showError(null));
   dialog.querySelector("form")!.addEventListener("submit", (event) => {
-    const problem = jumpToPage(input.value, reader);
+    // Unchanged, it must not go back to the page's first step.
+    const problem =
+      input.value === current ? null : jumpToPage(input.value, reader);
     showError(problem);
     if (problem === null) return; // The form closes the dialog.
     event.preventDefault();
@@ -46,13 +56,19 @@ export function setUpPageJump(
     .querySelector("[type=button]")!
     .addEventListener("click", () => dialog.close());
   // The reader hears arrow keys on the document: they must not turn pages here.
-  dialog.addEventListener("keydown", (event) => event.stopPropagation());
+  dialog.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    ignoreHeldEnter(event);
+  });
 
-  return () => {
+  function open(): void {
     showError(null);
-    input.value = String((reader.pageIndex ?? 0) + 1);
+    input.value = current = String((reader.pageIndex ?? 0) + 1);
     count.textContent = `of ${reader.pageCount}`;
     dialog.showModal();
     input.select();
-  };
+  }
+  button.addEventListener("keydown", ignoreHeldEnter);
+  button.addEventListener("click", open);
+  return open;
 }
