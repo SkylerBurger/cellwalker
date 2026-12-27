@@ -18,11 +18,11 @@ The service worker is disabled in dev. To test offline and install behavior, bui
 - **Drag and drop**: drop a `.cbz` onto the window.
 - **Open with**: once the app is installed, the OS can open `.cbz` files with it (`file_handlers` plus `launchQueue`). This works in desktop Chromium only.
 
-While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current position.
+While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current page, in both modes.
 
 ## Go to a page
 
-Tapping the position readout, or pressing `G`, opens a dialog that goes to a page by number. It counts the book's pages in both modes, while the readout counts steps in guided mode. In guided mode it goes to the page's first step. A number that is out of range, or a page the guided view never shows, gives a message in the dialog and changes nothing.
+Tapping the position readout, or pressing `G`, opens a dialog that goes to a page by number. In guided mode it goes to the page's first step. A number that is out of range, or a page the guided view never shows, gives a message in the dialog and changes nothing.
 
 ## Reading position
 

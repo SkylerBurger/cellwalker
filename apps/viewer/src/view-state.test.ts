@@ -14,7 +14,7 @@ describe("formatPosition", () => {
     expect(formatPosition(11, 80)).toBe("12 / 80");
     expect(formatPosition(0, 1)).toBe("1 / 1");
   });
-  it("is empty without a step", () => {
+  it("is empty without a page", () => {
     expect(formatPosition(null, 80)).toBe("");
     expect(formatPosition(0, 0)).toBe("");
   });

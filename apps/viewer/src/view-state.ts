@@ -3,13 +3,13 @@
 import { CbzError } from "@cellwalker/cbz";
 import type { ReaderFallback, ReaderMode } from "@cellwalker/player";
 
-/** "12 / 80" for the step at 0-based `index`; empty when there is none. */
+/** "12 / 80" for the page at 0-based `index`; empty when there is none. */
 export function formatPosition(
   index: number | null,
-  stepCount: number,
+  pageCount: number,
 ): string {
-  if (index === null || stepCount <= 0) return "";
-  return `${index + 1} / ${stepCount}`;
+  if (index === null || pageCount <= 0) return "";
+  return `${index + 1} / ${pageCount}`;
 }
 
 /** The mode toggle only makes sense for a book with a walkthrough. */

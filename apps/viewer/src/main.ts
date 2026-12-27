@@ -108,9 +108,13 @@ function firstPageSettled(): void {
   cover.finish(uncover, hideLoading);
 }
 
-/** Hidden without a position, as there is then no page to go from either. */
-function showPosition(index: number | null, stepCount: number): void {
-  position.textContent = formatPosition(index, stepCount);
+/**
+ * Counts pages in guided mode too, as "Go to page" does. Hidden until something
+ * is shown, as there is then no page to go from either.
+ */
+function showPosition(): void {
+  const page = reader.index === null ? null : reader.pageIndex;
+  position.textContent = formatPosition(page, reader.pageCount);
   position.hidden = position.textContent === "";
 }
 
@@ -124,7 +128,7 @@ function updateToolbar(): void {
     pageIcon.toggleAttribute("hidden", otherMode(mode) !== "page");
     guidedIcon.toggleAttribute("hidden", otherMode(mode) !== "guided");
   }
-  showPosition(reader.index, reader.stepCount);
+  showPosition();
 }
 
 /** Never throws, so a rejected `Reader.load` or `setMode` is not ours. */
@@ -155,7 +159,7 @@ function handleEvent(event: ReaderEvent): void {
       updateToolbar();
       break;
     case "position":
-      showPosition(event.index, event.stepCount);
+      showPosition();
       if (reader.mode !== null) {
         saver.record({ mode: reader.mode, index: event.index });
       }
