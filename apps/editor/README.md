@@ -109,7 +109,7 @@ The editor is an installable web app (vite-plugin-pwa, `generateSW`), like the v
 
 ### Updates
 
-A new version downloads in the background, and a banner offers it. **Update** reloads the editor into it, which closes the open book. The button is off while there are unsaved edits or a file is being written. **Later** hides the banner. The new version is then used once every editor window has been closed.
+A new version downloads in the background, and a banner offers it. **Update** reloads the editor into it, which closes the open book. The button is off while there are unsaved edits, a half-drawn polygon or a file being written. **Later** hides the banner. The new version is then used once every editor window has been closed.
 
 The editor never reloads by itself. All its windows share one service worker, so updating in one window switches the worker for all of them, but the other windows keep running and show the banner until you update them too. The code is in `src/update/`.
 

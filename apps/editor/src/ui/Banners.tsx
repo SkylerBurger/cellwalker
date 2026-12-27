@@ -1,7 +1,8 @@
 import { useStore } from "zustand";
 import { useEditor } from "../state/app-store.js";
 import { appUpdate } from "../update/register.js";
-import { hasUnsavedWork } from "../update/unsaved-work.js";
+import { updateBlocker } from "../update/update-blocker.js";
+import { usePolygonDraft } from "./polygon-draft-state.js";
 import { UpdateBanner } from "./UpdateBanner.js";
 
 export function Banners() {
@@ -14,7 +15,8 @@ export function Banners() {
   const discardDraft = useEditor((s) => s.discardDraft);
 
   const bookOpen = useEditor((s) => s.book !== null);
-  const unsaved = useEditor(hasUnsavedWork);
+  const drawing = usePolygonDraft() !== null;
+  const blocker = useEditor((s) => updateBlocker(s, drawing));
   const update = useStore(appUpdate.store);
 
   return (
@@ -46,7 +48,7 @@ export function Banners() {
       {update.ready && (
         <UpdateBanner
           bookOpen={bookOpen}
-          unsaved={unsaved}
+          blocker={blocker}
           onUpdate={update.update}
           onLater={update.later}
         />

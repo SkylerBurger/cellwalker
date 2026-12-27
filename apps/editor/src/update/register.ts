@@ -1,9 +1,11 @@
 import { editorStore } from "../state/app-store.js";
+import { getPolygonDraft } from "../ui/polygon-draft-state.js";
 import { createAppUpdate } from "./app-update.js";
-import { hasUnsavedWork } from "./unsaved-work.js";
+import { updateBlocker } from "./update-blocker.js";
 
 export const appUpdate = createAppUpdate({
-  hasUnsavedWork: () => hasUnsavedWork(editorStore.getState()),
+  hasUnsavedWork: () =>
+    updateBlocker(editorStore.getState(), getPolygonDraft() !== null) !== null,
   reload: () => window.location.reload(),
 });
 

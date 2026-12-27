@@ -4,7 +4,6 @@ import {
   type UpdateRegistration,
   type UpdateWorker,
 } from "./app-update.js";
-import { hasUnsavedWork } from "./unsaved-work.js";
 
 class FakeWorker implements UpdateWorker {
   listeners: (() => void)[] = [];
@@ -132,15 +131,5 @@ describe("createAppUpdate", () => {
     registration.download();
     page.state().later();
     expect(page.state().ready).toBe(false);
-  });
-});
-
-describe("hasUnsavedWork", () => {
-  const saved = { edited: false, saving: false, writingFiles: 0 };
-  it("covers edits, a running save and files being written", () => {
-    expect(hasUnsavedWork(saved)).toBe(false);
-    expect(hasUnsavedWork({ ...saved, edited: true })).toBe(true);
-    expect(hasUnsavedWork({ ...saved, saving: true })).toBe(true);
-    expect(hasUnsavedWork({ ...saved, writingFiles: 1 })).toBe(true);
   });
 });
