@@ -200,6 +200,10 @@ To change the layout while attached, pass a function as `tapZones`. It gets the 
 - A second pointer (a pinch) cancels the gesture. Gestures that start on a link, button, form control or editable element belong to that control. Only the primary button counts.
 - `ArrowRight` and `ArrowLeft` go forward and back in a left-to-right book, and the other way round in a right-to-left one. Keys with a modifier, keys that arrive while typing in a form field or editable element, and key events already handled (`defaultPrevented`) are ignored. Holding a key moves once.
 
+## Fullscreen
+
+`createFullscreen(options)` puts the whole page in fullscreen, so a host's toolbars and dialogs stay visible. Create it once per page. It has `supported`, `isActive()`, `toggle()` (call it from a click or a key press; it never rejects) and `subscribe(listener)`, which returns the undo. Read the state from `isActive` and `subscribe`, not from `toggle`, because Esc can leave fullscreen too. `lockEscape: true` sends Esc to the page where the browser has the Keyboard Lock API and the user allows it.
+
 ## Player
 
 ### Usage
