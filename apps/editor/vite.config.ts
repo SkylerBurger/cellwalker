@@ -8,5 +8,9 @@ export default defineConfig({
     conditions: ["source", ...defaultClientConditions],
   },
   server: { port: 5173, strictPort: true },
-  build: { outDir: "dist" },
+  build: {
+    outDir: "dist",
+    // The licenses of everything bundled, including the Lucide icons.
+    license: { fileName: "third-party-licenses.md" },
+  },
 });
