@@ -1,3 +1,4 @@
+import { SquarePlus } from "lucide-react";
 import {
   memo,
   useCallback,
@@ -138,11 +139,14 @@ const UnusedItem = memo(function UnusedItem({
       </div>
       <button
         type="button"
-        className="button strip-add"
+        className="button button-labelled strip-add"
+        // Starts with the visible text, so voice control can find it.
+        aria-label={`Add as view: ${item.page.file}`}
         disabled={item.size === null}
         aria-describedby={item.size === null ? reasonId : undefined}
         onClick={() => onAdd(item.page.file)}
       >
+        <SquarePlus className="icon" aria-hidden="true" />
         Add as view
       </button>
       {item.size === null && (

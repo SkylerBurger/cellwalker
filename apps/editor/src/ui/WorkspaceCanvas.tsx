@@ -8,6 +8,15 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import {
+  Maximize,
+  MousePointer2,
+  SquareDashed,
+  Waypoints,
+  ZoomIn,
+  ZoomOut,
+  type LucideIcon,
+} from "lucide-react";
 import type { Walkthrough } from "@cellwalker/format";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
@@ -34,6 +43,7 @@ import type { Tool } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
+import { IconButton, TooltipButton } from "./IconButton.js";
 import { ToolOverlay } from "./ToolOverlay.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -43,10 +53,15 @@ const KEY_PAN_PX = 64;
 /** Zoom factor of the toolbar buttons and the + and - keys. */
 const STEP_ZOOM = 1.25;
 
-const TOOLS: { tool: Tool; label: string; key: string }[] = [
-  { tool: "select", label: "Select", key: "V" },
-  { tool: "box", label: "Box", key: "B" },
-  { tool: "polygon", label: "Polygon", key: "P" },
+const TOOLS: {
+  tool: Tool;
+  label: string;
+  key: string;
+  icon: LucideIcon;
+}[] = [
+  { tool: "select", label: "Select", key: "V", icon: MousePointer2 },
+  { tool: "box", label: "Box", key: "B", icon: SquareDashed },
+  { tool: "polygon", label: "Polygon", key: "P", icon: Waypoints },
 ];
 
 const INITIAL_CAMERA: Camera = { center: [0.5, 0.5], zoom: 1 };
@@ -459,48 +474,47 @@ function CanvasStage({
         aria-label="Tools"
       >
         {TOOLS.map((t) => (
-          <button
+          <TooltipButton
             key={t.tool}
-            type="button"
-            className="button"
+            className="button button-labelled"
+            tooltip={t.label}
+            keys={t.key}
             aria-pressed={tool === t.tool}
-            title={`${t.label} (${t.key})`}
             onClick={() => setTool(t.tool)}
           >
+            <t.icon className="icon" aria-hidden="true" />
             {t.label}
-          </button>
+          </TooltipButton>
         ))}
       </div>
       <div className="canvas-toolbar" role="toolbar" aria-label="Zoom">
-        <button
-          type="button"
-          className="button"
-          aria-label="Zoom out"
-          disabled={!limits}
+        <IconButton
+          label="Zoom out"
+          icon={ZoomOut}
+          keys="- (on the canvas)"
+          unavailable={!limits}
           onClick={() => zoomBy(1 / STEP_ZOOM)}
-        >
-          −
-        </button>
+        />
         <span className="canvas-zoom" aria-label="Zoom level">
           {zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}%
         </span>
-        <button
-          type="button"
-          className="button"
-          aria-label="Zoom in"
-          disabled={!limits}
+        <IconButton
+          label="Zoom in"
+          icon={ZoomIn}
+          keys="+ (on the canvas)"
+          unavailable={!limits}
           onClick={() => zoomBy(STEP_ZOOM)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={!limits}
+        />
+        <TooltipButton
+          className="button button-labelled"
+          tooltip="Fit the view to the canvas"
+          keys="0 (on the canvas)"
+          unavailable={!limits}
           onClick={fitView}
         >
+          <Maximize className="icon" aria-hidden="true" />
           Fit
-        </button>
+        </TooltipButton>
       </div>
     </div>
   );

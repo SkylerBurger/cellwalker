@@ -48,3 +48,10 @@ While you edit, the editor saves your work in progress as a draft about a second
 - **On open:** if a draft exists for the book, a banner shows when it was saved, with **Restore** and **Discard**.
 - **When it is cleared:** after a successful Save, or when you choose Discard. Save leaves a draft you haven't decided on alone. Importing a walkthrough while the banner is showing replaces that draft with the import.
 - **Per browser:** drafts live in one browser profile on one machine. They don't follow you to another browser or device, and clearing site data removes them. If IndexedDB isn't available, autosave is off and nothing else changes.
+
+## Buttons and icons
+
+- Use `IconButton` (`src/ui/IconButton.tsx`) for a button that shows only an icon, and `TooltipButton` for one that also shows text. Their tooltip shows on hover and on keyboard focus, so don't add a `title`.
+- Pass `unavailable` instead of `disabled`, so the button keeps focus and can still show its tooltip.
+- Import icons by name from `lucide-react`. The chosen icons are listed in [the UI spike](../../docs/editor-ui-spike.md#icon-shopping-list).
+- The build writes the licenses of all bundled packages to `dist/third-party-licenses.md`. Deploy it with the app.

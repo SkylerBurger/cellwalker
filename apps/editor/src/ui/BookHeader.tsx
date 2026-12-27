@@ -1,3 +1,4 @@
+import { Save } from "lucide-react";
 import { useEditor } from "../state/app-store.js";
 import { BookSettings } from "./BookSettings.js";
 import { ImportJsonButton } from "./ImportJsonButton.js";
@@ -29,10 +30,11 @@ export function BookHeader() {
       </p>
       <button
         type="button"
-        className="button button-primary"
+        className="button button-labelled button-primary"
         disabled={saving}
         onClick={() => void save()}
       >
+        <Save className="icon" aria-hidden="true" />
         {saving ? "Saving…" : "Save"}
       </button>
       <HistoryButtons />
