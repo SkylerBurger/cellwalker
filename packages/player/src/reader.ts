@@ -11,6 +11,7 @@ import {
   pageLanding,
   mapSliceCamera,
   pageSliceStep,
+  pageStep,
   stepLanding,
   stepPage,
   suggestPageMode,
@@ -143,10 +144,14 @@ const DEFAULT_MODE_SWITCH_MS = 400;
 
 /**
  * A move asked of the reader during an animated exit from guided mode. A
- * goTo index is a guided step index, translated to a page when replayed.
+ * goTo index is a guided step index, translated to a page when replayed; a
+ * goToPage index is a page already.
  */
 type BufferedMove =
-  { type: "next" } | { type: "prev" } | { type: "goTo"; index: number };
+  | { type: "next" }
+  | { type: "prev" }
+  | { type: "goTo"; index: number }
+  | { type: "goToPage"; index: number };
 
 /** An animated guided-to-page switch waiting for the camera to arrive. */
 interface Exit {
@@ -357,6 +362,28 @@ export class Reader {
     return this.stepCountValue;
   }
 
+  /** How many pages the open book has, in either mode; 0 when there is none. */
+  get pageCount(): number {
+    return this.modeValue === null ? 0 : this.open!.files.length;
+  }
+
+  /**
+   * The page the reader is at or heading for, as an index into the book's
+   * pages, in either mode. Null when there is none.
+   */
+  get pageIndex(): number | null {
+    const { open, place } = this;
+    if (!open || this.modeValue === null) return null;
+    const step = open.steps[place];
+    const index =
+      this.modeValue === "page"
+        ? place
+        : step
+          ? open.files.indexOf(stepPage(step))
+          : -1;
+    return index in open.files ? index : null;
+  }
+
   get readingDirection(): ReadingDirection {
     return this.modeValue === null ? "ltr" : this.open!.direction;
   }
@@ -542,6 +569,32 @@ export class Reader {
       this.player?.goTo(stepIndex);
       this.aimSizes();
     }
+  }
+
+  /**
+   * Goes to a page of the book, in either mode. In guided mode that is the
+   * page's first step. Returns false, and stays, if guided mode never shows the
+   * page, or with no open book. During an animated switch to page mode the page
+   * is shown when the switch ends.
+   * @throws RangeError if `pageIndex` is not a page index of the open book.
+   */
+  goToPage(pageIndex: number): boolean {
+    const { open } = this;
+    if (!open || this.modeValue === null) return false;
+    if (!(pageIndex in open.files)) {
+      throw new RangeError("index is not a page index");
+    }
+    if (this.exiting) {
+      this.exiting.moves.push({ type: "goToPage", index: pageIndex });
+      return true;
+    }
+    const index =
+      this.modeValue === "page"
+        ? pageIndex
+        : pageStep(open.files[pageIndex]!, open.steps);
+    if (index === null) return false;
+    this.goTo(index);
+    return true;
   }
 
   /** As `Player.restingTransform`. Null with no player. */
@@ -858,7 +911,9 @@ export class Reader {
         // Each move on its own, so a throwing callback keeps the rest.
         if (move.type === "next") out.run(() => player.next());
         else if (move.type === "prev") out.run(() => player.previous());
-        else {
+        else if (move.type === "goToPage") {
+          out.run(() => player.goTo(move.index));
+        } else {
           // The host still counted guided steps when this was asked, so it
           // lands on that step's page, as the switch itself does.
           const to = landing(move.index);
@@ -987,15 +1042,7 @@ export class Reader {
   private aimSizes(): void {
     const { open } = this;
     if (!open?.measuring || this.modeValue === null) return;
-    const { place } = this;
-    const step = open.steps[place];
-    const index =
-      this.modeValue === "page"
-        ? place
-        : step
-          ? open.files.indexOf(stepPage(step))
-          : -1;
-    open.sizer.aim(Math.max(index, 0));
+    open.sizer.aim(this.pageIndex ?? 0);
   }
 
   /**

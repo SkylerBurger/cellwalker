@@ -4,6 +4,7 @@ import {
   mapSliceCamera,
   pageLanding,
   pageSliceStep,
+  pageStep,
   stepLanding,
   stepPage,
   suggestPageMode,
@@ -105,6 +106,23 @@ describe("pageLanding", () => {
   });
   it("is null when no page is usable", () => {
     expect(pageLanding("p1", files, only())).toBeNull();
+  });
+});
+
+describe("pageStep", () => {
+  const all = steps();
+  it("is the first step of the page", () => {
+    expect(files.slice(0, 4).map((f) => pageStep(f, all))).toEqual([
+      0, 2, 3, 4,
+    ]);
+  });
+  it("is the first step of the spread for a page with no step of its own", () => {
+    const onlyLeft = all.filter((s) => s !== all[3]);
+    expect(pageStep("p2", onlyLeft)).toBe(2);
+  });
+  it("is null for a page in no view, with no fallback to its neighbours", () => {
+    expect(pageStep("p4", all)).toBeNull();
+    expect(pageStep("p0", [])).toBeNull();
   });
 });
 

@@ -831,6 +831,71 @@ async function switchTo(h: Harness, mode: "guided" | "page") {
   await settle();
 }
 
+describe("goToPage", () => {
+  it("goes to the page in page mode", async () => {
+    const h = await opened();
+    await switchTo(h, "page");
+    expect(h.reader.goToPage(5)).toBe(true);
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ index: 5, files: ["p5"] });
+    expect(h.reader.pageIndex).toBe(5);
+  });
+
+  it("goes to the page's first step in guided mode, on a spread too", async () => {
+    const h = await opened();
+    await go(h, 1);
+    for (const [page, step] of [
+      [3, 3],
+      [2, 2],
+      [4, 4],
+      [1, 0],
+    ] as const) {
+      expect(h.reader.goToPage(page)).toBe(true);
+      await settle();
+      expect(h.reader.index).toBe(step);
+      expect(h.reader.pageIndex).toBe(page);
+    }
+    expect(h.reader.mode).toBe("guided");
+  });
+
+  it("stays put for a page guided mode never shows", async () => {
+    const h = await opened();
+    await go(h, 3);
+    const before = h.events.length;
+    expect(h.reader.goToPage(0)).toBe(false);
+    expect(h.reader.goToPage(5)).toBe(false);
+    await settle();
+    expect(h.reader.index).toBe(3);
+    expect(h.events).toHaveLength(before);
+  });
+
+  it("rejects an index that is not a page", async () => {
+    const h = await opened();
+    for (const bad of [-1, 6, 1.5, NaN]) {
+      expect(() => h.reader.goToPage(bad)).toThrow(RangeError);
+    }
+  });
+
+  it("counts the book's pages in both modes", async () => {
+    const h = await opened();
+    expect(h.reader.pageCount).toBe(6);
+    expect(h.reader.pageIndex).toBe(1);
+    await switchTo(h, "page");
+    expect(h.reader.pageCount).toBe(6);
+    expect(h.reader.pageIndex).toBe(1);
+  });
+
+  it("does nothing with no book, or one without pages", async () => {
+    const h = makeReader();
+    expect(h.reader.goToPage(0)).toBe(false);
+    expect(h.reader.pageCount).toBe(0);
+    expect(h.reader.pageIndex).toBeNull();
+    await h.reader.load(makeBook({ pages: [] }).book);
+    expect(h.reader.pageCount).toBe(0);
+    expect(h.reader.pageIndex).toBeNull();
+  });
+});
+
 describe("setMode", () => {
   it("resumes the exact cell after a round trip", async () => {
     const h = await opened();
@@ -2247,6 +2312,20 @@ describe("animated mode switch", () => {
       await h.run(800);
       expect(h.reader.index).toBe(1);
       expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p1"] });
+    });
+
+    it("lands on a page asked meanwhile, even one with no guided step", async () => {
+      const h = await animated();
+      const p = h.reader.setMode("page");
+      await settle();
+      await h.run(100);
+      expect(h.reader.goToPage(5)).toBe(true);
+      expect(() => h.reader.goToPage(6)).toThrow(RangeError);
+      expect(h.reader.index).toBe(0);
+      await h.run(800);
+      await p;
+      await h.run(800);
+      expect(lastPosition(h)).toMatchObject({ mode: "page", files: ["p5"] });
     });
 
     it("keeps moves asked meanwhile for the page, in order", async () => {

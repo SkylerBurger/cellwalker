@@ -82,12 +82,23 @@ export function pageLanding(
 }
 
 /**
+ * The step a page starts at in guided mode, as an index into `steps`: the
+ * first step of the page, else the first step whose view contains it (its half
+ * of a spread may have no step). Null if guided mode never shows the page.
+ */
+export function pageStep(page: string, steps: readonly Step[]): number | null {
+  const own = steps.findIndex((s) => stepPage(s) === page);
+  if (own >= 0) return own;
+  const containing = steps.findIndex((s) => s.view.files.includes(page));
+  return containing >= 0 ? containing : null;
+}
+
+/**
  * The step to show in guided mode for `page`, as an index into `steps`. If
  * the reader is on the page that their last departure from guided mode landed
- * on, that exact step. Otherwise the first step of the page, else the first
- * step whose view contains it; if neither exists, the same for the following
- * pages in book order, then the earlier ones, closest first. Null if there is
- * no step.
+ * on, that exact step. Otherwise the page's `pageStep`; if it has none, that of
+ * the following pages in book order, then the earlier ones, closest first. Null
+ * if there is no step.
  */
 export function stepLanding(
   page: string,
@@ -109,12 +120,9 @@ export function stepLanding(
     ...bookFiles.slice(at + 1),
     ...bookFiles.slice(0, Math.max(at, 0)).reverse(),
   ];
-  const pages = steps.map(stepPage);
   for (const candidate of candidates) {
-    const own = pages.indexOf(candidate);
-    if (own >= 0) return own;
-    const containing = steps.findIndex((s) => s.view.files.includes(candidate));
-    if (containing >= 0) return containing;
+    const step = pageStep(candidate, steps);
+    if (step !== null) return step;
   }
   return null;
 }
