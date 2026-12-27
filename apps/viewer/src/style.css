@@ -59,6 +59,30 @@ button {
   gap: 0.4rem;
 }
 
+/* The mode button leaves a phone no room for the title, so the title and the
+   position get a row above the buttons. */
+@media (width < 480px) {
+  #toolbar:has(#mode-button:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.4rem;
+
+    /* An empty full-width item, which starts the row of buttons. */
+    &::before {
+      flex-basis: 100%;
+      content: "";
+    }
+
+    #book-name,
+    #position {
+      order: -1;
+    }
+
+    #open-button {
+      margin-right: auto;
+    }
+  }
+}
+
 .icon {
   width: 1.1em;
   height: 1.1em;
