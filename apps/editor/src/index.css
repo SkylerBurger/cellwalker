@@ -299,7 +299,7 @@ h1 {
     gap: 0.5rem;
   }
 
-  .book-header:has(.polygon-buttons) .page-field-count {
+  .book-header:has(.polygon-buttons) :is(.page-field-count, .page-grid-button) {
     display: none;
   }
 }
@@ -338,6 +338,13 @@ h1 {
   .book-header:has(.polygon-buttons) :is(.page-field, .view-stepper),
   .polygon-buttons-title {
     display: none;
+  }
+}
+
+/* Fits a small tablet held upright (744px), with the pages panel hidden. */
+@media (max-width: 768px) {
+  .book-header {
+    gap: 0.25rem;
   }
 }
 

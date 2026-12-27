@@ -15,6 +15,7 @@ export type ShortcutId =
   | "view-previous"
   | "view-next"
   | "go-to-page"
+  | "page-grid"
   | "duplicate-cell"
   | "delete-cell"
   | "close-polygon"
@@ -181,6 +182,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Navigation",
     // Shift is tolerated, as for the tools.
     match: (e) => noModifiers(e) && isLetter(e, "g"),
+  },
+  {
+    id: "page-grid",
+    keys: "T",
+    description: "Find a page by its thumbnail",
+    group: "Navigation",
+    // Shift is tolerated, as for the tools.
+    match: (e) => noModifiers(e) && isLetter(e, "t"),
   },
   {
     id: "preview",
