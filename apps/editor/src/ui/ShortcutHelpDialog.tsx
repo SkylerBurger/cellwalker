@@ -14,7 +14,7 @@ export function ShortcutHelpDialog() {
   if (!open) return null;
   const close = () => editorStore.getState().closeHelp();
   return (
-    <Modal title="Keyboard shortcuts" onCancel={close}>
+    <Modal title="Keyboard shortcuts" onCancel={close} returnFocus>
       {sections.map(({ group, shortcuts }) => (
         <section key={group} className="shortcut-group">
           <h3 className="shortcut-group-title">{group}</h3>

@@ -125,12 +125,13 @@ h1 {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
+/* Inside the item, so it does not cover the items next to it. */
+.menu-item:focus-visible {
+  outline-offset: -3px;
+}
+
 .menu-item kbd {
   margin-left: auto;
-  padding-left: 1rem;
-  font: inherit;
-  font-size: 0.85rem;
-  opacity: 0.7;
 }
 
 .menu-separator {

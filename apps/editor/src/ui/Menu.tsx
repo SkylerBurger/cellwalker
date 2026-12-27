@@ -32,11 +32,11 @@ export function Menu({
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
 
-  // The browser only gives focus back if the button had it, and Safari does
-  // not focus a button when it is clicked.
+  // Focus moves first. If the browser moved it while hiding the menu, the
+  // button's tooltip would try to show then, and that throws.
   const close = () => {
-    menu.current?.hidePopover();
     button.current?.focus();
+    menu.current?.hidePopover();
   };
 
   const place = () => {

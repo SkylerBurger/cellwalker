@@ -5,7 +5,7 @@ export function EmptyState() {
     <section className="empty">
       <h1>cellwalker editor</h1>
       <p>Open a comic book archive to add a walkthrough to it.</p>
-      <OpenButton primary />
+      <OpenButton />
       <p className="hint">or drop a CBZ here</p>
     </section>
   );

@@ -1,5 +1,4 @@
-import { useId, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useId, useRef } from "react";
 import { DEFAULT_COLOR_SWATCHES } from "../canvas/badge-style.js";
 import { usePreferences } from "../state/app-preferences.js";
 import type { BadgeSize } from "../state/preferences.js";
@@ -11,33 +10,8 @@ const SIZE_LABELS: Record<BadgeSize, string> = {
   large: "Large",
 };
 
-/** Opens the preferences dialog, and takes focus back when it closes. */
-export function PreferencesButton() {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    // The button is inert until the modal dialog has left the page.
-    flushSync(() => setOpen(false));
-    button.current?.focus();
-  };
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="button"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        Preferences
-      </button>
-      {open && <PreferencesDialog onClose={close} />}
-    </>
-  );
-}
-
 /** Every change applies at once, so there is nothing to confirm or cancel. */
-function PreferencesDialog({ onClose }: { onClose(): void }) {
+export function PreferencesDialog({ onClose }: { onClose(): void }) {
   const badges = usePreferences((s) => s.badges);
   const updateBadges = usePreferences((s) => s.updateBadges);
   const sizeName = useId();
@@ -45,7 +19,7 @@ function PreferencesDialog({ onClose }: { onClose(): void }) {
   const noteRef = badges.highContrast ? noteId : undefined;
 
   return (
-    <Modal title="Preferences" onCancel={onClose}>
+    <Modal title="Preferences" onCancel={onClose} returnFocus>
       <fieldset className="preference-group">
         <legend>Cell badges</legend>
         <label className="setting">
