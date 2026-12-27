@@ -89,6 +89,11 @@ export interface EditorState {
    * the comic can get lost. Never shrinks while the book is open.
    */
   blankPages: ReadonlyMap<string, BlankPage>;
+  /**
+   * True while the pages panel shows the controls that change the comic's own
+   * pages (reorder, insert). Off when a book is opened.
+   */
+  editingPages: boolean;
   selectedView: number;
   /** True once an edit changed the walkthrough or the page order since the book was opened. */
   edited: boolean;
@@ -190,6 +195,8 @@ export interface EditorActions {
   /** Selects a view; the cell selection is cleared if the view changes. */
   selectView(index: number): void;
   setTool(tool: Tool): void;
+  /** Shows or hides the page controls. Changes made with them stay. */
+  setEditingPages(on: boolean): void;
   /** Opens the preview. Does nothing without a book or without views. */
   openPreview(): void;
   closePreview(): void;
@@ -846,6 +853,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       walkthrough: null,
       pageOrder: null,
       blankPages: NO_BLANK_PAGES,
+      editingPages: false,
       selectedView: 0,
       edited: false,
       saving: false,
@@ -905,6 +913,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           ),
           pageOrder: null,
           blankPages: NO_BLANK_PAGES,
+          editingPages: false,
           selectedView: 0,
           edited: false,
           saving: false,
@@ -1026,6 +1035,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       setTool(tool) {
         set({ tool });
+      },
+
+      setEditingPages(on) {
+        set({ editingPages: on });
       },
 
       openPreview() {

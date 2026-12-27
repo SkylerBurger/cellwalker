@@ -31,6 +31,7 @@ import {
 import { LAYOUT_LABELS, pageCaptions } from "../state/view-text.js";
 import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
+import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { ThumbnailProviderGate } from "./ThumbnailProviderGate.js";
 import {
@@ -86,15 +87,23 @@ const ViewItem = memo(function ViewItem({
   item,
   index,
   selected,
+  editing,
   onSelect,
 }: {
   item: StripViewItem;
   /** Position in the strip, unused pages included. */
   index: number;
   selected: boolean;
+  /** Whether it can be moved, and shows its grip. */
+  editing: boolean;
   onSelect(index: number): void;
 }) {
-  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
+  const { ref, handleRef, isDragging } = useSortable({
+    id: item.key,
+    index,
+    // Without its grip, the whole item could be dragged.
+    disabled: !editing,
+  });
   const n = item.viewIndex + 1;
   const label =
     `View ${n}, ${item.pages.length === 1 ? "page" : "pages"} ` +
@@ -135,13 +144,15 @@ const ViewItem = memo(function ViewItem({
           <PageNames pages={item.pages} />
         </span>
       </button>
-      <IconButton
-        ref={handleRef}
-        className="strip-grip"
-        label={`Reorder view ${n}`}
-        icon={GripVertical}
-        tabIndex={selected ? 0 : -1}
-      />
+      {editing && (
+        <IconButton
+          ref={handleRef}
+          className="strip-grip"
+          label={`Reorder view ${n}`}
+          icon={GripVertical}
+          tabIndex={selected ? 0 : -1}
+        />
+      )}
     </li>
   );
 });
@@ -149,13 +160,20 @@ const ViewItem = memo(function ViewItem({
 const UnusedItem = memo(function UnusedItem({
   item,
   index,
+  editing,
   onAdd,
 }: {
   item: StripUnusedItem;
   index: number;
+  editing: boolean;
   onAdd(file: string): void;
 }) {
-  const { ref, handleRef, isDragging } = useSortable({ id: item.key, index });
+  const { ref, handleRef, isDragging } = useSortable({
+    id: item.key,
+    index,
+    // Without its grip, the whole item could be dragged.
+    disabled: !editing,
+  });
   const reasonId = `unused-reason-${item.page.number}`;
   return (
     <li ref={ref} className={itemClass("strip-item strip-unused", isDragging)}>
@@ -185,12 +203,14 @@ const UnusedItem = memo(function UnusedItem({
           Can’t add this page: its size is unknown.
         </p>
       )}
-      <IconButton
-        ref={handleRef}
-        className="strip-grip"
-        label={`Reorder unused page ${item.page.number}`}
-        icon={GripVertical}
-      />
+      {editing && (
+        <IconButton
+          ref={handleRef}
+          className="strip-grip"
+          label={`Reorder unused page ${item.page.number}`}
+          icon={GripVertical}
+        />
+      )}
     </li>
   );
 });
@@ -202,6 +222,7 @@ function StripList() {
   const blankPages = useEditor((s) => s.blankPages);
   const selected = useEditor((s) => s.selectedView);
   const open = usePreferences((s) => s.panels.pages);
+  const editing = useEditor((s) => s.editingPages);
   const listRef = useRef<HTMLOListElement>(null);
   const rememberPlace = useSteadyScroll(listRef);
   const build = useState(createStripBuilder)[0];
@@ -230,7 +251,7 @@ function StripList() {
   /** The walkthrough a drop made, which must not scroll the strip. */
   const dropped = useRef<Walkthrough | null>(null);
   const dragHandlers = useReorderDrag<StripDrag>({
-    open,
+    open: open && editing,
     begin: (key) => beginStripDrag(editorStore, key),
     drop: (drag, to) => {
       const before = editorStore.getState().walkthrough;
@@ -317,6 +338,7 @@ function StripList() {
                 item={item}
                 index={index}
                 selected={item.viewIndex === selected}
+                editing={editing}
                 onSelect={onSelect}
               />
             ) : (
@@ -324,6 +346,7 @@ function StripList() {
                 key={`${round}:${item.key}`}
                 item={item}
                 index={index}
+                editing={editing}
                 onAdd={onAdd}
               />
             ),
@@ -352,7 +375,10 @@ export function ThumbnailStrip() {
       className="strip"
       label="Pages and views"
     >
-      <StripThumbnails cbz={cbz} />
+      <div className="strip-content">
+        <PageTools />
+        <StripThumbnails cbz={cbz} />
+      </div>
     </ResizablePanel>
   );
 }

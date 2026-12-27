@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { setGestureActive } from "./gesture-state.js";
 
 export interface ReorderDragOptions<Drag> {
-  /** False while the list is hidden; hiding it cancels a drag. */
+  /** False while the list or its grips are hidden; hiding them cancels a drag. */
   open: boolean;
   /** Notes what was grabbed, or returns null to ignore the drag. */
   begin(id: string): Drag | null;
