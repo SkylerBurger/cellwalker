@@ -14,10 +14,13 @@ import {
   type PreviewSource,
 } from "../preview/preview-book.js";
 
+import { fullscreen } from "./fullscreen.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 import {
   PreviewEditLayer,
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
+import { isFullscreenKey } from "./shortcuts.js";
 
 export interface PreviewRequest {
   book: LoadedBook;
@@ -54,6 +57,7 @@ export function PreviewOverlay({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const handlers = useRef({ onClose, onError, onEdit });
   useEffect(() => {
     handlers.current = { onClose, onError, onEdit };
@@ -109,7 +113,11 @@ export function PreviewOverlay({
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     if (!dialog || !stage || !canvas) return;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      // The browser focuses the first button, which is not Close.
+      closeRef.current?.focus();
+    }
 
     let alive = true;
     closing.current = false;
@@ -203,6 +211,11 @@ export function PreviewOverlay({
       // `cancel`, whose second press (no user activation between) cannot be
       // prevented and would close the dialog natively.
       onKeyDown={(event) => {
+        // The editor's own F stands down here. A drag would lose its place.
+        if (isFullscreenKey(event) && !event.repeat) {
+          if (!editControl.current.dragging) void fullscreen.toggle();
+          return;
+        }
         if (!isPreviewEscape(event.nativeEvent)) return;
         event.preventDefault();
         escape();
@@ -248,14 +261,14 @@ export function PreviewOverlay({
             {chrome.toggleLabel}
           </button>
         )}
-        {/* Kept mounted (hidden while editing) so autoFocus only runs on open
-            and Done keeps focus on the toggle. */}
+        <FullscreenButton className="button button-icon preview-button" />
+        {/* Hidden while editing, so a stray click can't close Preview. */}
         <button
+          ref={closeRef}
           type="button"
           className="button preview-button"
           hidden={!chrome.showClose}
           onClick={close}
-          autoFocus
         >
           Close
         </button>
