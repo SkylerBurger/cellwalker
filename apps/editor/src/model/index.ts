@@ -79,6 +79,7 @@ export {
   type RepairResult,
 } from "./repair.js";
 export {
+  effectiveDirection,
   DEFAULT_BACKGROUND,
   DEFAULT_TRANSITION_MS,
   DEFAULT_SHOW_FULL_PAGE,

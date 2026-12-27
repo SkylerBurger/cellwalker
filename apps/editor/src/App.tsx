@@ -7,6 +7,7 @@ import { documentTitle } from "./ui/book-details.js";
 import { BookHeader } from "./ui/BookHeader.js";
 import { BookThumbnails } from "./ui/BookThumbnails.js";
 import { EmptyState } from "./ui/EmptyState.js";
+import { PageGridDialog } from "./ui/PageGridDialog.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
 import { SidePanel } from "./ui/SidePanel.js";
 import { Toast } from "./ui/Toast.js";
@@ -41,6 +42,7 @@ export function App() {
           <main className="workspace" inert={status === "loading"}>
             <BookThumbnails cbz={book.cbz}>
               <ThumbnailStrip />
+              <PageGridDialog />
             </BookThumbnails>
             <div className="stage">
               <WorkspaceCanvas />

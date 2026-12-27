@@ -1,5 +1,9 @@
 import type { ReadingDirection, Walkthrough } from "@cellwalker/format";
-import { isWidePage, type LayoutKind } from "../model/index.js";
+import {
+  isWidePage,
+  type LayoutKind,
+  type StripViewItem,
+} from "../model/index.js";
 import type { ViewEditKind } from "./view-actions.js";
 
 // The words of the View and Book tabs and their dialogs, kept apart from the UI so
@@ -24,6 +28,16 @@ export const LAYOUT_LABELS: Record<
   wide: { short: "Wide", long: "Single wide page" },
   pair: { short: "Pair", long: "Two pages paired" },
 };
+
+/** A view's name for screen readers: "View 3, pages 4 and 5, two pages paired, 2 cells". */
+export function viewLabel(item: StripViewItem): string {
+  return (
+    `View ${item.viewIndex + 1}, ${item.pages.length === 1 ? "page" : "pages"} ` +
+    item.pages.map((p) => p.number ?? `${p.file} (missing)`).join(" and ") +
+    `, ${LAYOUT_LABELS[item.layout].long.toLowerCase()}` +
+    (item.cellCount > 0 ? `, ${cellCount(item.cellCount)}` : "")
+  );
+}
 
 interface CaptionPage {
   file: string;
