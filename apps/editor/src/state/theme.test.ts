@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import html from "../../index.html?raw";
+import { PREFERENCES_KEY, type Theme } from "./preferences.js";
+import { applyTheme, type ThemeDocument } from "./theme.js";
+
+const LIGHT = "(prefers-color-scheme: light)";
+const DARK = "(prefers-color-scheme: dark)";
+
+function fakePage() {
+  const dataset: Record<string, string | undefined> = {};
+  const metas = [{ media: LIGHT }, { media: DARK }];
+  const doc: ThemeDocument = {
+    documentElement: { dataset },
+    querySelectorAll: () => metas,
+  };
+  const shown = () => ({
+    theme: dataset.theme,
+    media: metas.map((meta) => meta.media),
+  });
+  return { doc, shown };
+}
+
+const cases: [Theme, { theme: string | undefined; media: string[] }][] = [
+  ["system", { theme: undefined, media: [LIGHT, DARK] }],
+  ["light", { theme: "light", media: ["all", "not all"] }],
+  ["dark", { theme: "dark", media: ["not all", "all"] }],
+];
+
+describe("applyTheme", () => {
+  it.each(cases)("shows %s", (theme, expected) => {
+    const page = fakePage();
+    applyTheme(theme, page.doc);
+    expect(page.shown()).toEqual(expected);
+  });
+
+  it("goes back to the system's theme", () => {
+    const page = fakePage();
+    applyTheme("dark", page.doc);
+    applyTheme("system", page.doc);
+    expect(page.shown()).toEqual(cases[0]![1]);
+  });
+});
+
+describe("the script in index.html", () => {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
+
+  function run(getItem: (key: string) => string | null) {
+    const page = fakePage();
+    new Function("document", "localStorage", script)(page.doc, { getItem });
+    return page.shown();
+  }
+
+  it.each(cases)("shows a stored %s as applyTheme does", (theme, expected) => {
+    const stored = JSON.stringify({ theme });
+    expect(run((key) => (key === PREFERENCES_KEY ? stored : null))).toEqual(
+      expected,
+    );
+  });
+
+  it.each([null, "{theme", "null", "{}", '{"theme":"blue"}'])(
+    "follows the system when %j is stored",
+    (stored) => {
+      expect(run(() => stored)).toEqual(cases[0]![1]);
+    },
+  );
+
+  it("follows the system when storage is blocked", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    expect(run(blocked)).toEqual(cases[0]![1]);
+  });
+});

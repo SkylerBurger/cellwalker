@@ -1,8 +1,14 @@
 import { useId, useRef } from "react";
 import { DEFAULT_COLOR_SWATCHES } from "../canvas/badge-style.js";
 import { usePreferences } from "../state/app-preferences.js";
-import type { BadgeSize } from "../state/preferences.js";
+import type { BadgeSize, Theme } from "../state/preferences.js";
 import { Modal } from "./Modal.js";
+
+const THEME_LABELS: Record<Theme, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
 
 const SIZE_LABELS: Record<BadgeSize, string> = {
   small: "Small",
@@ -12,14 +18,33 @@ const SIZE_LABELS: Record<BadgeSize, string> = {
 
 /** Every change applies at once, so there is nothing to confirm or cancel. */
 export function PreferencesDialog({ onClose }: { onClose(): void }) {
+  const theme = usePreferences((s) => s.theme);
+  const updateTheme = usePreferences((s) => s.updateTheme);
   const badges = usePreferences((s) => s.badges);
   const updateBadges = usePreferences((s) => s.updateBadges);
+  const themeName = useId();
   const sizeName = useId();
   const noteId = useId();
   const noteRef = badges.highContrast ? noteId : undefined;
 
   return (
     <Modal title="Preferences" onCancel={onClose} returnFocus>
+      <fieldset className="preference-group">
+        <legend>Theme</legend>
+        <div className="preference-choices">
+          {(Object.keys(THEME_LABELS) as Theme[]).map((choice) => (
+            <label key={choice} className="setting">
+              <input
+                type="radio"
+                name={themeName}
+                checked={theme === choice}
+                onChange={() => updateTheme(choice)}
+              />
+              <span>{THEME_LABELS[choice]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="preference-group">
         <legend>Cell badges</legend>
         <label className="setting">
@@ -30,7 +55,7 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
           />
           <span>Show cell badges</span>
         </label>
-        <fieldset className="preference-sizes">
+        <fieldset className="preference-choices">
           <legend>Size</legend>
           {(Object.keys(SIZE_LABELS) as BadgeSize[]).map((size) => (
             <label key={size} className="setting">

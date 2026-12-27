@@ -13,6 +13,25 @@
       content="#121212"
       media="(prefers-color-scheme: dark)"
     />
+    <script>
+      // Sets the stored theme before the first paint, so the page does not flash
+      // in the other one. src/state/theme.ts does the same for later changes.
+      try {
+        const { theme } = JSON.parse(
+          localStorage.getItem("cellwalker-editor:preferences"),
+        );
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+          const [light, dark] = document.querySelectorAll(
+            'meta[name="theme-color"]',
+          );
+          light.media = theme === "light" ? "all" : "not all";
+          dark.media = theme === "dark" ? "all" : "not all";
+        }
+      } catch {
+        // Nothing stored, or not readable: the page follows the system.
+      }
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
