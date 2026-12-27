@@ -169,9 +169,21 @@ dialog form {
   min-width: 0;
 }
 
-.zones h3 {
+#theme {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+#settings h3 {
   margin: 0;
   font-size: 1rem;
+}
+
+.zones h4 {
+  margin: 0;
+  font-size: 0.95rem;
 }
 
 .controls label {
@@ -188,7 +200,7 @@ dialog form {
   grid-column: 1 / -1;
 }
 
-.controls select {
+#settings select {
   padding: 0.35rem;
   font: inherit;
 }

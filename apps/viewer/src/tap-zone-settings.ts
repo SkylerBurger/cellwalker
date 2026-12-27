@@ -1,5 +1,5 @@
-// The tap-zone settings dialog. Its markup is in index.html, which keeps it
-// out of the bundle.
+// The tap zones in the settings dialog. Its markup is in index.html, which
+// keeps it out of the bundle.
 import type { ReadingDirection } from "@cellwalker/format";
 import {
   DEFAULT_SETTINGS,

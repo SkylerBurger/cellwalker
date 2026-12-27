@@ -75,8 +75,8 @@
       <button
         id="settings-button"
         type="button"
-        aria-label="Tap zones"
-        title="Tap zones"
+        aria-label="Settings"
+        title="Settings"
       >
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M14 17H5" />
@@ -115,7 +115,16 @@
       </button>
     </header>
     <dialog id="settings" aria-labelledby="settings-title">
-      <h2 id="settings-title">Tap zones</h2>
+      <h2 id="settings-title">Settings</h2>
+      <label id="theme">
+        Theme
+        <select>
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <h3>Tap zones</h3>
       <p>Choose what tapping each part of the screen does, in every book.</p>
       <div
         id="ltr-zones"
@@ -125,7 +134,7 @@
       >
         <div class="preview" aria-hidden="true"></div>
         <div>
-          <h3 id="ltr-title">Left-to-right books</h3>
+          <h4 id="ltr-title">Left-to-right books</h4>
           <div class="controls">
             <label
               >Layout
@@ -146,7 +155,7 @@
       >
         <div class="preview" aria-hidden="true"></div>
         <div>
-          <h3 id="rtl-title">Right-to-left books</h3>
+          <h4 id="rtl-title">Right-to-left books</h4>
           <label>
             <input id="own-rtl" type="checkbox" />
             Use a different layout for right-to-left books
@@ -169,7 +178,7 @@
         <span class="next">Next</span>
       </p>
       <form method="dialog">
-        <button id="reset-zones" type="button">Reset to default</button>
+        <button id="reset-zones" type="button">Reset tap zones</button>
         <button>Done</button>
       </form>
     </dialog>
