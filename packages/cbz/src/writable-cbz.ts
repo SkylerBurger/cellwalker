@@ -28,7 +28,8 @@ export interface WritableCbz extends Cbz {
    * CBZ is not modified. With `options.pageOrder`, pages are renamed so that
    * they sort in that order (see `pageRenames`). Every other entry (pages, `ComicInfo.xml`, nested
    * `walkthrough.json`, directories) and the archive comment are copied as-is,
-   * without recompression. If several entries share a filename, only the last
+   * without recompression. `options.addedPages` and `options.removedPages` add
+   * new pages and leave pages out. If several entries share a filename, only the last
    * copy is kept (as when reading). Every root `walkthrough.json` entry,
    * whatever its case, is dropped and replaced by the single lowercase
    * `walkthrough.json`. The walkthrough is validated first (the schema plus the
@@ -58,15 +59,22 @@ export interface WritableCbz extends Cbz {
    * changes. Empty if the pages are already in that order. The existing names
    * are reused in the new order and each page keeps its own extension, or, if
    * those names would clash or sort wrongly, all pages get plain numbers.
-   * Throws a `RangeError` unless `pageOrder` lists every page exactly once.
-   * Pass the same `reservedNames` as to `writeWalkthrough`.
+   * Added pages count as pages with the name they were added under. Throws a
+   * `RangeError` where `writeWalkthrough` would reject with one. Pass the same
+   * options as to `writeWalkthrough`.
    */
   pageRenames(
     walkthrough: Walkthrough,
     pageOrder: readonly string[],
-    reservedNames?: Iterable<string>,
+    options?: PageChangeOptions,
   ): ReadonlyMap<string, string>;
 }
+
+/** The options of a write that decide which pages there are and their names. */
+export type PageChangeOptions = Pick<
+  WriteWalkthroughOptions,
+  "addedPages" | "removedPages" | "reservedNames"
+>;
 
 export interface WriteWalkthroughOptions {
   /**
@@ -76,12 +84,25 @@ export interface WriteWalkthroughOptions {
    */
   fingerprints?: boolean;
   /**
-   * The paths of all pages, each once, in the reading order to save. Pages are
+   * The paths of all pages to save, each once, in reading order: those of this
+   * CBZ and `addedPages`, without `removedPages`. Pages are
    * renamed to sort that way, both in the CBZ and in the walkthrough; their
    * data is copied raw. Rejects with a `RangeError` if a page is missing,
    * unknown or repeated. Leave it out to keep every name.
    */
   pageOrder?: readonly string[];
+  /**
+   * New pages to add, as images by path. `pageOrder` says where they go. Rejects
+   * with a `RangeError` without a `pageOrder`, or if a path is not a page path
+   * or belongs to a page of this CBZ.
+   */
+  addedPages?: ReadonlyMap<string, Blob>;
+  /**
+   * Pages of this CBZ to leave out of the copy, by path. Their images are lost
+   * in it. Rejects with a `RangeError` without a `pageOrder`, or if a path is
+   * not a page of this CBZ or the walkthrough lists it.
+   */
+  removedPages?: Iterable<string>;
   /**
    * More names not to give to a renamed page. Missing files that `walkthrough`
    * lists are always avoided. Names of the CBZ's own pages are ignored.
@@ -113,13 +134,30 @@ export async function openWritableCbz(
   function pageRenames(
     walkthrough: Walkthrough,
     pageOrder: readonly string[],
-    reservedNames: Iterable<string> = [],
+    {
+      addedPages = new Map(),
+      removedPages = [],
+      reservedNames = [],
+    }: PageChangeOptions = {},
   ): ReadonlyMap<string, string> {
+    const expected = new Set(cbz.pages.map((page) => page.path));
+    for (const path of addedPages.keys()) {
+      if (!isPagePath(path) || expected.has(path)) {
+        throw new RangeError(`cannot add a page as "${path}"`);
+      }
+    }
+    const inWalkthrough = new Set(walkthrough.pages.map((page) => page.file));
+    for (const path of new Set(removedPages)) {
+      if (!expected.delete(path) || inWalkthrough.has(path)) {
+        throw new RangeError(`cannot remove the page "${path}"`);
+      }
+    }
+    for (const path of addedPages.keys()) expected.add(path);
     const listed = new Set(pageOrder);
     if (
-      pageOrder.length !== cbz.pages.length ||
+      pageOrder.length !== expected.size ||
       listed.size !== pageOrder.length ||
-      !cbz.pages.every((page) => listed.has(page.path))
+      !pageOrder.every((path) => expected.has(path))
     ) {
       throw new RangeError("pageOrder must list every page exactly once");
     }
@@ -150,8 +188,17 @@ export async function openWritableCbz(
       );
     }
 
+    const added = options.addedPages ?? new Map<string, Blob>();
+    const removed = new Set(options.removedPages);
+    if (!options.pageOrder && added.size + removed.size > 0) {
+      throw new RangeError("adding or removing pages needs a pageOrder");
+    }
     const renames = options.pageOrder
-      ? pageRenames(walkthrough, options.pageOrder, options.reservedNames)
+      ? pageRenames(walkthrough, options.pageOrder, {
+          addedPages: added,
+          removedPages: removed,
+          reservedNames: options.reservedNames,
+        })
       : new Map<string, string>();
 
     let output = walkthrough;
@@ -159,6 +206,11 @@ export async function openWritableCbz(
       // Sequential on purpose: hash one page at a time to bound memory.
       const pages: Walkthrough["pages"] = [];
       for (const page of walkthrough.pages) {
+        const image = added.get(page.file);
+        if (image) {
+          pages.push({ ...page, sha256: await sha256Hex(image) });
+          continue;
+        }
         const entry = filesByPath.get(page.file);
         if (!entry) {
           // Not in the CBZ (or the walkthrough itself): kept as it is.
@@ -184,12 +236,21 @@ export async function openWritableCbz(
         filter: (entry) =>
           lastOffsetByName.get(entry.filename) === entry.offset &&
           !renames.has(entry.filename) &&
+          !removed.has(entry.filename) &&
           (entry.directory || !isWalkthroughPath(entry.filename)),
         readerOptions: { useWebWorkers: false },
       });
       // `appendZip` can't rename, so these are copied one by one, still raw.
       for (const [from, to] of renames) {
+        if (added.has(from)) continue;
         await copyEntryAs(writer, filesByPath.get(from)!, to);
+      }
+      for (const [path, image] of added) {
+        // Stored: images are compressed already.
+        await writer.add(renames.get(path) ?? path, new BlobReader(image), {
+          level: 0,
+          useWebWorkers: false,
+        });
       }
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {
         useWebWorkers: false,

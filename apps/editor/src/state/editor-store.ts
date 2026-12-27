@@ -433,7 +433,9 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       const reservedNames =
         get().pendingDraft?.walkthrough.pages.map((p) => p.file) ?? [];
       return {
-        renames: book.cbz.pageRenames(walkthrough, pageOrder, reservedNames),
+        renames: book.cbz.pageRenames(walkthrough, pageOrder, {
+          reservedNames,
+        }),
         blob: await book.cbz.writeWalkthrough(walkthrough, {
           pageOrder,
           reservedNames,
