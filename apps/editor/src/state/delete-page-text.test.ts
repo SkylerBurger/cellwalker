@@ -19,7 +19,9 @@ describe("the words for deleting a page", () => {
   });
 
   it("say how many cells go with it", () => {
-    expect(deletePageBody(page, 0)).toMatch(/^This removes “p03.jpg”\. /);
+    expect(deletePageBody(page, 0)).toBe(
+      "This removes “p03.jpg”. The file you save will no longer have this image. You can undo this while the comic is open.",
+    );
     expect(deletePageBody(page, 1)).toContain("“p03.jpg” and its 1 cell.");
     expect(deletePageButton(0)).toBe("Delete page");
     expect(deletePageButton(2)).toBe("Delete page and 2 cells");
