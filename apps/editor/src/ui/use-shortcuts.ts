@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { removeCell } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
 import { duplicateCell } from "../state/cell-list-actions.js";
+import { fullscreen } from "./fullscreen.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
@@ -73,9 +74,28 @@ export function runShortcut(id: ShortcutId) {
       return getPolygonDraft()?.close();
     case "preview":
       return state.openPreview();
+    case "fullscreen":
+      return void fullscreen.toggle();
     case "help":
       return state.openHelp();
   }
+}
+
+/**
+ * Drops the auto-repeats of a held Esc before anything sees them. Holding it
+ * leaves fullscreen, and must not cancel, close and clear one thing after
+ * another on the way. Mount it once.
+ */
+export function useSingleEscape() {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !event.repeat) return;
+      event.preventDefault(); // Else the browser closes an open dialog.
+      event.stopPropagation();
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
 }
 
 /** One window keydown listener for the global shortcuts. Mount it once. */

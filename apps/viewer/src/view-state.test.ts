@@ -3,6 +3,7 @@ import { CbzError } from "@cellwalker/cbz";
 import {
   fallbackNotice,
   formatPosition,
+  fullscreenLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
@@ -55,5 +56,12 @@ describe("fallbackNotice", () => {
     expect(fallbackNotice({ reason: "no-walkthrough" })).toMatch(/No guided/);
     expect(fallbackNotice({ reason: "invalid" })).toMatch(/could not be used/);
     expect(fallbackNotice({ reason: "unsupported-version" })).toMatch(/newer/);
+  });
+});
+
+describe("fullscreenLabel", () => {
+  it("names what the button does next", () => {
+    expect(fullscreenLabel(false)).toBe("Enter fullscreen");
+    expect(fullscreenLabel(true)).toBe("Leave fullscreen");
   });
 });

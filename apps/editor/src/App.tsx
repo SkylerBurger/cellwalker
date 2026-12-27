@@ -14,7 +14,7 @@ import { Toast } from "./ui/Toast.js";
 import { ThumbnailStrip } from "./ui/ThumbnailStrip.js";
 import { WorkspaceCanvas } from "./ui/WorkspaceCanvas.js";
 import { useFileDrop } from "./ui/use-file-drop.js";
-import { useShortcuts } from "./ui/use-shortcuts.js";
+import { useShortcuts, useSingleEscape } from "./ui/use-shortcuts.js";
 
 function openDropped(files: File[]) {
   const file = pickBookFile(files);
@@ -28,6 +28,7 @@ export function App() {
   const fileName = useEditor((s) => s.fileName);
   const dragging = useFileDrop(openDropped);
   useShortcuts();
+  useSingleEscape();
 
   useEffect(() => {
     document.title = documentTitle(fileName);

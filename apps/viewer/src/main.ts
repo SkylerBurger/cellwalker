@@ -1,5 +1,10 @@
 import { CbzError, openCbz } from "@cellwalker/cbz";
-import { Reader, attachInput, type ReaderEvent } from "@cellwalker/player";
+import {
+  Reader,
+  attachInput,
+  createFullscreen,
+  type ReaderEvent,
+} from "@cellwalker/player";
 import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { listenForLaunchedFiles } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
@@ -15,6 +20,7 @@ import {
   PAGE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
+  fullscreenLabel,
   modeToggleLabel,
   openErrorMessage,
   otherMode,
@@ -35,6 +41,9 @@ const modeLabel = el("mode-label");
 const pageIcon = el("page-icon");
 const guidedIcon = el("guided-icon");
 const position = el("position");
+const fullscreenButton = el<HTMLButtonElement>("fullscreen-button");
+const enterIcon = el("enter-icon");
+const leaveIcon = el("leave-icon");
 const emptyState = el("empty-state");
 const loadingState = el("loading-state");
 const cover = createCover(el<HTMLImageElement>("cover"), slideSplashOff);
@@ -42,6 +51,10 @@ const message = el("message");
 const fileInput = el<HTMLInputElement>("file-input");
 const settings = el<HTMLDialogElement>("settings");
 const pageJump = el<HTMLDialogElement>("page-jump");
+
+const fullscreen = createFullscreen();
+/** Whether the toolbar was hidden before fullscreen, to put it back so. */
+let toolbarWasHidden = false;
 
 let messageTimer: ReturnType<typeof setTimeout> | undefined;
 function showMessage(text: string, tone: "info" | "error" = "info"): void {
@@ -149,7 +162,8 @@ function handleEvent(event: ReaderEvent): void {
         showMessage(EMPTY_BOOK_MESSAGE, "error");
       } else {
         // The splash stays until the first page is up; this is what it hides.
-        covered = { toolbar: false, emptyState: true };
+        covered = { toolbar: fullscreen.isActive(), emptyState: true };
+        toolbarWasHidden = false; // A new book starts with it.
         if (notice) showMessage(notice);
       }
       updateToolbar();
@@ -283,6 +297,40 @@ document.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() !== "g" || position.hidden) return;
   event.preventDefault(); // Else the G is typed into the field.
   openPageJump();
+});
+
+function showFullscreen(): void {
+  const active = fullscreen.isActive();
+  const label = fullscreenLabel(active);
+  fullscreenButton.ariaLabel = label;
+  fullscreenButton.title = `${label} (F)`;
+  enterIcon.toggleAttribute("hidden", active);
+  leaveIcon.toggleAttribute("hidden", !active);
+}
+// Capacitor's Android shell says it can, then cancels every request.
+fullscreenButton.hidden =
+  !fullscreen.supported || import.meta.env.MODE === "mobile";
+showFullscreen();
+fullscreen.subscribe(() => {
+  showFullscreen();
+  // The page gets the whole screen; a tap on the menu zone shows the toolbar.
+  // Without a book there is none to hide, and the splash puts it back later.
+  const hiddenNow = (hidden: boolean): boolean => {
+    if (!fullscreen.isActive()) return toolbarWasHidden;
+    toolbarWasHidden = hidden;
+    return true;
+  };
+  if (covered?.emptyState) covered.toolbar = hiddenNow(covered.toolbar);
+  else if (covered === null && emptyState.hidden)
+    toolbar.hidden = hiddenNow(toolbar.hasAttribute("hidden"));
+});
+fullscreenButton.addEventListener("click", () => void fullscreen.toggle());
+document.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (event.key.toLowerCase() !== "f") return;
+  if (document.querySelector("dialog[open]")) return;
+  // Entering needs a book, as the button does. Leaving always works.
+  if (emptyState.hidden || fullscreen.isActive()) void fullscreen.toggle();
 });
 
 attachInput(canvas, reader, {

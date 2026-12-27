@@ -14,10 +14,13 @@ import {
   type PreviewSource,
 } from "../preview/preview-book.js";
 
+import { fullscreen } from "./fullscreen.js";
+import { FullscreenButton } from "./FullscreenButton.js";
 import {
   PreviewEditLayer,
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
+import { isFullscreenKey } from "./shortcuts.js";
 
 export interface PreviewRequest {
   book: LoadedBook;
@@ -54,6 +57,7 @@ export function PreviewOverlay({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const handlers = useRef({ onClose, onError, onEdit });
   useEffect(() => {
     handlers.current = { onClose, onError, onEdit };
@@ -109,7 +113,11 @@ export function PreviewOverlay({
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     if (!dialog || !stage || !canvas) return;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      // The browser focuses the first button, which is not Close.
+      closeRef.current?.focus();
+    }
 
     let alive = true;
     closing.current = false;
@@ -162,6 +170,14 @@ export function PreviewOverlay({
     observer.observe(stage);
     window.addEventListener("resize", applySize);
     const detachInput = attachInput(stage, reader);
+    // The editor's own F stands down here. On the window, as a click on the
+    // page may leave focus outside the dialog.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFullscreenKey(event) || event.repeat) return;
+      // A drag would lose its place.
+      if (!editControl.current.dragging) void fullscreen.toggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     const { source, walkthrough, view, cell } = request;
     void (async () => {
@@ -182,6 +198,7 @@ export function PreviewOverlay({
       alive = false;
       readerRef.current = null;
       detachInput();
+      window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", applySize);
       observer.disconnect();
       reader.destroy();
@@ -248,14 +265,14 @@ export function PreviewOverlay({
             {chrome.toggleLabel}
           </button>
         )}
-        {/* Kept mounted (hidden while editing) so autoFocus only runs on open
-            and Done keeps focus on the toggle. */}
+        <FullscreenButton className="button button-icon preview-button" />
+        {/* Hidden while editing, so a stray click can't close Preview. */}
         <button
+          ref={closeRef}
           type="button"
           className="button preview-button"
           hidden={!chrome.showClose}
           onClick={close}
-          autoFocus
         >
           Close
         </button>

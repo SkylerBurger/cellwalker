@@ -320,7 +320,8 @@ h1 {
   }
 
   .page-field-label,
-  .page-field-count {
+  .page-field-count,
+  .book-header:has(.polygon-buttons) .fullscreen-button {
     display: none;
   }
 

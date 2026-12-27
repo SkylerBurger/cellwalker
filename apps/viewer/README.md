@@ -24,6 +24,10 @@ While a book opens, a splash shows the name "cellwalker" and a spinner until the
 
 Tapping the position readout, or pressing `G`, opens a dialog that goes to a page by number. In guided mode it goes to the page's first step. A number that is out of range, or a page the guided view never shows, gives a message in the dialog and changes nothing.
 
+## Fullscreen
+
+The last button in the toolbar, or `F`, enters and leaves fullscreen while a book is open. Entering hides the toolbar, a tap on the menu zone shows it, and leaving puts it back as it was. Esc leaves fullscreen too, also while a dialog is open. The button is hidden where the browser has no fullscreen for pages, and in the Android app, whose web view cancels it.
+
 ## Reading position
 
 The viewer remembers the mode and step for each book in `localStorage`, keyed by the CBZ's fingerprint. It keeps the 200 most recently read books. The position stays in that browser; it does not sync between browsers or devices.

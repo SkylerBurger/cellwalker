@@ -26,6 +26,11 @@ export function modeToggleLabel(mode: ReaderMode): string {
   return otherMode(mode) === "page" ? "Page view" : "Guided view";
 }
 
+/** The fullscreen button names what it does next. */
+export function fullscreenLabel(active: boolean): string {
+  return active ? "Leave fullscreen" : "Enter fullscreen";
+}
+
 /** A message for a file that could not be opened. */
 export function openErrorMessage(error: unknown): string {
   if (error instanceof CbzError && error.code === "invalid-zip") {

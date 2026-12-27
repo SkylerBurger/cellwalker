@@ -83,6 +83,12 @@ In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adj
 - While editing, the toggle reads **Done** and **Close** is hidden, so you can't close Preview by accident. Esc cancels a drag in progress; otherwise it leaves edit mode; otherwise it closes Preview.
 - Adding or deleting vertices stays on the editor canvas, and Ctrl+Z doesn't work inside Preview. Close it to undo.
 
+## Fullscreen
+
+The button beside **Preview**, or `F`, enters and leaves fullscreen. Preview has its own button, and `F` works there too.
+
+Esc normally leaves fullscreen, but the editor also uses it to cancel drags, clear the selection and close dialogs. In Chrome and Edge the editor asks to keep Esc for itself; if you allow it, hold Esc to leave fullscreen. If you don't, and in other browsers, Esc leaves fullscreen.
+
 ## Autosave
 
 While you edit, the editor saves your work in progress as a draft about a second after your last change. When the tab is hidden or closing, a pending draft is written right away. This is best effort: a browser may still end the page before the write completes. While you have unsaved edits, the browser also asks before you leave the page.
