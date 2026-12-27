@@ -21,7 +21,7 @@ MyComic.cbz
 ├── 001.jpg
 ├── 002.jpg
 ├── …
-├── ComicInfo.xml        (optional, untouched)
+├── ComicInfo.xml        (optional)
 └── walkthrough.json     ← this format
 ```
 
@@ -37,6 +37,7 @@ MyComic.cbz
 - Writers **MUST** copy every other entry of the archive unchanged (byte for byte) when adding or replacing the walkthrough, and **MUST NOT** leave more than one `walkthrough.json` entry.
 - A writer **MAY** rename page entries when the user asks to change the page order. It **MUST** then update every page reference in the walkthrough to match, and **MUST** still keep the contents of every entry unchanged.
 - A writer **MAY** add page entries when the user asks to insert a page, and **MAY** leave out a page it added itself when the user undoes that. It **MUST NOT** change the contents of any other entry.
+- As the only exception to these rules, a writer that changes the pages at the user's request **MAY** update a `ComicInfo.xml` at the root so that its page positions and page count fit the new pages. It **MUST NOT** change anything else in that file.
 
 ### 2.2 Sidecar file (optional)
 

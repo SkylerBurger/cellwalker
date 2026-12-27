@@ -91,9 +91,17 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
 
 - Replaces every root `walkthrough.json` entry, whatever its case, with one
   lowercase `walkthrough.json`, or adds one. Every other entry (pages,
-  `ComicInfo.xml`, directories, nested `walkthrough.json` files) and the
-  archive comment are copied raw, without recompression. If several entries
-  share a filename, only the last copy is kept (matching how pages are read).
+  directories, nested `walkthrough.json` files) and the archive comment are
+  copied raw, without recompression. If several entries share a filename, only
+  the last copy is kept (matching how pages are read).
+- Copies `ComicInfo.xml` raw too, unless `pageOrder` changes which pages there
+  are or their order. Then the one at the root (in any case) is updated:
+  - Every `<Page Image="n">` keeps referring to the same page. The entry of a
+    removed page is dropped; an added page gets none. Entries are not sorted.
+  - `<PageCount>` is updated if it was the old number of pages.
+  - Nothing else in it changes. If it can't be read, is not UTF-8, is
+    malformed, or has a page position that is missing or out of range, it is
+    copied raw instead. It never fails the write.
 - Validates `walkthrough` with the format package's `WritableWalkthroughSchema`
   first, before any page is read; an invalid one rejects with
   `invalid-walkthrough`. Besides the structure, it requires every view page to
@@ -122,9 +130,8 @@ apps that only read, such as the viewer, do not bundle the ZIP writer.
   their data is copied raw. The existing names are reused in the new order and
   each page keeps its own extension. If those names would clash or sort wrongly,
   every page gets a plain number instead. Renaming changes `fingerprint()`.
-  `ComicInfo.xml` is not updated, so any page positions in it can be wrong
-  afterwards. Rejects with a `RangeError` if a page is missing, unknown or
-  repeated.
+  Page positions in `ComicInfo.xml` are updated (see above). Rejects with a
+  `RangeError` if a page is missing, unknown or repeated.
 - `addedPages`: new pages to add, as a map from path to image `Blob`. Needs a
   `pageOrder` that says where they go. Rejects with a `RangeError` if a path is
   not a page path or is already a page.
