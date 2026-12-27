@@ -20,7 +20,7 @@ With **Edit pages** on, drag the grip on an item in the thumbnail strip to move 
 - **Pages that are not in the walkthrough** can be moved too.
 - **Saving renames the page files** so that they sort in the new order, in every comic reader. The existing names are reused: a page moved to third place takes the third page's name and keeps its own extension. If that can't give a correct order, all pages get plain numbers. The images themselves don't change.
 - **After that save, the editor continues with the saved copy**, so thumbnails load again and the zoom resets. You can still undo the move.
-- **Page positions in `ComicInfo.xml` are updated**, so its page entries (bookmarks, for example) still point at the same pages. Only the file at the root of the CBZ is updated. If it is damaged or has page positions that don't fit the book, it is saved unchanged, and its positions can then be wrong.
+- **Page entries in `ComicInfo.xml` are updated**: they are put in the new order and still point at the same pages, so bookmarks, for example, stay right. Only the file at the root of the CBZ is updated. It is saved unchanged, and can then be wrong, if it is damaged, if its page count or positions don't fit the book, or if the CBZ has images that Cellwalker doesn't show, such as BMP.
 - **JSON exported before a reorder doesn't fit the saved comic afterwards**, because the same names now belong to other pages. Export includes a hash of each page, so importing such a file shows a warning. Files without hashes can't be checked.
 - **Exported JSON holds the order of the views, not of the page files.** Importing it into the original comic doesn't rename any pages.
 
@@ -31,8 +31,8 @@ With **Edit pages** on, **Insert blank page…** adds a white or black page befo
 - **It becomes its own view**, and no other view changes. Use **Pair with next page** or **Auto-pair…** to put it in a spread. To insert between the two pages of a spread, split the spread first.
 - **Size:** choose between the size of the nearest single page and that of the nearest wide page. If the book has no wide page, wide is two single pages side by side. If it has only wide pages, single is half of one.
 - **Saving adds the page to the CBZ as a small PNG.** Its name sorts between its neighbors (`012a.png` after `012.jpg`), so the other pages usually keep their names. If there is no such name, pages are renamed as after a reorder. Existing images don't change.
-- **Only undo removes it.** Undo also works after a save: the next save then leaves the page out. Once you open the saved comic again, it is a page like any other. Deleting pages is planned in [#110](https://github.com/SkylerBurger/cellwalker/issues/110).
-- **Page positions in `ComicInfo.xml` are updated** as after a reorder, and so is its page count if it was right before. The new page gets no entry of its own.
+- **Undo or the trash button removes it.** Undo also works after a save: the next save then leaves the page out. Once you open the saved comic again, it is a page like any other. The trash button on its item in the thumbnail strip deletes it, as it does any page that is not in a spread.
+- **`ComicInfo.xml` is updated** as after a reorder, and so is its page count. The new page gets an entry if all other pages have one.
 
 ## Saving
 
