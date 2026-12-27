@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, type ComponentProps } from "react";
+import type { TooltipSide } from "./tooltip-position.js";
 import { useTooltip } from "./use-tooltip.js";
 
 type ButtonProps = Omit<
@@ -22,6 +23,8 @@ interface TooltipButtonProps extends ButtonProps {
   tooltip: string;
   /** The shortcut, as shown to the user. Say so if it only works elsewhere. */
   keys?: string;
+  /** Where the tooltip opens. Must not change while the button is shown. */
+  tooltipSide?: TooltipSide;
   /**
    * Greys the button out and ignores clicks. Unlike `disabled`, it can still
    * be focused, so keyboard users can read its tooltip and don't lose their
@@ -34,13 +37,14 @@ interface TooltipButtonProps extends ButtonProps {
 export function TooltipButton({
   tooltip,
   keys,
+  tooltipSide,
   unavailable = false,
   className = "button",
   onClick,
   children,
   ...rest
 }: TooltipButtonProps) {
-  const { bubbleRef, triggerProps } = useTooltip();
+  const { bubbleRef, triggerProps } = useTooltip(tooltipSide);
   const keysId = useId();
   return (
     <>

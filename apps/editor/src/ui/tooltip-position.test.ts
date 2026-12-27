@@ -50,4 +50,29 @@ describe("placeTooltip", () => {
       TOOLTIP_MARGIN,
     );
   });
+
+  describe("on the right", () => {
+    it("centres the tooltip beside the button", () => {
+      expect(placeTooltip(button(10, 100), tooltip, viewport, "right")).toEqual(
+        { left: 50 + TOOLTIP_GAP, top: 105 },
+      );
+    });
+
+    it("stays inside the top and bottom edges", () => {
+      const tall = { width: 100, height: 80 };
+      expect(placeTooltip(button(10, 0), tall, viewport, "right").top).toBe(
+        TOOLTIP_MARGIN,
+      );
+      expect(placeTooltip(button(10, 560), tall, viewport, "right").top).toBe(
+        600 - 80 - TOOLTIP_MARGIN,
+      );
+    });
+
+    it("goes below when there is no room on the right", () => {
+      const anchor = button(900, 100);
+      expect(placeTooltip(anchor, tooltip, viewport, "right")).toEqual(
+        placeTooltip(anchor, tooltip, viewport),
+      );
+    });
+  });
 });
