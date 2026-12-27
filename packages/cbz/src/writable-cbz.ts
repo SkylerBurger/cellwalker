@@ -13,6 +13,7 @@ import {
 import type { Walkthrough } from "@cellwalker/format";
 import { CbzError, openArchive } from "./cbz.js";
 import type { Cbz, OpenCbzOptions } from "./cbz.js";
+import { isComicInfoPath, updateComicInfo } from "./comic-info.js";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { planPageRenames } from "./page-renames.js";
 import { isPagePath } from "./pages.js";
@@ -26,9 +27,12 @@ export interface WritableCbz extends Cbz {
   /**
    * Build a new CBZ whose root `walkthrough.json` is `walkthrough`. The source
    * CBZ is not modified. With `options.pageOrder`, pages are renamed so that
-   * they sort in that order (see `pageRenames`). Every other entry (pages, `ComicInfo.xml`, nested
-   * `walkthrough.json`, directories) and the archive comment are copied as-is,
-   * without recompression. `options.addedPages` and `options.removedPages` add
+   * they sort in that order (see `pageRenames`), and if that changes which
+   * pages there are or their order, the page positions in a root
+   * `ComicInfo.xml` are updated to match (see `updateComicInfo`); one that
+   * can't be read or understood is copied as-is. Every other entry (pages,
+   * nested `walkthrough.json`, directories) and the archive comment are copied
+   * as-is, without recompression. `options.addedPages` and `options.removedPages` add
    * new pages and leave pages out. If several entries share a filename, only the last
    * copy is kept (as when reading). Every root `walkthrough.json` entry,
    * whatever its case, is dropped and replaced by the single lowercase
@@ -229,6 +233,9 @@ export async function openWritableCbz(
     }
     output = renamePages(output, renames);
     const json = new TextEncoder().encode(serializeWalkthrough(output));
+    const comicInfos = options.pageOrder
+      ? await updatedComicInfos(options.pageOrder)
+      : new Map<string, Uint8Array>();
 
     try {
       const writer = new ZipWriter(new BlobWriter("application/zip"), {
@@ -239,6 +246,7 @@ export async function openWritableCbz(
           lastOffsetByName.get(entry.filename) === entry.offset &&
           !renames.has(entry.filename) &&
           !removed.has(entry.filename) &&
+          !comicInfos.has(entry.filename) &&
           (entry.directory || !isWalkthroughPath(entry.filename)),
         readerOptions: { useWebWorkers: false },
       });
@@ -257,6 +265,11 @@ export async function openWritableCbz(
           useWebWorkers: false,
         });
       }
+      for (const [path, xml] of comicInfos) {
+        await writer.add(path, new Uint8ArrayReader(xml), {
+          useWebWorkers: false,
+        });
+      }
       await writer.add(WALKTHROUGH_ENTRY, new Uint8ArrayReader(json), {
         useWebWorkers: false,
       });
@@ -264,6 +277,42 @@ export async function openWritableCbz(
     } catch (cause) {
       throw new CbzError("write-failed", "Could not write the CBZ", { cause });
     }
+  }
+
+  /**
+   * The new contents of every root `ComicInfo.xml` that has to change to fit
+   * `pageOrder`, by path. One that can't be read or updated is left out, so it
+   * is copied as it is: it must never fail a save.
+   */
+  async function updatedComicInfos(
+    pageOrder: readonly string[],
+  ): Promise<Map<string, Uint8Array>> {
+    const updated = new Map<string, Uint8Array>();
+    const oldOrder = cbz.pages.map((page) => page.path);
+    if (
+      oldOrder.length === pageOrder.length &&
+      oldOrder.every((path, i) => path === pageOrder[i])
+    ) {
+      return updated;
+    }
+    for (const [path, entry] of filesByPath) {
+      if (!isComicInfoPath(path)) continue;
+      try {
+        const chunks = await readEntry(entry);
+        const bytes = await new Blob(chunks as BlobPart[]).arrayBuffer();
+        // Strict, and keeping a byte order mark, so that encoding the text
+        // again gives the same bytes. Throws for other encodings.
+        const decoder = new TextDecoder("utf-8", {
+          fatal: true,
+          ignoreBOM: true,
+        });
+        const xml = updateComicInfo(decoder.decode(bytes), oldOrder, pageOrder);
+        if (xml !== undefined) updated.set(path, new TextEncoder().encode(xml));
+      } catch {
+        // Copied as it is.
+      }
+    }
+    return updated;
   }
 
   /**
