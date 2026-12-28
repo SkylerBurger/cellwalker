@@ -240,13 +240,22 @@ function CanvasStage({
     },
     [moveCamera],
   );
+  /** Pans by screen pixels. Returns false if the limits kept it in place. */
   const panBy = useCallback(
-    (dx: number, dy: number) => {
+    (dx: number, dy: number): boolean => {
       const { content, limits, viewport } = latest.current;
-      if (!limits) return;
-      moveCamera(
-        panCamera(cameraRef.current, viewport, content, limits, dx, dy),
+      if (!limits) return false;
+      const { center } = cameraRef.current;
+      const next = panCamera(
+        cameraRef.current,
+        viewport,
+        content,
+        limits,
+        dx,
+        dy,
       );
+      moveCamera(next);
+      return next.center[0] !== center[0] || next.center[1] !== center[1];
     },
     [moveCamera],
   );
@@ -315,6 +324,7 @@ function CanvasStage({
     cameraRef,
     getViewport: () => latest.current.viewport,
     screenPoint,
+    panBy,
   });
 
   const selectedShape =
@@ -328,6 +338,12 @@ function CanvasStage({
           camera.zoom,
         )
       : null;
+
+  const polygon = tools.polygon && {
+    points: tools.polygon.points,
+    hover: screenToView(camera, viewport, tools.polygon.pointer),
+    lock: tools.polygon.lock,
+  };
 
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -487,7 +503,7 @@ function CanvasStage({
                 vertex={tools.preview ? tools.preview.vertex : selectedVertex}
                 adding={adding?.point ?? null}
                 preview={tools.preview?.shape ?? null}
-                polygon={tools.polygon}
+                polygon={polygon}
               />
             </g>
           </svg>

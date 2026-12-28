@@ -19,6 +19,7 @@ import {
 import type { Walkthrough } from "@cellwalker/format";
 import { listenForShift } from "./shift-key.js";
 import { onlyAlt } from "./use-alt-hover.js";
+import { useEdgePan } from "./use-edge-pan.js";
 
 const HANDLE_PX = 8;
 /** Pointer hit radius in screen px (ToolOverlay's 12 px box, a little larger). */
@@ -41,7 +42,8 @@ const pointsAttr = (points: readonly Point[]) =>
  * it. A press on a vertex selects it, and one off the handles clears the
  * selection. With Alt held, a press on the outline adds a vertex, and `adding`
  * shows where. A drag commits once on pointer-up through `onCommit`, with the
- * vertex to select. Holding Shift moves a vertex in one direction only.
+ * vertex to select. Holding Shift moves a vertex in one direction only. At the
+ * layer's edge a drag pans through `onPan`, and `onPanEnd` follows the last pan.
  */
 export function PreviewEditLayer({
   target,
@@ -53,6 +55,8 @@ export function PreviewEditLayer({
   adding,
   onSelectVertex,
   onCommit,
+  onPan,
+  onPanEnd,
 }: {
   target: PreviewEditTarget;
   doc: Walkthrough;
@@ -64,6 +68,9 @@ export function PreviewEditLayer({
   adding: Point | null;
   onSelectVertex(index: number | null): void;
   onCommit(result: EditResult, vertex: number | null): void;
+  /** Pans by screen px. Returns the new transform, or null at the pan limit. */
+  onPan(dx: number, dy: number): ViewTransform | null;
+  onPanEnd(): void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<PreviewDrag | null>(null);
@@ -108,7 +115,40 @@ export function PreviewEditLayer({
     [],
   );
 
+  /** The drag has panned. */
+  const pannedRef = useRef(false);
+  useEdgePan(
+    [
+      {
+        edgePointer: () => {
+          const d = dragRef.current;
+          return d?.active ? d.screen : null;
+        },
+        follow: () => {
+          const d = dragRef.current;
+          // A lock lasts as long as Shift is held.
+          if (d) update(d.screen, d.lock !== null);
+        },
+        delay: 0,
+      },
+    ],
+    () => {
+      const rect = svgRef.current?.getBoundingClientRect();
+      return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
+    },
+    (dx, dy) => {
+      const next = onPan(dx, dy);
+      if (!next) return false;
+      // The drag follows before this renders again.
+      latest.current.transform = next;
+      pannedRef.current = true;
+      return true;
+    },
+  );
+
   const finish = () => {
+    if (pannedRef.current) onPanEnd();
+    pannedRef.current = false;
     dragRef.current = null;
     controlRef.current = { dragging: false, cancel: () => {} };
     setDrag(null);

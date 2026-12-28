@@ -27,6 +27,7 @@ import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 import { listenForShift } from "./shift-key.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
+import type { EdgePanSource } from "./use-edge-pan.js";
 import { onlyAlt, useAltHover } from "./use-alt-hover.js";
 import { isInCellList } from "./cell-list-target.js";
 
@@ -44,6 +45,8 @@ export interface SelectTool {
   altPoint: Point | null;
   /** Whether a press on a cell or handle is in progress (read at key time). */
   isDragging(): boolean;
+  /** Lets a drag pan the canvas at its edge. */
+  edgePan: EdgePanSource;
   onPointerDown(event: PointerEvent<HTMLElement>): void;
   onPointerMove(event: PointerEvent<HTMLElement>): void;
   onPointerUp(event: PointerEvent<HTMLElement>): void;
@@ -367,10 +370,26 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
 
   const isDragging = useCallback(() => gesture.current !== null, []);
 
+  const edgePointer = () => {
+    const g = gesture.current;
+    const { tool, selectedView } = editorStore.getState();
+    return g?.active && tool === "select" && selectedView === g.view
+      ? g.screen
+      : null;
+  };
+  const follow = () => {
+    const g = gesture.current;
+    if (!g) return;
+    // A lock lasts as long as Shift is held.
+    dragTo(g, g.screen, g.lock !== null, latest.current);
+    setPreview(previewOf(g));
+  };
+
   return {
     preview,
     altPoint: alt.point,
     isDragging,
+    edgePan: { edgePointer, follow, delay: 0 },
     onPointerDown,
     onPointerMove,
     onPointerUp,

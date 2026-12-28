@@ -3,11 +3,22 @@
 
 import type { Point } from "@cellwalker/geometry";
 
-/** `p` moved onto the horizontal or vertical line through `from`, whichever it is further along. */
-export function alignTo(from: Point, p: Point): Point {
-  return Math.abs(p[0] - from[0]) >= Math.abs(p[1] - from[1])
-    ? [p[0], from[1]]
-    : [from[0], p[1]];
+/**
+ * The direction Shift limits the next polygon point to. It is `undecided` until
+ * the pointer moves away from the last point.
+ */
+export type LineLock = "x" | "y" | "undecided";
+
+/** The direction in which `p` is further from `from`. */
+export function lineTo(from: Point, p: Point): LineLock {
+  return Math.abs(p[0] - from[0]) >= Math.abs(p[1] - from[1]) ? "x" : "y";
+}
+
+/** `p` moved onto the line through `from`; `from` itself while undecided. */
+export function alignTo(from: Point, p: Point, line: LineLock): Point {
+  if (line === "x") return [p[0], from[1]];
+  if (line === "y") return [from[0], p[1]];
+  return from;
 }
 
 /** A corner held in place while Shift is down during a drag. */

@@ -3,7 +3,7 @@
 
 import type { PolygonShape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
-import { alignTo } from "./axis-lock.js";
+import { alignTo, type LineLock } from "./axis-lock.js";
 import { canAddPoint, canClose, clampPoint } from "./shape-edit.js";
 
 /** How close (screen pixels) a click must be to the first point to close. */
@@ -32,15 +32,15 @@ export function closedPolygon(
   };
 }
 
-/** Where the next point goes: `p`, lined up with the last point if `lock`, in the view. */
+/** Where the next point goes: `p`, lined up with the last point if there is a `lock`, in the view. */
 function nextPoint(
   points: readonly Point[],
   p: Point,
   W: number,
-  lock: boolean,
+  lock: LineLock | null,
 ): Point {
   const last = points[points.length - 1];
-  return clampPoint(lock && last ? alignTo(last, p) : p, W);
+  return clampPoint(lock && last ? alignTo(last, p, lock) : p, W);
 }
 
 export type PolygonClick =
@@ -59,7 +59,7 @@ export function polygonClick(
   W: number,
   closeDist: number,
   eps: number,
-  lock = false,
+  lock: LineLock | null = null,
 ): PolygonClick {
   if (nearFirst(points, p, closeDist)) {
     const shape = closedPolygon(points, eps);
@@ -87,7 +87,7 @@ export function rubberBand(
   W: number,
   closeDist: number,
   eps: number,
-  lock = false,
+  lock: LineLock | null = null,
 ): RubberBand | null {
   if (points.length === 0) return null;
   if (nearFirst(points, hover, closeDist)) {

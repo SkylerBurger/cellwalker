@@ -85,6 +85,15 @@ The player resolves each setting from the most specific level that has a value: 
 
 A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
 
+## Panning at the canvas edge
+
+A shape often reaches past what is on screen. While you draw or drag one, push the pointer against the edge of the canvas and the page pans that way. It speeds up the further past the edge you go and the longer you stay there, and in a corner it pans both ways. It keeps going while the pointer is still, and stops when you move back over the canvas or the page can't pan further.
+
+- **It works** while you draw a box or a polygon, and while you drag a whole cell, a resize handle or a vertex. It never pans when you only move the pointer.
+- **Drawing a polygon** holds no button, so panning starts after a short wait. To use a panel partway through, press anything in it: panning stops until the pointer is back over the canvas. It also stops when the pointer leaves the window.
+- **Holding Shift** still keeps to one direction. Only moving the pointer picks it, not the panning.
+- **It is not an edit**, so there is nothing to undo.
+
 ## Polygon vertices
 
 With the select tool, select a polygon on the canvas to see its vertices. Drag one to move it.
@@ -108,6 +117,7 @@ In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adj
 - **Each drag, addition or removal is one edit**, so it is one undo step. A drag is applied when you release the pointer. The zoom and position stay where they were.
 - **Undo and redo** work with the same keys as on the canvas, or with the buttons beside the mask slider. They only cover the edits made since you chose **Edit shape**, so pressing undo too often never changes another cell. **Done** ends that: to undo further, close Preview and undo in the editor.
 - **Zoom and pan freely**, with the canvas's controls: scroll to pan (Shift+scroll goes sideways), Ctrl+scroll or pinch to zoom at the pointer, and hold Space and drag, or drag with the middle button, to pan. On a touch screen, drag with one finger to pan and pinch to zoom. You can zoom out until the whole view fits, and pan past the cell. **Done** returns to the cell's normal framing.
+- **Dragging a handle to the edge pans too**, [as on the canvas](#panning-at-the-canvas-edge). Preview fills the window, so when the window is maximized there may be no room to go past the edge. Hold the pointer there and the panning speeds up by itself.
 - **The cell is locked:** clicks, taps, swipes and the arrow keys don't move to another cell until you choose **Done**, so missing a handle does no harm.
 - **Mask slider:** fades the background painted around the cell, from 100% (solid) to 0% (see-through), so you can line the outline up with the artwork. The neighboring page of a spread shows through too. The arrow keys move it 1% at a time. The mask is always solid when you are not editing. The setting is saved in the browser with the other preferences, never in the walkthrough, so readers don't see it.
 - Handles are hidden while the camera moves and return when it settles.
