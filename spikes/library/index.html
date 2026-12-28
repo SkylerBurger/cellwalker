@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library spike</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <h1>Library spike</h1>
+    <p id="support"></p>
+    <p>
+      <label>
+        Files at once
+        <select id="concurrency">
+          <option>1</option>
+          <option selected>4</option>
+          <option>8</option>
+        </select>
+      </label>
+    </p>
+    <p class="actions">
+      <button id="pick">Pick a folder</button>
+      <label class="button">
+        Pick with the fallback
+        <input id="fallback" type="file" webkitdirectory multiple />
+      </label>
+    </p>
+    <p id="status" role="status">Pick a folder to scan.</p>
+    <table id="phases" hidden>
+      <thead>
+        <tr>
+          <th>Phase</th>
+          <th>Items</th>
+          <th>Total ms</th>
+          <th>ms each</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <button id="copy" hidden>Copy results</button>
+    <ul id="failures"></ul>
+    <ol id="comics"></ol>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

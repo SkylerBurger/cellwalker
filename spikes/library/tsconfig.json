@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "customConditions": ["source"],
+    "paths": { "@cellwalker/cbz": ["../../packages/cbz/src/index.ts"] },
+    "typeRoots": ["../../packages/format/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}
