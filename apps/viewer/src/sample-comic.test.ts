@@ -10,7 +10,7 @@ describe("fetchSampleComic", () => {
     });
     // Relative, so it is found wherever the viewer is hosted.
     expect(urls).toEqual(["sample.cbz"]);
-    expect(file.name).toBe("sample.cbz");
+    expect(file.name).toBe("The Fable of Daedalus & Icarus.cbz");
     expect(await file.text()).toBe("comic");
   });
 

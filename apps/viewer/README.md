@@ -18,7 +18,7 @@ The service worker is disabled in dev. To test offline and install behavior, bui
 - **Drag and drop**: drop a `.cbz` onto the window.
 - **Open with**: once the app is installed, the OS can open `.cbz` files with it (`file_handlers` plus `launchQueue`). This works in desktop Chromium only.
 - **Share menu**: once the app is installed from Chrome on Android, share a `.cbz` to it from another app (`share_target` plus `public/share-target.js` in the service worker). See [the spike](../../docs/share-target-spike.md).
-- **Sample comic**: the "Try a sample comic" button on the start screen, or a link to the viewer ending in `?sample`. It downloads `public/sample.cbz`, which is not cached for offline use.
+- **Sample comic**: the "Try a sample comic" button on the start screen, or a link to the viewer ending in `?sample`. It downloads `public/sample.cbz`, which is not cached for offline use. Its source and copyright status are in `public/sample-credits.txt`.
 
 While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current page, in both modes.
 

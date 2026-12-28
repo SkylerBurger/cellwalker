@@ -5,6 +5,8 @@ dist/
 .env*
 # local test comics
 *.cbz
+# except the one the viewer offers
+!apps/viewer/public/sample.cbz
 *.cbr
 coverage/
 *.tsbuildinfo
