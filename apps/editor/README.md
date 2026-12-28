@@ -75,6 +75,16 @@ The player resolves each setting from the most specific level that has a value: 
 
 A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
 
+## Polygon vertices
+
+With the select tool, select a polygon on the canvas to see its vertices. Drag one to move it.
+
+- **Add:** hold Alt (Option on a Mac) and move the pointer along the outline. A point slides along it. Click to add a vertex there, or press and drag to add and move it in one go. Close to a vertex no point shows, since a press there grabs the vertex: zoom in to add one nearby.
+- **Remove:** click a vertex to select it, then press Delete or Backspace. The vertex before it is selected next, so you can keep pressing. Esc drops the vertex selection. With no vertex selected, Delete removes the whole cell.
+- **Refused:** a polygon keeps at least 3 vertices, and a removal can't make the polygon flat or its outline cross itself. The vertex then stays, and a brief message says why. A polygon that already crosses itself skips those last two rules, so you can repair it.
+
+Each addition or removal is one undo step.
+
 ## Preview
 
 **Preview** opens a full-window overlay with the same player the viewer uses, starting at the selected cell. Press Esc or use the Close button to return to editing. Closing selects the view and cell last shown, including after edits (page mode and errors leave the selection alone).
@@ -87,7 +97,7 @@ In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adj
 - **Each drag is one edit**, applied when you release the pointer, so it is one undo step. Preview then jumps to the cell's new framing without animating.
 - Handles are hidden while the camera moves and return when it settles.
 - While editing, the toggle reads **Done** and **Close** is hidden, so you can't close Preview by accident. Esc cancels a drag in progress; otherwise it leaves edit mode; otherwise it closes Preview.
-- Adding or deleting vertices stays on the editor canvas, and Ctrl+Z doesn't work inside Preview. Close it to undo.
+- [Adding or removing vertices](#polygon-vertices) stays on the editor canvas, and Ctrl+Z doesn't work inside Preview. Close it to undo.
 
 ## Fullscreen
 

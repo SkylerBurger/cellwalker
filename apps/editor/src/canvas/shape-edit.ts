@@ -152,6 +152,85 @@ export function moveVertex(
   return withAt(at(lo));
 }
 
+/** Why a vertex can't be removed. */
+export type VertexRefusal = "too-few" | "flat" | "crosses";
+
+/**
+ * A polygon with less area than this (view units, about a thousandth of a
+ * screen pixel) is a line. Points on a slanted line rarely give exactly 0.
+ */
+const FLAT_AREA = 1e-9;
+
+/**
+ * Removes one vertex, or says why it can't be: a polygon keeps at least 3, and
+ * joining the neighbors must not make it flat or cross itself. A polygon that
+ * was already not simple skips those checks, so it can be repaired.
+ */
+export function removeVertex(
+  points: readonly Point[],
+  index: number,
+): { points: Point[] } | { refused: VertexRefusal } {
+  if (points.length <= 3) return { refused: "too-few" };
+  const result = points.filter((_, i) => i !== index);
+  if (isSimplePolygon(points)) {
+    if (polygonArea(result) < FLAT_AREA) return { refused: "flat" };
+    if (!isSimplePolygon(result)) return { refused: "crosses" };
+  }
+  return { points: result };
+}
+
+/** Adds a vertex at `p`, so that it becomes vertex `index`. */
+export function insertVertex(
+  points: readonly Point[],
+  index: number,
+  p: Point,
+): Point[] {
+  return [...points.slice(0, index), p, ...points.slice(index)];
+}
+
+/** A place on a polygon's outline where a vertex can be added. */
+export interface OutlineSpot {
+  /** The index the new vertex would get. */
+  index: number;
+  point: Point;
+}
+
+/**
+ * The spot on the outline nearest to `p`, or null if it is farther than
+ * `reach`, or if it or `p` is within `clear` of a vertex: there the vertex
+ * itself is the target.
+ */
+export function nearestOnOutline(
+  points: readonly Point[],
+  p: Point,
+  reach: number,
+  clear: number,
+): OutlineSpot | null {
+  let best: OutlineSpot | null = null;
+  let bestDistance = Infinity;
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length2 = dx * dx + dy * dy;
+    if (length2 === 0) return;
+    const along = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2;
+    const t = clampTo(along, 0, 1);
+    const point: Point = [a[0] + dx * t, a[1] + dy * t];
+    const distance = Math.hypot(p[0] - point[0], p[1] - point[1]);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { index: i + 1, point };
+    }
+  });
+  const spot = best as OutlineSpot | null;
+  if (!spot || bestDistance > reach) return null;
+  const nearVertex = points.some((v) =>
+    [p, spot.point].some((q) => Math.hypot(q[0] - v[0], q[1] - v[1]) <= clear),
+  );
+  return nearVertex ? null : spot;
+}
+
 function orient(a: Point, b: Point, c: Point): number {
   const v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   return v > 0 ? 1 : v < 0 ? -1 : 0;

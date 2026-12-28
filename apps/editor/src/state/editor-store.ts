@@ -4,7 +4,12 @@ import {
   type PageSize,
   type WritableCbz,
 } from "@cellwalker/cbz";
-import { serializeWalkthrough, type Walkthrough } from "@cellwalker/format";
+import {
+  serializeWalkthrough,
+  type PolygonShape,
+  type Shape,
+  type Walkthrough,
+} from "@cellwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave } from "../autosave/autosave.js";
 import type { Draft, DraftStore } from "../autosave/draft-store.js";
@@ -119,10 +124,18 @@ export interface EditorState {
    */
   writingFiles: number;
   notices: Notice[];
+  /** A brief message that goes away by itself, or null. */
+  toast: Notice | null;
   /** The active canvas tool. Kept when a book is opened. */
   tool: Tool;
   /** Index into the selected view's cells, or null when no cell is selected. */
   selectedCell: number | null;
+  /**
+   * The selected vertex of the selected cell's polygon, with the shape it was
+   * chosen on. It counts only while the cell still has that very shape, so read
+   * it with `selectedVertexIndex`.
+   */
+  selectedVertex: { shape: Shape; index: number } | null;
   /** The open book's page fingerprint, once known; null until then. */
   fingerprint: string | null;
   /**
@@ -248,6 +261,8 @@ export interface EditorActions {
   closeHelp(): void;
   /** Selects a cell of the selected view; anything else clears the selection. */
   selectCell(index: number | null): void;
+  /** Selects a vertex of the selected polygon; null or a bad index clears it. */
+  selectVertex(index: number | null): void;
   /**
    * Writes the walkthrough into the CBZ. The first save of a book asks where to
    * put it with the system's save window; later ones write to that file. A book
@@ -287,6 +302,10 @@ export interface EditorActions {
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
   showError(message: string): void;
+  /** Shows a brief message, replacing the one before it. */
+  showToast(message: string): void;
+  /** Hides that toast, unless a newer one has replaced it. */
+  dismissToast(id: number): void;
 }
 
 export interface ApplyEditOptions {
@@ -300,6 +319,8 @@ export interface ApplyEditOptions {
   deletedPage?: string;
   /** Cell index to select in the edited walkthrough's selected view. */
   selectCell?: number | null;
+  /** The vertex to select in that cell's polygon after the edit. */
+  selectVertex?: number;
   /**
    * Merges a run of rapid edits into one undo step: when the previous applied
    * edit has the same key and nothing was undone since, its entry is extended
@@ -355,6 +376,26 @@ function validCell(
   return cells && index >= 0 && index < cells.length ? index : null;
 }
 
+/** The selected cell's shape, if it is a polygon with a vertex `index`. */
+function vertexOf(
+  s: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+  index: number | null | undefined,
+): EditorState["selectedVertex"] {
+  if (index == null || s.selectedCell === null) return null;
+  const shape =
+    s.walkthrough?.views[s.selectedView]?.cells[s.selectedCell]?.shape;
+  if (shape?.type !== "polygon") return null;
+  return (shape as PolygonShape).points[index] ? { shape, index } : null;
+}
+
+/** The index of the selected vertex in the selected cell, or null. */
+export function selectedVertexIndex(s: EditorState): number | null {
+  const chosen = s.selectedVertex;
+  return chosen && vertexOf(s, chosen.index)?.shape === chosen.shape
+    ? chosen.index
+    : null;
+}
+
 /** The current document and selection (null without a document). */
 function snapshot(
   s: Pick<
@@ -388,6 +429,7 @@ function restore(point: Snapshot) {
       selectedView,
       point.selectedCell,
     ),
+    selectedVertex: null,
   };
 }
 
@@ -996,8 +1038,10 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       saving: false,
       writingFiles: 0,
       notices: [],
+      toast: null,
       tool: "select",
       selectedCell: null,
+      selectedVertex: null,
       fingerprint: null,
       pendingDraft: null,
       past: [],
@@ -1057,6 +1101,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           edited: false,
           saving: false,
           selectedCell: null,
+          selectedVertex: null,
           fingerprint: null,
           pendingDraft: null,
           past: [],
@@ -1147,6 +1192,11 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           edited: true,
           selectedView,
           selectedCell,
+          selectedVertex: vertexOf(
+            { walkthrough, selectedView, selectedCell },
+            options?.selectVertex,
+          ),
+          toast: null, // It was about the document before this edit.
           past,
           future: [],
         });
@@ -1182,11 +1232,13 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
         set((s) => ({
           selectedView,
           selectedCell: selectedView === s.selectedView ? s.selectedCell : null,
+          selectedVertex:
+            selectedView === s.selectedView ? s.selectedVertex : null,
         }));
       },
 
       setTool(tool) {
-        set({ tool });
+        set({ tool, selectedVertex: null });
       },
 
       setEditingPages(on) {
@@ -1223,7 +1275,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       selectCell(index) {
         const { walkthrough, selectedView } = get();
-        set({ selectedCell: validCell(walkthrough, selectedView, index) });
+        set({
+          selectedCell: validCell(walkthrough, selectedView, index),
+          selectedVertex: null,
+        });
+      },
+
+      selectVertex(index) {
+        set((s) => ({ selectedVertex: vertexOf(s, index) }));
       },
 
       save: () => runSave(false),
@@ -1315,6 +1374,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           pageOrder: storedPageOrder(book, order, get()),
           selectedView: 0,
           selectedCell: null,
+          selectedVertex: null,
           edited: true,
           // Importing replaces unsaved work found for this book; autosave resumes.
           pendingDraft: null,
@@ -1362,6 +1422,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
           edited: true,
           selectedView: 0,
           selectedCell: null,
+          selectedVertex: null,
           pendingDraft: null,
           past: [],
           future: [],
@@ -1392,6 +1453,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       showError(message) {
         set({ error: message });
+      },
+
+      showToast(message) {
+        set({ toast: { id: nextNoticeId++, text: message } });
+      },
+
+      dismissToast(id) {
+        if (get().toast?.id === id) set({ toast: null });
       },
     };
   });

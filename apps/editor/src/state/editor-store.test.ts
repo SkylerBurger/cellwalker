@@ -1,3 +1,4 @@
+import type { Walkthrough } from "@cellwalker/format";
 import type { WritableCbz } from "@cellwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import { BookLoadError } from "../book/messages.js";
@@ -17,6 +18,7 @@ import {
   HISTORY_LIMIT,
   selectCanRedo,
   selectCanUndo,
+  selectedVertexIndex,
 } from "./editor-store.js";
 
 // Fake Cbz objects: the store only calls `close`.
@@ -517,6 +519,97 @@ describe("tool and cell selection", () => {
     await second;
     expect(store.getState().selectedCell).toBeNull();
     expect(store.getState().tool).toBe("box");
+  });
+});
+
+describe("vertex selection", () => {
+  const triangle = (x: number) => ({
+    type: "polygon" as const,
+    points: [
+      [x, 0],
+      [0.5, 0],
+      [0.5, 0.5],
+    ] as [number, number][],
+  });
+  const withPolygon = (walkthrough: Walkthrough, x: number) => ({
+    walkthrough: {
+      ...walkthrough,
+      views: walkthrough.views.map((v, i) =>
+        i === 0
+          ? {
+              ...v,
+              cells: [
+                { shape: triangle(x) },
+                { shape: { type: "rect" as const, x: 0, y: 0, w: 1, h: 1 } },
+              ],
+            }
+          : v,
+      ),
+    },
+    removedCells: 0,
+    droppedSettings: 0,
+  });
+  async function withVertex() {
+    const { store, book } = await readyStore(3);
+    store
+      .getState()
+      .applyEdit(withPolygon(book.walkthrough, 0), { selectCell: 0 });
+    store.getState().selectVertex(1);
+    const vertex = () => selectedVertexIndex(store.getState());
+    expect(vertex()).toBe(1);
+    return { store, book, vertex };
+  }
+
+  it("takes only a vertex of the selected polygon", async () => {
+    const { store, vertex } = await withVertex();
+    store.getState().selectVertex(3);
+    expect(vertex()).toBeNull();
+    store.getState().selectCell(1);
+    store.getState().selectVertex(1);
+    expect(vertex()).toBeNull();
+    store.getState().selectCell(null);
+    store.getState().selectVertex(1);
+    expect(vertex()).toBeNull();
+  });
+
+  it("is cleared by selecting a cell, a tool or another view", async () => {
+    const { store, vertex } = await withVertex();
+    store.getState().selectView(0);
+    expect(vertex()).toBe(1);
+    store.getState().selectCell(0);
+    expect(vertex()).toBeNull();
+    store.getState().selectVertex(1);
+    store.getState().setTool("select");
+    expect(vertex()).toBeNull();
+    store.getState().selectVertex(1);
+    store.getState().selectView(1);
+    expect(vertex()).toBeNull();
+  });
+
+  it("is set by an edit that names one, else cleared", async () => {
+    const { store, book, vertex } = await withVertex();
+    const { applyEdit } = store.getState();
+    applyEdit(withPolygon(book.walkthrough, 0.1), {
+      selectCell: 0,
+      selectVertex: 2,
+    });
+    expect(vertex()).toBe(2);
+    applyEdit(withPolygon(book.walkthrough, 0.2), { selectCell: 0 });
+    expect(vertex()).toBeNull();
+  });
+
+  it("is cleared by undo and redo, which keep the cell", async () => {
+    const { store, book, vertex } = await withVertex();
+    store.getState().applyEdit(withPolygon(book.walkthrough, 0.1), {
+      selectCell: 0,
+      selectVertex: 2,
+    });
+    store.getState().undo();
+    expect(store.getState().selectedCell).toBe(0);
+    expect(vertex()).toBeNull();
+    store.getState().redo();
+    expect(store.getState().selectedCell).toBe(0);
+    expect(vertex()).toBeNull();
   });
 });
 

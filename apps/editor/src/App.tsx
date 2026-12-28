@@ -25,6 +25,8 @@ function openDropped(files: File[]) {
 export function App() {
   const status = useEditor((s) => s.status);
   const book = useEditor((s) => s.book);
+  const toast = useEditor((s) => s.toast);
+  const dismissToast = useEditor((s) => s.dismissToast);
   const fileName = useEditor((s) => s.fileName);
   const dragging = useFileDrop(openDropped);
   useShortcuts();
@@ -59,7 +61,11 @@ export function App() {
           Opening book…
         </div>
       )}
-      <Toast book={status === "ready" ? book : null} />
+      <Toast
+        book={status === "ready" ? book : null}
+        toast={toast}
+        onToastDone={dismissToast}
+      />
       <ShortcutHelpDialog />
       {dragging && (
         <div className="drop-highlight" aria-hidden="true">

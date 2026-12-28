@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
 import { lockCorner, type CornerLock } from "./axis-lock.js";
-import { dragShape, handleCursor, rectHandlePoints } from "./select-gesture.js";
+import {
+  addSpot,
+  dragShape,
+  handleCursor,
+  rectHandlePoints,
+  withVertexAt,
+} from "./select-gesture.js";
 
 const rect: RectShape = { type: "rect", x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
 const tri: PolygonShape = {
@@ -23,6 +29,45 @@ describe("rectHandlePoints", () => {
     expect(at("n")[0]).toBeCloseTo(0.4);
     expect(at("e")[1]).toBeCloseTo(0.4);
     expect(new Set(hs.map((p) => p.handle)).size).toBe(8);
+  });
+});
+
+describe("adding a vertex", () => {
+  it("finds the spot within 10 screen px of the outline", () => {
+    // At 100 px per unit, 10 px is 0.1.
+    const spot = addSpot(tri, [0.3, 0.02], 100)!;
+    expect(spot.index).toBe(1);
+    expect(spot.point[0]).toBeCloseTo(0.3);
+    expect(spot.point[1]).toBeCloseTo(0.1);
+    expect(addSpot(tri, [0.3, -0.02], 100)).toBeNull();
+    expect(addSpot(tri, [0.3, 0.02], 200)).toBeNull();
+  });
+  it("leaves the vertices to their handles, until zoomed in", () => {
+    expect(addSpot(tri, [0.18, 0.1], 100)).toBeNull();
+    expect(addSpot(tri, [0.18, 0.1], 1000)).not.toBeNull();
+  });
+  it("needs a polygon", () => {
+    expect(addSpot(rect, [0.4, 0.2], 100)).toBeNull();
+    expect(addSpot(null, [0.4, 0.2], 100)).toBeNull();
+  });
+  it("adds the vertex, which can then be dragged", () => {
+    const base = withVertexAt(tri, { index: 1, point: [0.3, 0.1] });
+    expect(base.points).toEqual([
+      tri.points[0],
+      [0.3, 0.1],
+      tri.points[1],
+      tri.points[2],
+    ]);
+    expect(tri.points).toHaveLength(3);
+    const moved = dragShape(
+      { kind: "vertex", index: 1 },
+      base,
+      [0.3, 0.1],
+      [0.3, 0],
+      1,
+      0.01,
+    ) as PolygonShape;
+    expect(moved.points[1]).toEqual([0.3, 0]);
   });
 });
 

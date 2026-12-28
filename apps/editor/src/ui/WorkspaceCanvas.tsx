@@ -13,6 +13,7 @@ import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
 import {
   normalizeWheel,
+  screenToView,
   panCamera,
   wheelZoomFactor,
   zoomAtScreenPoint,
@@ -28,10 +29,15 @@ import {
   type FitKey,
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
+import { addSpot } from "../canvas/select-gesture.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
-import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
+import {
+  pageOrderOf,
+  pageSizesOf,
+  selectedVertexIndex,
+} from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
@@ -111,6 +117,7 @@ function CanvasStage({
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
+  const selectedVertex = useEditor(selectedVertexIndex);
   const pageOrder = useEditor((s) => s.pageOrder);
   const blankPages = useEditor((s) => s.blankPages);
   const deletedPages = useEditor((s) => s.deletedPages);
@@ -368,6 +375,18 @@ function CanvasStage({
     screenPoint,
   });
 
+  const selectedShape =
+    selectedCell === null ? null : (shapes[selectedCell] ?? null);
+  // Worked out here, so that it follows the camera too.
+  const adding =
+    tools.altPoint && !panning && !spaceDown
+      ? addSpot(
+          selectedShape,
+          screenToView(camera, viewport, tools.altPoint),
+          camera.zoom,
+        )
+      : null;
+
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const endDrag = () => {
@@ -475,15 +494,17 @@ function CanvasStage({
           className="canvas-surface"
           style={{ cursor }}
           data-tool={panning || spaceDown ? "pan" : tool}
+          data-adding={adding !== null || undefined}
           data-pointer-used={pointerUsed || undefined}
           tabIndex={0}
           role="group"
-          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing, or dragging a polygon point, to move only horizontally or vertically."
+          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing, or dragging a polygon point, to move only horizontally or vertically. Hold Alt (Option) and click the outline of the selected polygon to add a point, or press and drag to add and move it. Click a point to select it, Delete removes it."
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onLostPointerCapture={onPointerCancel}
+          onPointerLeave={tools.onPointerLeave}
           onMouseDown={(e) => {
             // No middle-click autoscroll.
             if (e.button === 1) e.preventDefault();
@@ -520,9 +541,9 @@ function CanvasStage({
                 zoom={camera.zoom}
                 viewWidth={sceneWidth}
                 draft={tools.draft}
-                selected={
-                  selectedCell === null ? null : (shapes[selectedCell] ?? null)
-                }
+                selected={selectedShape}
+                vertex={tools.preview ? tools.preview.vertex : selectedVertex}
+                adding={adding?.point ?? null}
                 preview={tools.preview?.shape ?? null}
                 polygon={tools.polygon}
               />

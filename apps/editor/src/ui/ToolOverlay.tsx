@@ -1,4 +1,5 @@
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
+import type { Point } from "@cellwalker/geometry";
 import { shapeOutline } from "../canvas/outline.js";
 import { rubberBand, CLOSE_PX } from "../canvas/polygon-draft.js";
 import { viewUnits } from "../canvas/tools.js";
@@ -9,6 +10,7 @@ import type { PolygonPreview } from "./use-polygon-tool.js";
 
 /** Handle sizes in screen pixels. */
 const HANDLE_PX = 8;
+const SELECTED_PX = 12;
 const HANDLE_HIT_PX = 12;
 
 function Handle({
@@ -17,6 +19,7 @@ function Handle({
   zoom,
   round,
   cursor,
+  selected = false,
   ...data
 }: {
   x: number;
@@ -24,6 +27,7 @@ function Handle({
   zoom: number;
   round: boolean;
   cursor: string;
+  selected?: boolean;
   "data-handle"?: string;
   "data-vertex"?: number;
 }) {
@@ -33,10 +37,10 @@ function Handle({
     <g {...data} style={{ cursor }}>
       {round ? (
         <circle
-          className="tool-handle"
+          className={`tool-handle${selected ? " is-selected" : ""}`}
           cx={x}
           cy={y}
-          r={visible / 2}
+          r={(selected ? SELECTED_PX / zoom : visible) / 2}
           vectorEffect="non-scaling-stroke"
         />
       ) : (
@@ -60,7 +64,16 @@ function Handle({
   );
 }
 
-function Handles({ shape, zoom }: { shape: Shape; zoom: number }) {
+function Handles({
+  shape,
+  zoom,
+  vertex,
+}: {
+  shape: Shape;
+  zoom: number;
+  /** The selected vertex, or null. */
+  vertex: number | null;
+}) {
   if (shape.type === "rect") {
     return rectHandlePoints(shape as RectShape).map(({ handle, point }) => (
       <Handle
@@ -83,6 +96,7 @@ function Handles({ shape, zoom }: { shape: Shape; zoom: number }) {
         zoom={zoom}
         round
         cursor="move"
+        selected={i === vertex}
         data-vertex={i}
       />
     ));
@@ -169,7 +183,9 @@ export function ToolOverlay({
   viewWidth,
   draft,
   selected,
+  vertex,
   preview,
+  adding,
   polygon,
 }: {
   tool: Tool;
@@ -178,8 +194,12 @@ export function ToolOverlay({
   draft: RectShape | null;
   /** The selected cell's shape, or null. */
   selected: Shape | null;
+  /** The selected vertex of that shape, or null. */
+  vertex: number | null;
   /** The shape being dragged, or null. */
   preview: Shape | null;
+  /** Where a click would add a vertex, or null. */
+  adding: Point | null;
   /** The polygon being drawn, or null. */
   polygon: PolygonPreview | null;
 }) {
@@ -206,7 +226,16 @@ export function ToolOverlay({
       {polygon && (
         <PolygonDraft draft={polygon} zoom={zoom} viewWidth={viewWidth} />
       )}
-      {shape && <Handles shape={shape} zoom={zoom} />}
+      {adding && (
+        <circle
+          className="tool-handle is-adding"
+          cx={adding[0]}
+          cy={adding[1]}
+          r={HANDLE_PX / 2 / zoom}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+      {shape && <Handles shape={shape} zoom={zoom} vertex={vertex} />}
     </>
   );
 }

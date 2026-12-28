@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { removeCell } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
 import { duplicateCell } from "../state/cell-list-actions.js";
+import { deleteSelectedVertex } from "../state/vertex-actions.js";
 import { fullscreen } from "./fullscreen.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
@@ -60,6 +61,7 @@ export function runShortcut(id: ShortcutId) {
     case "page-grid":
       return state.openGrid();
     case "delete-cell": {
+      if (deleteSelectedVertex(editorStore)) return;
       const { walkthrough, selectedCell, selectedView } = state;
       if (!walkthrough || selectedCell === null) return;
       return state.applyEdit(

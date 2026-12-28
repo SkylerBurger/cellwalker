@@ -689,6 +689,18 @@ h1 {
   pointer-events: none;
 }
 
+/* The other way round, or it would be lost on the outline's own color. */
+.tool-handle.is-selected {
+  fill: var(--accent);
+  stroke: var(--surface);
+}
+
+/* A click adds a vertex here, whatever cell lies under the pointer. */
+.canvas-surface[data-adding],
+.canvas-surface[data-adding] * {
+  cursor: copy !important;
+}
+
 .tool-handle-hit {
   fill: transparent;
   stroke: none;

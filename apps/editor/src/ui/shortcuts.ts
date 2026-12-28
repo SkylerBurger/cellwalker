@@ -147,7 +147,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "delete-cell",
     keys: "Delete or Backspace",
-    description: "Delete the selected cell",
+    description: "Delete the selected polygon point, or the cell",
     group: "Edit",
     noRepeat: true,
     match: (e) => plain(e) && (e.key === "Delete" || e.key === "Backspace"),
