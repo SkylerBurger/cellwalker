@@ -21,6 +21,11 @@ interface Projection {
  * backing store size, from the viewport and the pixel ratio.
  */
 export class CanvasRenderer implements Renderer {
+  /**
+   * Opacity of the cover painted outside the mask, 0 to 1. Below 1 the artwork
+   * around the cell shows through. Takes effect on the next `render`.
+   */
+  maskOpacity = 1;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private viewport: Viewport | null = null;
@@ -98,7 +103,9 @@ export class CanvasRenderer implements Renderer {
       else ctx.lineTo(sx, sy);
     }
     if (mask.length > 0) ctx.closePath();
+    ctx.globalAlpha = this.maskOpacity;
     ctx.fill("evenodd");
+    ctx.globalAlpha = 1;
   }
 
   private drawView(view: PlaybackView, p: Projection, images: ImageLookup) {

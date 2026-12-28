@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Walkthrough } from "@cellwalker/format";
-import { attachInput, Reader, type ViewTransform } from "@cellwalker/player";
+import {
+  attachInput,
+  CanvasRenderer,
+  Reader,
+  type ViewTransform,
+} from "@cellwalker/player";
 import type { LoadedBook } from "../book/load-book.js";
 import type { EditResult } from "../model/index.js";
 import {
@@ -13,7 +18,7 @@ import {
   type PreviewSelection,
   type PreviewSource,
 } from "../preview/preview-book.js";
-
+import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { fullscreen } from "./fullscreen.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import {
@@ -21,6 +26,15 @@ import {
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
 import { isFullscreenKey } from "./shortcuts.js";
+
+/** Null without a 2D context: the reader then fails to load and says why. */
+function createRenderer(canvas: HTMLCanvasElement): CanvasRenderer | null {
+  try {
+    return new CanvasRenderer(canvas);
+  } catch {
+    return null;
+  }
+}
 
 export interface PreviewRequest {
   book: LoadedBook;
@@ -41,7 +55,8 @@ export interface PreviewRequest {
  * "Edit shape" shows handles on the current polygon or rect cell (the button
  * then reads "Done", Close is hidden, and Esc leaves edit mode first); each drag
  * goes to `onEdit`, which applies it to the editor and returns the editor's new
- * walkthrough (null if nothing was applied), and Preview snaps to it.
+ * walkthrough (null if nothing was applied), and Preview snaps to it. In edit
+ * mode a slider also fades the mask, to show the artwork around the cell.
  */
 export function PreviewOverlay({
   request,
@@ -65,6 +80,8 @@ export function PreviewOverlay({
   // The latest guided position; a ref, so stepping does not re-render.
   const lastSelection = useRef<PreviewSelection | null>(null);
   const readerRef = useRef<Reader | null>(null);
+  // Sets the mask's opacity and redraws.
+  const fadeMask = useRef<(opacity: number) => void>(() => {});
   // The walkthrough Preview last showed: the snapshot, then each edit's result.
   const shown = useRef<Walkthrough>(request.walkthrough);
   const [shownDoc, setShownDoc] = useState(request.walkthrough);
@@ -77,6 +94,9 @@ export function PreviewOverlay({
   const [selection, setSelection] = useState<PreviewSelection | null>(null);
   // Null while the camera moves; handles are drawn only at rest.
   const [transform, setTransform] = useState<ViewTransform | null>(null);
+
+  const maskOpacity = usePreferences((s) => s.previewMaskOpacity);
+  const maskPercent = Math.round(maskOpacity * 100);
 
   // Set once Preview is closing, so a native close that follows is ignored.
   const closing = useRef(false);
@@ -128,8 +148,10 @@ export function PreviewOverlay({
     setGuided(false);
     setSelection(null);
     setTransform(null);
+    const renderer = createRenderer(canvas);
     const reader = new Reader({
       canvas,
+      ...(renderer && { renderer }),
       // A preview never switches to page mode, so it need not read every size.
       measureAtLoad: false,
       onEvent: (event) => {
@@ -166,6 +188,12 @@ export function PreviewOverlay({
       reader.resize(width, height, window.devicePixelRatio || 1);
     };
     applySize();
+    fadeMask.current = (opacity) => {
+      if (!renderer || renderer.maskOpacity === opacity) return;
+      renderer.maskOpacity = opacity;
+      // Resizing to the same size redraws, and keeps the zoom.
+      applySize();
+    };
     const observer = new ResizeObserver(applySize);
     observer.observe(stage);
     window.addEventListener("resize", applySize);
@@ -197,6 +225,7 @@ export function PreviewOverlay({
     return () => {
       alive = false;
       readerRef.current = null;
+      fadeMask.current = () => {};
       detachInput();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", applySize);
@@ -204,6 +233,11 @@ export function PreviewOverlay({
       reader.destroy();
     };
   }, [request]);
+
+  // After the effect above, which makes the renderer this one changes.
+  useEffect(() => {
+    fadeMask.current(editing ? maskOpacity : 1);
+  }, [editing, maskOpacity]);
 
   const background =
     request.walkthrough.views[request.view]?.background ??
@@ -256,6 +290,26 @@ export function PreviewOverlay({
         />
       )}
       <div className="preview-actions">
+        {editing && (
+          <label className="preview-mask">
+            Mask
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={maskPercent}
+              aria-label="Mask opacity"
+              aria-valuetext={`${maskPercent}%`}
+              onChange={(event) =>
+                preferencesStore
+                  .getState()
+                  .updatePreviewMaskOpacity(event.target.valueAsNumber / 100)
+              }
+            />
+            <output aria-hidden="true">{maskPercent}%</output>
+          </label>
+        )}
         {chrome.toggleLabel && (
           <button
             type="button"

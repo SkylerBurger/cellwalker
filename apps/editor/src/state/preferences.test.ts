@@ -102,6 +102,7 @@ describe("parsePreferences", () => {
       badges: chosen,
       panels: DEFAULT_PREFERENCES.panels,
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
+      previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
     });
   });
 
@@ -117,6 +118,7 @@ describe("parsePreferences", () => {
       badges: chosen,
       panels: { pages: true, side: true },
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
+      previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
     });
   });
 
@@ -128,6 +130,23 @@ describe("parsePreferences", () => {
   ])("reads %s", (_, panelWidths, expected) => {
     const text = JSON.stringify({ panelWidths });
     expect(parsePreferences(text).panelWidths).toEqual(expected);
+  });
+
+  it.each([
+    [0, 0],
+    [0.37, 0.37],
+    [1, 1],
+    [-1, 0],
+    [40, 1],
+    ["0.5", 1],
+    [null, 1],
+    [undefined, 1],
+  ])("reads the Preview mask opacity %j as %d", (value, expected) => {
+    const text = JSON.stringify({ badges: chosen, previewMaskOpacity: value });
+    expect(parsePreferences(text)).toMatchObject({
+      badges: chosen,
+      previewMaskOpacity: expected,
+    });
   });
 });
 
@@ -155,8 +174,14 @@ describe("createPreferencesStore", () => {
 
   it("saves every preference without losing any", () => {
     const storage = memoryStorage();
-    const { updateTheme, updateBadges, updatePanels, updatePanelWidths } =
-      createPreferencesStore(storage).getState();
+    const {
+      updateTheme,
+      updateBadges,
+      updatePanels,
+      updatePanelWidths,
+      updatePreviewMaskOpacity,
+    } = createPreferencesStore(storage).getState();
+    updatePreviewMaskOpacity(0.37);
     updateTheme("dark");
     updatePanels({ pages: false });
     updateBadges(chosen);
@@ -169,6 +194,7 @@ describe("createPreferencesStore", () => {
       badges: chosen,
       panels: { pages: false, side: false },
       panelWidths: { pages: 20, side: null },
+      previewMaskOpacity: 0.37,
     });
   });
 
@@ -232,6 +258,15 @@ describe("installPreferencesSync", () => {
       normalColor: "#112233",
       visible: false,
     });
+  });
+
+  it("follows another tab's Preview mask opacity", () => {
+    const storage = memoryStorage();
+    const a = openTab(storage);
+    const b = openTab(storage);
+    a.store.getState().updatePreviewMaskOpacity(0.25);
+    b.receive({ newValue: storage.getItem(PREFERENCES_KEY) });
+    expect(b.store.getState().previewMaskOpacity).toBe(0.25);
   });
 
   it.each([
