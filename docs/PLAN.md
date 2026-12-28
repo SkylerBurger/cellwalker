@@ -130,11 +130,12 @@ This is the editor as it works today: tools in a rail beside the canvas, rare ac
 ## License and Visibility
 
 - MIT licensed.
-- The repo stays private until the Viewer MVP (M4) ships, then goes public with a hosted demo, so people can read an example comic in the light viewer without loading the editor.
+- The repo is public, with both apps hosted on GitHub Pages: a landing page at `/cellwalker/`, the viewer at `/cellwalker/viewer/` and the editor at `/cellwalker/editor/`. People can read a sample comic in the light viewer without loading the editor.
+- The sample comic is in the public domain in the United States, as far as we can tell, and is not under the MIT license. Its source is in `apps/viewer/public/sample-credits.txt`.
 
 ## Work Tracking
 
-- Repo: https://github.com/SkylerBurger/cellwalker (private for now)
+- Repo: https://github.com/SkylerBurger/cellwalker
 - Board: https://github.com/users/SkylerBurger/projects/5
 - Ticket slugs: `CW-<issue #>`; branches `CW-<n>_<short-description>`
 - Each issue has an area label (`area:*`), a milestone, and acceptance criteria, so it can be handed to any developer or agent on its own.
