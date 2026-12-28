@@ -1,3 +1,4 @@
+import { Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PolygonShape, Walkthrough } from "@cellwalker/format";
 import type { Camera, Viewport } from "@cellwalker/geometry";
@@ -27,17 +28,30 @@ import {
   panEditCamera,
   zoomEditCamera,
 } from "../preview/preview-camera.js";
+import {
+  afterEdit,
+  afterStep,
+  NO_HISTORY,
+  type PreviewHistory,
+} from "../preview/preview-history.js";
 import { attachEditInput } from "../preview/preview-input.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import type { Notice } from "../state/editor-store.js";
 import { withoutVertex } from "../state/vertex-actions.js";
 import { fullscreen } from "./fullscreen.js";
 import { FullscreenButton } from "./FullscreenButton.js";
+import { IconButton } from "./IconButton.js";
 import {
   PreviewEditLayer,
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
-import { isDeleteKey, isFullscreenKey } from "./shortcuts.js";
+import {
+  isDeleteKey,
+  isFullscreenKey,
+  isRedoKey,
+  isUndoKey,
+  shortcutKeys,
+} from "./shortcuts.js";
 import { listenForSpace } from "./space-key.js";
 import { Toast } from "./Toast.js";
 import { useAltHover } from "./use-alt-hover.js";
@@ -76,17 +90,21 @@ export interface PreviewRequest {
  * only the camera, freely and with the canvas's controls: nothing changes cell.
  * A slider also fades the mask, to show the artwork around the cell. A click
  * selects a polygon's vertex, Delete removes it, and Alt adds one.
+ * Undo and redo go through `onHistory`, which returns the editor's walkthrough
+ * after the step; they cover only the edits made since "Edit shape".
  */
 export function PreviewOverlay({
   request,
   onClose,
   onError,
   onEdit,
+  onHistory,
 }: {
   request: PreviewRequest;
   onClose(selection: PreviewSelection | null, lastShown: Walkthrough): void;
   onError(message: string): void;
   onEdit(result: EditResult): Walkthrough | null;
+  onHistory(step: "undo" | "redo"): Walkthrough | null;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -94,9 +112,9 @@ export function PreviewOverlay({
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const handlers = useRef({ onClose, onError, onEdit });
+  const handlers = useRef({ onClose, onError, onEdit, onHistory });
   useEffect(() => {
-    handlers.current = { onClose, onError, onEdit };
+    handlers.current = { onClose, onError, onEdit, onHistory };
   });
   // The latest guided position; a ref, so stepping does not re-render.
   const lastSelection = useRef<PreviewSelection | null>(null);
@@ -118,6 +136,14 @@ export function PreviewOverlay({
   const [guided, setGuided] = useState(false);
   // Here and not in the edit layer, which is gone while the camera moves.
   const [selectedVertex, setSelectedVertex] = useState<number | null>(null);
+  // The ref is what counts, so that a fast key repeat never reads an old value
+  // and undoes too much; the state is for the buttons.
+  const historyRef = useRef<PreviewHistory>(NO_HISTORY);
+  const [history, setHistory] = useState<PreviewHistory>(NO_HISTORY);
+  const updateHistory = (next: PreviewHistory) => {
+    historyRef.current = next;
+    setHistory(next);
+  };
   // Preview's own toast: the page's would be behind this dialog.
   const [toast, setToast] = useState<Notice | null>(null);
   const showToast = (text: string) =>
@@ -174,6 +200,7 @@ export function PreviewOverlay({
     void reader.setMode("guided");
     reader.goTo(editTarget.stepIndex);
     setSelectedVertex(null);
+    updateHistory(NO_HISTORY);
     setEditing(true);
   };
   const stopEditing = () => {
@@ -184,15 +211,21 @@ export function PreviewOverlay({
     readerRef.current?.settleZoom();
   };
 
-  /** Applies an edit of the current cell, then selects `vertex` of it. */
-  const applyEdit = (result: EditResult, vertex: number | null) => {
+  /**
+   * Changes the editor's walkthrough with `change`, shows the result with the
+   * camera where it was, and selects `vertex`. Returns whether it changed.
+   */
+  const changeShape = (
+    change: () => Walkthrough | null,
+    vertex: number | null,
+  ): boolean => {
     const reader = readerRef.current;
     const resting = reader?.restingTransform();
-    if (!reader || !resting) return;
-    const next = handlers.current.onEdit(result);
-    if (!next || next === shown.current) return;
+    if (!reader || !resting) return false;
+    const next = change();
+    if (!next || next === shown.current) return false;
     const after = previewEditTarget(request.source, next, selection);
-    if (!after) return;
+    if (!after) return true;
     shown.current = next;
     // The edit reframes the cell; put the camera back where it was.
     const camera = cameraOf(resting, size.current);
@@ -202,6 +235,21 @@ export function PreviewOverlay({
     setShownDoc(next);
     setSelectedVertex(vertex);
     setToast(null); // It was about the shape before this edit.
+    return true;
+  };
+
+  const applyEdit = (result: EditResult, vertex: number | null) => {
+    if (changeShape(() => handlers.current.onEdit(result), vertex)) {
+      updateHistory(afterEdit(historyRef.current));
+    }
+  };
+
+  const stepHistory = (step: "undo" | "redo") => {
+    const next = afterStep(historyRef.current, step);
+    if (!next || editControl.current.dragging) return;
+    if (changeShape(() => handlers.current.onHistory(step), null)) {
+      updateHistory(next);
+    }
   };
 
   /** With no vertex selected it does nothing: the cell itself is safe here. */
@@ -225,8 +273,11 @@ export function PreviewOverlay({
   };
 
   const editKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || !isDeleteKey(event)) return;
+    if (event.defaultPrevented) return;
+    const step = isUndoKey(event) ? "undo" : isRedoKey(event) ? "redo" : null;
+    if (!step && !isDeleteKey(event)) return;
     event.preventDefault();
+    if (step) return stepHistory(step);
     if (event.repeat || editControl.current.dragging) return;
     deleteVertex();
   };
@@ -516,6 +567,26 @@ export function PreviewOverlay({
             />
             <output aria-hidden="true">{maskPercent}%</output>
           </label>
+        )}
+        {editing && (
+          <>
+            <IconButton
+              className="button button-icon preview-button"
+              label="Undo"
+              icon={Undo2}
+              keys={shortcutKeys("undo")}
+              unavailable={history.undo === 0}
+              onClick={() => stepHistory("undo")}
+            />
+            <IconButton
+              className="button button-icon preview-button"
+              label="Redo"
+              icon={Redo2}
+              keys={shortcutKeys("redo")}
+              unavailable={history.redo === 0}
+              onClick={() => stepHistory("redo")}
+            />
+          </>
         )}
         {chrome.toggleLabel && (
           <button

@@ -92,7 +92,13 @@ export const isFullscreenKey = (e: ShortcutEvent) =>
   // Shift is tolerated, as for the tools.
   noModifiers(e) && isLetter(e, "f");
 
-/** Asked by Preview too, for a selected polygon point. */
+/** These three are asked by Preview too, for the shape being edited. */
+export const isUndoKey = (e: ShortcutEvent) =>
+  cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "z");
+export const isRedoKey = (e: ShortcutEvent) =>
+  !e.altKey &&
+  ((cmdOrCtrl(e) && e.shiftKey && isLetter(e, "z")) ||
+    (e.ctrlKey && !e.metaKey && !e.shiftKey && isLetter(e, "y")));
 export const isDeleteKey = (e: ShortcutEvent) =>
   plain(e) && (e.key === "Delete" || e.key === "Backspace");
 
@@ -122,7 +128,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: "Undo",
     group: "Edit",
     inCellList: true,
-    match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "z"),
+    match: isUndoKey,
     blocked: blockedWhileDrawing,
   },
   {
@@ -131,10 +137,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: "Redo",
     group: "Edit",
     inCellList: true,
-    match: (e) =>
-      !e.altKey &&
-      ((cmdOrCtrl(e) && e.shiftKey && isLetter(e, "z")) ||
-        (e.ctrlKey && !e.metaKey && !e.shiftKey && isLetter(e, "y"))),
+    match: isRedoKey,
     blocked: blockedWhileDrawing,
   },
   {
