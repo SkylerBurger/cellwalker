@@ -869,6 +869,23 @@ describe("goToPage", () => {
     expect(h.events).toHaveLength(before);
   });
 
+  it("skips a page left out of the walkthrough, which page mode shows", async () => {
+    const json = walkthroughJson(["a.jpg", "b.jpg", "c.jpg"]);
+    json.views.splice(1, 1); // `pages` still lists b.jpg, as the editor leaves it.
+    const h = await opened({
+      pages: ["a.jpg", "b.jpg", "c.jpg"],
+      walkthrough: () => Promise.resolve(parse(json)),
+    });
+    h.reader.next();
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ files: ["c.jpg"] });
+    await go(h, 0);
+    await switchTo(h, "page");
+    h.reader.next();
+    await settle();
+    expect(lastPosition(h)).toMatchObject({ files: ["b.jpg"] });
+  });
+
   it("rejects an index that is not a page", async () => {
     const h = await opened();
     for (const bad of [-1, 6, 1.5, NaN]) {
