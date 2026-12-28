@@ -10,6 +10,7 @@ import type { PolygonPreview } from "./use-polygon-tool.js";
 
 /** Handle sizes in screen pixels. */
 const HANDLE_PX = 8;
+const SELECTED_PX = 12;
 const HANDLE_HIT_PX = 12;
 
 function Handle({
@@ -39,7 +40,7 @@ function Handle({
           className={`tool-handle${selected ? " is-selected" : ""}`}
           cx={x}
           cy={y}
-          r={visible / 2}
+          r={(selected ? SELECTED_PX / zoom : visible) / 2}
           vectorEffect="non-scaling-stroke"
         />
       ) : (

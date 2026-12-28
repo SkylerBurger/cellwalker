@@ -689,13 +689,10 @@ h1 {
   pointer-events: none;
 }
 
+/* The other way round, or it would be lost on the outline's own color. */
 .tool-handle.is-selected {
   fill: var(--accent);
-}
-
-.tool-handle.is-adding {
-  fill: var(--accent);
-  opacity: 0.6;
+  stroke: var(--surface);
 }
 
 /* A click adds a vertex here, whatever cell lies under the pointer. */
