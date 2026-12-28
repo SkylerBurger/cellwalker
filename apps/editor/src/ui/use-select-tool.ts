@@ -5,8 +5,9 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import type { Shape } from "@cellwalker/format";
+import type { PolygonShape, Shape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
+import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import { cellsAt, nextCellDown } from "../canvas/stack.js";
 import { screenToView } from "../canvas/camera.js";
 import {
@@ -21,6 +22,7 @@ import { editorStore } from "../state/app-store.js";
 import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
 import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
+import { listenForShift } from "./shift-key.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import { isInCellList } from "./cell-list-target.js";
 
@@ -46,7 +48,13 @@ interface Gesture {
   cell: number;
   view: number;
   original: Shape;
+  /** The shape as shown now. */
+  shape: Shape;
   start: Point;
+  /** The latest pointer position. */
+  pointer: Point;
+  /** Set while Shift limits a vertex's movement. */
+  lock: CornerLock | null;
   startClient: Point;
   active: boolean;
   /** A move press on a cell that was already selected (CW-43 cycling). */
@@ -86,10 +94,42 @@ function pressTarget(
     : null;
 }
 
+/** Records where the pointer and Shift are, and returns the shape to show. */
+function dragTo(
+  g: Gesture,
+  pointer: Point,
+  shift: boolean,
+  W: number,
+  zoom: number,
+): Shape {
+  if (g.drag.kind === "vertex") {
+    const at = (g.shape as PolygonShape).points[g.drag.index];
+    if (at) {
+      const threshold = viewUnits(DRAG_THRESHOLD_PX, zoom);
+      g.lock = nextVertexLock(g.lock, shift, at, g.pointer, pointer, threshold);
+    }
+  }
+  g.pointer = pointer;
+  if (g.active) {
+    const minSize = viewUnits(MIN_BOX_PX, zoom);
+    g.shape = dragShape(
+      g.drag,
+      g.original,
+      g.start,
+      pointer,
+      W,
+      minSize,
+      g.lock,
+    );
+  }
+  return g.shape;
+}
+
 /**
  * The select tool: click selects, drag moves, handles resize or move
- * vertices. The preview is local state; the walkthrough changes once, on
- * release. Panning is routed away by the caller before these run.
+ * vertices (in one direction while Shift is held). The preview is local state;
+ * the walkthrough changes once, on release. Panning is routed away by the
+ * caller before these run.
  */
 export function useSelectTool(input: CanvasToolsInput): SelectTool {
   const [preview, setPreview] = useState<SelectPreview | null>(null);
@@ -145,16 +185,24 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   const shapeFor = useCallback(
     (g: Gesture, event: PointerEvent<HTMLElement>) => {
       const { viewWidth, cameraRef } = latest.current;
-      return dragShape(
-        g.drag,
-        g.original,
-        g.start,
-        viewPoint(event),
-        viewWidth,
-        viewUnits(MIN_BOX_PX, cameraRef.current.zoom),
-      );
+      const { zoom } = cameraRef.current;
+      return dragTo(g, viewPoint(event), event.shiftKey, viewWidth, zoom);
     },
     [viewPoint],
+  );
+
+  // Shift locks and frees a dragged vertex without the pointer moving.
+  useEffect(
+    () =>
+      listenForShift((down) => {
+        const g = gesture.current;
+        if (!g || g.drag.kind !== "vertex") return;
+        const { viewWidth, cameraRef } = latest.current;
+        const { zoom } = cameraRef.current;
+        const shape = dragTo(g, g.pointer, down, viewWidth, zoom);
+        if (g.active) setPreview({ cell: g.cell, shape });
+      }),
+    [],
   );
 
   const onPointerDown = useCallback(
@@ -192,13 +240,17 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       }
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
+      const start = viewPoint(event);
       gesture.current = {
         id: event.pointerId,
         drag,
         cell,
         view,
         original,
-        start: viewPoint(event),
+        shape: original,
+        start,
+        pointer: start,
+        lock: null,
         startClient: [event.clientX, event.clientY],
         active: false,
         wasSelected: drag.kind === "move" && cell === selected,
@@ -217,10 +269,10 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
           event.clientX - g.startClient[0],
           event.clientY - g.startClient[1],
         );
-        if (moved < DRAG_THRESHOLD_PX) return;
-        g.active = true;
+        g.active = moved >= DRAG_THRESHOLD_PX;
       }
-      setPreview({ cell: g.cell, shape: shapeFor(g, event) });
+      const shape = shapeFor(g, event);
+      if (g.active) setPreview({ cell: g.cell, shape });
     },
     [shapeFor],
   );
