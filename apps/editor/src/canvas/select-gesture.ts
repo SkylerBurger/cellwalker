@@ -2,6 +2,7 @@
 
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
+import { lockedCorner, type CornerLock } from "./axis-lock.js";
 import {
   moveShape,
   moveVertex,
@@ -69,7 +70,8 @@ const sameRect = (a: RectShape, b: RectShape) =>
  * The shape a drag makes, from the ORIGINAL shape and the pointer's start and
  * current positions (view units). Anything that does not apply (a resize of a
  * non-rect, a vertex of a non-polygon, a move of `full`) and any drag that
- * ends up changing nothing returns `original` itself.
+ * ends up changing nothing returns `original` itself. `lock` limits a vertex to
+ * one direction; other drags ignore it.
  */
 export function dragShape(
   drag: Drag,
@@ -78,6 +80,7 @@ export function dragShape(
   current: Point,
   W: number,
   minSize: number,
+  lock: CornerLock | null = null,
 ): Shape {
   switch (drag.kind) {
     case "move":
@@ -98,7 +101,13 @@ export function dragShape(
       const poly = original as PolygonShape;
       const from = poly.points[drag.index];
       if (!from) return original;
-      const points = moveVertex(poly.points, drag.index, current, W);
+      const points = moveVertex(
+        poly.points,
+        drag.index,
+        lockedCorner(lock, current),
+        W,
+        lock?.at,
+      );
       const to = points[drag.index]!;
       if (to[0] === from[0] && to[1] === from[1]) return original;
       return { ...poly, points: points as PolygonShape["points"] };

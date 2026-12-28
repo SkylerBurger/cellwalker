@@ -14,12 +14,7 @@ import {
   type CornerLock,
 } from "../canvas/axis-lock.js";
 import { screenToView } from "../canvas/camera.js";
-import {
-  canLockBox,
-  draftRect,
-  finalRect,
-  viewUnits,
-} from "../canvas/tools.js";
+import { canLockBox, draftRect, finalRect } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
@@ -65,8 +60,10 @@ interface Gesture {
   start: Point;
   /** The view the drag began in. */
   view: number;
-  /** The latest pointer position. */
-  pointer: Point;
+  /** The latest pointer position, screen px: panning mid-drag moves the view under it. */
+  screen: Point;
+  /** The dragged corner as shown now. */
+  corner: Point;
   /** Set while Shift, pressed during the drag, limits the corner's movement. */
   lock: CornerLock | null;
 }
@@ -74,17 +71,17 @@ interface Gesture {
 /** Records a pointer move and returns where the dragged corner is now. */
 function moveCorner(
   g: Gesture,
-  pointer: Point,
+  screen: Point,
   shiftKey: boolean,
-  zoom: number,
+  { cameraRef, getViewport }: CanvasToolsInput,
 ): Point {
-  g.pointer = pointer;
+  g.screen = screen;
   // Shift may have been released where the keyup could not be seen.
   if (!shiftKey) g.lock = null;
-  if (g.lock) {
-    g.lock = moveLock(g.lock, pointer, viewUnits(DRAG_THRESHOLD_PX, zoom));
-  }
-  return lockedCorner(g.lock, pointer);
+  if (g.lock) g.lock = moveLock(g.lock, screen, DRAG_THRESHOLD_PX);
+  const pointer = screenToView(cameraRef.current, getViewport(), screen);
+  g.corner = lockedCorner(g.lock, pointer);
+  return g.corner;
 }
 
 /**
@@ -103,15 +100,6 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
   useEffect(() => {
     latest.current = input;
   });
-
-  const viewPoint = useCallback((event: PointerEvent<HTMLElement>): Point => {
-    const { cameraRef, getViewport, screenPoint } = latest.current;
-    return screenToView(
-      cameraRef.current,
-      getViewport(),
-      screenPoint(event.clientX, event.clientY),
-    );
-  }, []);
 
   const cancel = useCallback(() => {
     gesture.current = null;
@@ -145,9 +133,9 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
         if (!g || down === (g.lock !== null)) return;
         const { viewWidth, cameraRef } = latest.current;
         const zoom = cameraRef.current.zoom;
-        if (down && !canLockBox(g.start, g.pointer, viewWidth, zoom)) return;
-        g.lock = down ? lockCorner(g.pointer) : null;
-        const corner = lockedCorner(g.lock, g.pointer);
+        if (down && !canLockBox(g.start, g.corner, viewWidth, zoom)) return;
+        if (down) g.lock = lockCorner(g.corner, g.screen);
+        const corner = moveCorner(g, g.screen, down, latest.current);
         setDraft(draftRect(g.start, corner, viewWidth));
       }),
     [],
@@ -158,46 +146,43 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
       if (tool !== "box" || event.button !== 0 || gesture.current) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      const start = viewPoint(event);
+      const { cameraRef, getViewport, screenPoint, viewWidth } = latest.current;
+      const screen = screenPoint(event.clientX, event.clientY);
+      const start = screenToView(cameraRef.current, getViewport(), screen);
       gesture.current = {
         id: event.pointerId,
         start,
         view: editorStore.getState().selectedView,
-        pointer: start,
+        screen,
+        corner: start,
         lock: null,
       };
       setGestureActive(true);
-      setDraft(draftRect(start, start, latest.current.viewWidth));
+      setDraft(draftRect(start, start, viewWidth));
     },
-    [tool, viewPoint],
+    [tool],
   );
 
-  const onPointerMove = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      const g = gesture.current;
-      if (!g || g.id !== event.pointerId) return;
-      const { viewWidth, cameraRef } = latest.current;
-      const corner = moveCorner(
-        g,
-        viewPoint(event),
-        event.shiftKey,
-        cameraRef.current.zoom,
-      );
-      setDraft(draftRect(g.start, corner, viewWidth));
-    },
-    [viewPoint],
-  );
+  const onPointerMove = useCallback((event: PointerEvent<HTMLElement>) => {
+    const g = gesture.current;
+    if (!g || g.id !== event.pointerId) return;
+    const { viewWidth, screenPoint } = latest.current;
+    const screen = screenPoint(event.clientX, event.clientY);
+    const corner = moveCorner(g, screen, event.shiftKey, latest.current);
+    setDraft(draftRect(g.start, corner, viewWidth));
+  }, []);
 
   const onPointerUp = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       const g = gesture.current;
       if (!g || g.id !== event.pointerId) return;
-      const { viewWidth, cameraRef } = latest.current;
+      const { viewWidth, cameraRef, screenPoint } = latest.current;
       const state = editorStore.getState();
       // Switching tool or view mid-drag drops the box.
       const stale = state.tool !== "box" || state.selectedView !== g.view;
       const zoom = cameraRef.current.zoom;
-      const corner = moveCorner(g, viewPoint(event), event.shiftKey, zoom);
+      const screen = screenPoint(event.clientX, event.clientY);
+      const corner = moveCorner(g, screen, event.shiftKey, latest.current);
       const rect = finalRect(g.start, corner, viewWidth, zoom);
       cancel();
       if (!rect || stale) return;
@@ -209,7 +194,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
         selectCell: cell,
       });
     },
-    [cancel, viewPoint],
+    [cancel],
   );
 
   const onPointerCancel = useCallback(

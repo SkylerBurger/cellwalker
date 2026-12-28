@@ -129,6 +129,44 @@ describe("preview drag", () => {
     expect((d.shape as { points: Point[] }).points[2]).toEqual([1, 1]);
   });
 
+  describe("with Shift", () => {
+    it("holds a vertex where it is, then moves it one way", () => {
+      let d = startPreviewDrag(tri, handle, [60, 100]);
+      d = updatePreviewDrag(d, [70, 90], T, W);
+      const at = (d.shape as { points: Point[] }).points[2]!;
+      // Shift goes down without the pointer moving.
+      d = updatePreviewDrag(d, [70, 90], T, W, true);
+      expect((d.shape as { points: Point[] }).points[2]).toEqual(at);
+      d = updatePreviewDrag(d, [80, 92], T, W, true);
+      const p = (d.shape as { points: Point[] }).points[2]!;
+      expect(p[0]).toBeGreaterThan(at[0]);
+      expect(p[1]).toBe(at[1]);
+    });
+
+    it("lines up with the start when held from the start", () => {
+      let d = startPreviewDrag(tri, handle, [62, 101]);
+      d = updatePreviewDrag(d, [61, 101], T, W, true);
+      expect(d.active).toBe(false);
+      d = updatePreviewDrag(d, [61, 85], T, W, true);
+      const p = (d.shape as { points: Point[] }).points[2]!;
+      expect(p[0]).toBe((tri as { points: Point[] }).points[2]![0]);
+    });
+
+    it("follows the pointer again on release, without a move", () => {
+      const free = updatePreviewDrag(
+        startPreviewDrag(tri, handle, [60, 100]),
+        [80, 90],
+        T,
+        W,
+      );
+      let d = startPreviewDrag(tri, handle, [60, 100]);
+      d = updatePreviewDrag(d, [80, 90], T, W, true);
+      expect(d.shape).not.toEqual(free.shape);
+      d = updatePreviewDrag(d, [80, 90], T, W, false);
+      expect(d.shape).toEqual(free.shape);
+    });
+  });
+
   it("stops short of self-intersection", () => {
     const quad: Shape = {
       type: "polygon",

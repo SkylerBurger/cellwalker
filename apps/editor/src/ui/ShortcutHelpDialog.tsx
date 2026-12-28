@@ -4,7 +4,7 @@ import { SHORTCUTS, groupShortcuts } from "./shortcuts.js";
 
 /** Keys the canvas handles itself, so they are not in SHORTCUTS. */
 export const CANVAS_KEYS_NOTE =
-  "On the canvas: + and − zoom, 0 fits the view, arrow keys pan, Space and drag pans, Esc cancels a drawing, and Backspace removes the last polygon point. Hold Shift while drawing a box or polygon to move only horizontally or vertically.";
+  "On the canvas: + and − zoom, 0 fits the view, arrow keys pan, Space and drag pans, Esc cancels a drawing, and Backspace removes the last polygon point. Hold Shift while drawing a box or polygon, or dragging a polygon point, to move only horizontally or vertically.";
 
 const sections = groupShortcuts(SHORTCUTS);
 

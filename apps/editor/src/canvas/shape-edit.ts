@@ -111,16 +111,16 @@ export function resizeRect(
 /**
  * Moves one vertex to `target` (clamped to the view). If that would make the
  * polygon cross itself, the vertex stops at the farthest valid position on the
- * straight path from where it was. A polygon that was already not simple is
- * moved without checks.
+ * straight path from `from`: where it was, unless given. `from` must be a valid
+ * position. A polygon that was already not simple is moved without checks.
  */
 export function moveVertex(
   points: readonly Point[],
   index: number,
   target: Point,
   W: number,
+  from: Point = points[index]!,
 ): Point[] {
-  const from = points[index]!;
   const to = clampPoint(target, W);
   const at = (t: number): Point => [
     from[0] + (to[0] - from[0]) * t,

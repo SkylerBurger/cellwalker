@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { alignTo, lockCorner, lockedCorner, moveLock } from "./axis-lock.js";
+import {
+  alignTo,
+  lockCorner,
+  lockedCorner,
+  moveLock,
+  nextVertexLock,
+} from "./axis-lock.js";
 
 describe("alignTo", () => {
   it("keeps the direction the point is further along", () => {
@@ -40,5 +46,39 @@ describe("corner lock", () => {
 
   it("follows the pointer without a lock", () => {
     expect(lockedCorner(null, [0.1, 0.9])).toEqual([0.1, 0.9]);
+  });
+});
+
+describe("vertex lock", () => {
+  it("is off without Shift, and dropped when Shift is released", () => {
+    const lock = lockCorner([0.5, 0.5]);
+    expect(
+      nextVertexLock(null, false, [0.5, 0.5], [0.5, 0.5], [0.6, 0.5], 0.01),
+    ).toBeNull();
+    expect(
+      nextVertexLock(lock, false, [0.5, 0.5], [0.5, 0.5], [0.6, 0.5], 0.01),
+    ).toBeNull();
+  });
+
+  it("holds the vertex until the pointer moves, even when they are apart", () => {
+    const lock = nextVertexLock(
+      null,
+      true,
+      [1, 0.5],
+      [1.4, 0.7],
+      [1.4, 0.7],
+      0.01,
+    );
+    expect(lock?.axis).toBeNull();
+    expect(lockedCorner(lock, [1.4, 0.7])).toEqual([1, 0.5]);
+    const moved = nextVertexLock(
+      lock,
+      true,
+      [1, 0.5],
+      [1.4, 0.7],
+      [1.4, 0.8],
+      0.01,
+    );
+    expect(lockedCorner(moved, [1.4, 0.8])).toEqual([1, 0.8]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
+import { lockCorner, type CornerLock } from "./axis-lock.js";
 import { dragShape, handleCursor, rectHandlePoints } from "./select-gesture.js";
 
 const rect: RectShape = { type: "rect", x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
@@ -135,6 +136,59 @@ describe("dragShape", () => {
     ) as PolygonShape;
     expect(s.points[0]).not.toEqual([0.95, 0.5]);
     expect(s.points[0]![0]).toBeLessThan(0.9);
+  });
+
+  describe("a vertex with a lock", () => {
+    const quad = {
+      type: "polygon",
+      points: [
+        [0.1, 0.1],
+        [0.9, 0.1],
+        [0.9, 0.9],
+        [0.1, 0.9],
+      ],
+    } as PolygonShape;
+    const drag = (lock: CornerLock, to: [number, number]) =>
+      (
+        dragShape(
+          { kind: "vertex", index: 0 },
+          quad,
+          [0, 0],
+          to,
+          1,
+          0,
+          lock,
+        ) as PolygonShape
+      ).points[0]!;
+    // Shift went down when the vertex had already moved off its start.
+    const at: [number, number] = [0.3, 0.4];
+
+    it("moves in the locked direction only", () => {
+      expect(drag({ ...lockCorner(at), axis: "x" }, [0.5, 0.6])).toEqual([
+        0.5, 0.4,
+      ]);
+      expect(drag({ ...lockCorner(at), axis: "y" }, [0.5, 0.6])).toEqual([
+        0.3, 0.6,
+      ]);
+    });
+
+    it("stays where Shift went down until a direction is picked", () => {
+      expect(drag(lockCorner(at), [0.5, 0.6])).toEqual(at);
+    });
+
+    it("stops at the edge of the view, on the line", () => {
+      expect(drag({ ...lockCorner(at), axis: "x" }, [-3, 0.6])).toEqual([
+        0, 0.4,
+      ]);
+    });
+
+    it("stops before a crossing, on the line", () => {
+      const p = drag({ ...lockCorner(at), axis: "x" }, [0.98, 0.6]);
+      expect(p[1]).toBe(0.4);
+      // As far as the diagonal or the right edge allows, not back at the start.
+      expect(p[0]).toBeGreaterThan(at[0]);
+      expect(p[0]).toBeLessThan(0.9);
+    });
   });
 
   it("returns the original when the vertex ends where it began", () => {
