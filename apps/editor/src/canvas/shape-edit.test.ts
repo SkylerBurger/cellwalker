@@ -5,9 +5,12 @@ import {
   canAddPoint,
   canClose,
   clampPoint,
+  insertVertex,
   moveShape,
   moveVertex,
+  nearestOnOutline,
   rectFromDrag,
+  removeVertex,
   resizeRect,
   withFreshBounds,
 } from "./shape-edit.js";
@@ -274,6 +277,87 @@ describe("moveVertex", () => {
       [0, 1],
     ];
     expect(moveVertex(bow, 0, [0.5, 0.5], W)[0]).toEqual([0.5, 0.5]);
+  });
+});
+
+describe("removeVertex", () => {
+  it("removes the vertex", () => {
+    const square: Point[] = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ];
+    expect(removeVertex(square, 1)).toEqual({
+      points: [square[0], square[2], square[3]],
+    });
+  });
+  it("keeps at least 3 vertices", () => {
+    const triangle: Point[] = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ];
+    expect(removeVertex(triangle, 0)).toEqual({ refused: "too-few" });
+  });
+  it("refuses a removal that makes the outline cross itself", () => {
+    // Vertex 1 goes around the notch at vertex 4; without it, the top edge
+    // cuts through the notch.
+    const notched: Point[] = [
+      [0, 0.5],
+      [0.5, 0],
+      [1, 0.5],
+      [1, 1],
+      [0.5, 0.2],
+      [0, 1],
+    ];
+    expect(isSimplePolygon(notched)).toBe(true);
+    expect(removeVertex(notched, 1)).toEqual({ refused: "crosses" });
+  });
+  it("refuses a removal that leaves a flat outline", () => {
+    const flat: Point[] = [
+      [0, 0],
+      [0.5, 0],
+      [1, 0],
+      [0.5, 1],
+    ];
+    expect(removeVertex(flat, 3)).toEqual({ refused: "crosses" });
+  });
+  it("skips the check on a polygon that already crosses itself", () => {
+    const crossed: Point[] = [
+      [0, 0],
+      [1, 1],
+      [1, 0],
+      [0, 1],
+      [0, 0.5],
+    ];
+    expect(removeVertex(crossed, 4)).toHaveProperty("points");
+  });
+});
+
+describe("adding a vertex", () => {
+  const square: Point[] = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  it("slides along the nearest edge", () => {
+    expect(nearestOnOutline(square, [0.3, 0.05], 0.1, 0.1)).toEqual({
+      index: 1,
+      point: [0.3, 0],
+    });
+  });
+  it("covers the closing edge, whose vertex goes last", () => {
+    const spot = nearestOnOutline(square, [0.05, 0.4], 0.1, 0.1)!;
+    expect(spot).toEqual({ index: 4, point: [0, 0.4] });
+    const out = insertVertex(square, spot.index, spot.point);
+    expect(out).toEqual([...square, [0, 0.4]]);
+    expect(isSimplePolygon(out)).toBe(true);
+  });
+  it("finds nothing out of reach, or next to a vertex", () => {
+    expect(nearestOnOutline(square, [0.5, 0.5], 0.1, 0.1)).toBeNull();
+    expect(nearestOnOutline(square, [0.05, 0.02], 0.1, 0.1)).toBeNull();
   });
 });
 
