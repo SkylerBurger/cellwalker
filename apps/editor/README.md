@@ -94,13 +94,14 @@ Each addition or removal is one undo step.
 In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adjust the cell while you see it as the reader will. It is off every time Preview opens.
 
 - **Polygons:** drag a vertex. Hold Shift to move it only horizontally or vertically from where it is, as on the canvas. **Boxes:** drag any of the 8 handles to resize. The clamping, minimum size and no-flip rules are the same as on the canvas, and a polygon vertex still can't cross the outline. Full-page cells have no handles.
-- **Each drag is one edit**, applied when you release the pointer, so it is one undo step. The zoom and position stay where they were.
+- **Add and remove vertices** as on the canvas, with the same rules: see [Polygon vertices](#polygon-vertices). Hold Alt (Option) near the outline to add one, or click one and press Delete or Backspace to remove it. With no vertex selected, Delete does nothing here, so it can't remove the cell. Clicking away from the handles drops the selection.
+- **Each drag, addition or removal is one edit**, so it is one undo step. A drag is applied when you release the pointer. The zoom and position stay where they were.
+- **Undo and redo** work with the same keys as on the canvas, or with the buttons beside the mask slider. They only cover the edits made since you chose **Edit shape**, so pressing undo too often never changes another cell. **Done** ends that: to undo further, close Preview and undo in the editor.
 - **Zoom and pan freely**, with the canvas's controls: scroll to pan (Shift+scroll goes sideways), Ctrl+scroll or pinch to zoom at the pointer, and hold Space and drag, or drag with the middle button, to pan. On a touch screen, drag with one finger to pan and pinch to zoom. You can zoom out until the whole view fits, and pan past the cell. **Done** returns to the cell's normal framing.
 - **The cell is locked:** clicks, taps, swipes and the arrow keys don't move to another cell until you choose **Done**, so missing a handle does no harm.
 - **Mask slider:** fades the background painted around the cell, from 100% (solid) to 0% (see-through), so you can line the outline up with the artwork. The neighboring page of a spread shows through too. The arrow keys move it 1% at a time. The mask is always solid when you are not editing. The setting is saved in the browser with the other preferences, never in the walkthrough, so readers don't see it.
 - Handles are hidden while the camera moves and return when it settles.
-- While editing, the toggle reads **Done** and **Close** is hidden, so you can't close Preview by accident. Esc cancels a drag in progress; otherwise it leaves edit mode; otherwise it closes Preview.
-- [Adding or removing vertices](#polygon-vertices) stays on the editor canvas, and Ctrl+Z doesn't work inside Preview. Close it to undo.
+- While editing, the toggle reads **Done** and **Close** is hidden, so you can't close Preview by accident. Esc cancels a drag in progress; otherwise it drops the vertex selection; otherwise it leaves edit mode; otherwise it closes Preview.
 
 ## Fullscreen
 
