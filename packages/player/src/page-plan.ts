@@ -21,7 +21,8 @@ export interface PlanPagesOptions {
   padding?: number;
   /**
    * How far the reader has zoomed in on the current view, as a multiple of its
-   * fit. Multiplies the size requested for that view only. Default 1.
+   * fit. Multiplies the size requested for that view only. Below 1 counts as
+   * 1, so zooming out keeps the detail for returning to the fit. Default 1.
    */
   zoomFactor?: number;
 }
@@ -87,7 +88,7 @@ export function planPages(
     : Math.max(0, requested);
   const maxPixels = options.maxPixels ?? DEFAULT_MAX_PIXELS;
   const zoomed = options.zoomFactor ?? 1;
-  const zoomFactor = Number.isFinite(zoomed) && zoomed > 0 ? zoomed : 1;
+  const zoomFactor = Number.isFinite(zoomed) && zoomed > 1 ? zoomed : 1;
   const motion: MotionOptions = { padding: options.padding };
 
   const views = nearbyViews(steps, index, neighbours);

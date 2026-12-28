@@ -1440,6 +1440,88 @@ describe("zoom", () => {
     const p1 = h.decodes.filter((d) => d.file === "p1.jpg");
     expect(p1.length).toBe(1);
   });
+
+  describe("setCamera", () => {
+    it("goes past the reading limits, out and in", async () => {
+      const h = harness();
+      await start(h);
+      const fit = fitOf(h, 0);
+      for (const factor of [0.2, 20]) {
+        const camera = {
+          center: [3, -2] as [number, number],
+          zoom: fit.zoom * factor,
+        };
+        h.player.setCamera(camera);
+        expect(h.last().camera).toEqual(camera);
+        expect(h.player.zoom).toBeCloseTo(factor, 6);
+      }
+    });
+
+    it("keeps a pan at exactly the fit zoom, until reset", async () => {
+      const h = harness();
+      await start(h);
+      const fit = fitOf(h, 0);
+      h.events.length = 0;
+      h.player.setCamera({ center: [2, 2], zoom: fit.zoom });
+      expect(h.last().camera).toEqual({ center: [2, 2], zoom: fit.zoom });
+      expect(h.player.restingTransform()!.viewToScreen([2, 2])).toEqual([
+        200, 400,
+      ]);
+      // The factor is still 1, so only the camera moved.
+      expect(h.types()).toEqual(["camera-settled"]);
+      h.player.resetZoom();
+      expect(h.last().camera).toEqual(fit);
+    });
+
+    it("leaves the limits of zoomAt and panBy as they were", async () => {
+      const h = harness();
+      await start(h);
+      const fit = fitOf(h, 0);
+      h.player.setCamera({ center: [9, 9], zoom: fit.zoom * 0.1 });
+      h.player.panBy(1, 1);
+      expect(h.last().camera).toEqual(fit);
+      h.player.setCamera({ center: [9, 9], zoom: fit.zoom * 50 });
+      h.player.zoomAt(200, 400, 1);
+      expect(h.player.zoom).toBeCloseTo(5, 6);
+    });
+
+    it("is dropped by replaceWalkthrough and can be put back", async () => {
+      const h = harness();
+      await start(h);
+      const camera = { center: [1, 1] as [number, number], zoom: 123 };
+      h.player.setCamera(camera);
+      h.player.replaceWalkthrough(makeWalkthrough(), 0);
+      expect(h.last().camera).toEqual(fitOf(h, 0));
+      h.player.setCamera(camera);
+      expect(h.last().camera).toEqual(camera);
+    });
+
+    it("ignores a bad camera, and any during a transition", async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await flush();
+      let count = h.frames.length;
+      h.player.setCamera({ center: [0, 0], zoom: 0 });
+      h.player.setCamera({ center: [NaN, 0], zoom: 1 });
+      expect(h.frames.length).toBe(count);
+      h.player.goTo(2);
+      h.advance(50);
+      count = h.frames.length;
+      h.player.setCamera({ center: [0, 0], zoom: 100 });
+      expect(h.frames.length).toBe(count);
+    });
+
+    it("keeps the decoded detail when zoomed out", async () => {
+      const h = harness({ auto: true });
+      await start(h);
+      await flush();
+      const before = h.decodes.length;
+      h.player.setCamera({ center: [0, 0], zoom: fitOf(h, 0).zoom * 0.1 });
+      h.player.settleZoom();
+      await flush();
+      expect(h.decodes.length).toBe(before);
+    });
+  });
 });
 
 describe("restingTransform and camera events", () => {
