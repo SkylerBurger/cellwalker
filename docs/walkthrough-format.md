@@ -4,6 +4,8 @@
 
 This document specifies `walkthrough.json`, a file that guides a comic reader through a CBZ archive one cell (panel) at a time. It is written so that any reader, in any language, can be built from this document alone.
 
+**License:** anyone may implement this format, in any software, including closed-source and paid software, without asking and without credit. This document and the [JSON Schema](../packages/format/schema/walkthrough-0.1.schema.json) are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The AGPL license of cellwalker's code does not apply to them, nor to `walkthrough.json` files.
+
 The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are used as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ---

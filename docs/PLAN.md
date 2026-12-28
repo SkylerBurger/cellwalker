@@ -129,9 +129,10 @@ This is the editor as it works today: tools in a rail beside the canvas, rare ac
 
 ## License and Visibility
 
-- MIT licensed.
+- The code is licensed under AGPL-3.0-only: anyone can use, change and share it, but changed versions have to stay open under the same license.
+- The file format is free for everyone, including closed-source and paid apps. The format spec and the JSON Schema are under CC0 1.0.
 - The repo is public, with both apps hosted on GitHub Pages: a landing page at `/cellwalker/`, the viewer at `/cellwalker/viewer/` and the editor at `/cellwalker/editor/`. People can read a sample comic in the light viewer without loading the editor.
-- The sample comic is in the public domain in the United States, as far as we can tell, and is not under the MIT license. Its source is in `apps/viewer/public/sample-credits.txt`.
+- The sample comic is in the public domain in the United States, as far as we can tell, and is not covered by either license. Its source is in `apps/viewer/public/sample-credits.txt`.
 
 ## Work Tracking
 

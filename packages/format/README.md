@@ -4,6 +4,9 @@ Types, validation, lenient parsing and stable serialization for
 `walkthrough.json`, following the spec in
 [`docs/walkthrough-format.md`](../../docs/walkthrough-format.md).
 
+The spec and `schema/` are under CC0 1.0, free for any use. The code in this
+package is under AGPL-3.0-only, like the rest of cellwalker.
+
 ```ts
 import { FORMAT_VERSION, FORMAT_ID } from "@cellwalker/format";
 
