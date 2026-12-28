@@ -6,19 +6,15 @@ const SCOPE = "https://example.com/viewer/";
 
 /** The parts of CacheStorage the two halves use, kept in memory. */
 class FakeCaches {
-  readonly stores = new Map<string, Map<string, Response>>();
+  readonly entries = new Map<string, Response>();
   async open(name: string): Promise<Cache> {
-    const store = this.stores.get(name) ?? new Map<string, Response>();
-    this.stores.set(name, store);
     return {
-      put: async (url: URL, response: Response) => {
-        store.set(url.href, response);
+      put: async (key: string, response: Response) => {
+        this.entries.set(`${name}/${key}`, response);
       },
-      matchAll: async () => [...store.values()],
+      match: async (key: string) => this.entries.get(`${name}/${key}`),
+      delete: async (key: string) => this.entries.delete(`${name}/${key}`),
     } as unknown as Cache;
-  }
-  async delete(name: string): Promise<boolean> {
-    return this.stores.delete(name);
   }
 }
 
@@ -63,7 +59,7 @@ describe("a shared comic", () => {
     const file = await takeSharedComic(storage);
     expect(file.name).toBe("Zoë #1 100%.cbz");
     expect(await file.text()).toBe("pages");
-    expect(storage.stores.size).toBe(0);
+    expect(storage.entries.size).toBe(0);
   });
 
   it("replaces one that was never picked up", async () => {
@@ -77,7 +73,7 @@ describe("a shared comic", () => {
     const response = await share();
     expect(response?.headers.get("Location")).toBe(`${SCOPE}?share=failed`);
     await expect(takeSharedComic(storage)).rejects.toThrow();
-    expect(storage.stores.size).toBe(0);
+    expect(storage.entries.size).toBe(0);
   });
 
   it("fails when the file cannot be stored", async () => {

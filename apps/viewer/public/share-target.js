@@ -12,13 +12,13 @@ self.addEventListener("fetch", (event) => {
 async function receiveSharedComic(request) {
   const viewer = new URL("./", self.registration.scope);
   try {
+    const cache = await caches.open("shared-comic");
     // First, so a share that fails cannot leave an older comic behind.
-    await caches.delete("shared-comic");
+    await cache.delete("shared-comic");
     const file = (await request.formData()).get("comic");
     if (!(file instanceof File)) throw new Error("No file was shared");
-    const cache = await caches.open("shared-comic");
     await cache.put(
-      new URL("shared-comic", viewer),
+      "shared-comic",
       new Response(file, {
         headers: { "X-File-Name": encodeURIComponent(file.name) },
       }),
