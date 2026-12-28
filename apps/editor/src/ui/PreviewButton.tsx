@@ -52,6 +52,10 @@ export function PreviewButton() {
             const after = editorStore.getState().walkthrough;
             return after && after !== before ? after : null;
           }}
+          onHistory={(step) => {
+            editorStore.getState()[step]();
+            return editorStore.getState().walkthrough;
+          }}
           onClose={(selection, lastShown) => {
             setRequest(null);
             editorStore.getState().closePreview();

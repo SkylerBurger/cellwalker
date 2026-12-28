@@ -80,6 +80,7 @@ const cellShape = (view: number, cell: number): Shape | undefined =>
 function canAddVertex(): boolean {
   const { tool, selectedView, selectedCell } = editorStore.getState();
   return (
+    !modalIsOpen() &&
     tool === "select" &&
     selectedCell !== null &&
     cellShape(selectedView, selectedCell)?.type === "polygon"

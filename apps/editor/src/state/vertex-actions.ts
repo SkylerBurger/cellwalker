@@ -10,6 +10,23 @@ const REFUSED: Record<VertexRefusal, string> = {
 };
 
 /**
+ * The polygon without vertex `index`, and the vertex to select next (the one
+ * before), or the message that says why it can't be removed.
+ */
+export function withoutVertex(
+  shape: PolygonShape,
+  index: number,
+): { shape: PolygonShape; select: number } | { refused: string } {
+  const result = removeVertex(shape.points, index);
+  if ("refused" in result) return { refused: REFUSED[result.refused] };
+  const points = result.points as PolygonShape["points"];
+  return {
+    shape: { ...shape, points },
+    select: index === 0 ? points.length - 1 : index - 1,
+  };
+}
+
+/**
  * Deletes the selected vertex as one edit and selects the one before it, so
  * pressing Delete again never deletes the cell. When it can't be deleted, it
  * stays selected and a toast says why. Returns whether a vertex was selected.
@@ -21,21 +38,14 @@ export function deleteSelectedVertex(store: EditorStore): boolean {
   if (!walkthrough || selectedCell === null || vertex === null) return false;
   const shape = walkthrough.views[selectedView]!.cells[selectedCell]!
     .shape as PolygonShape;
-  const result = removeVertex(shape.points, vertex);
+  const result = withoutVertex(shape, vertex);
   if ("refused" in result) {
-    state.showToast(REFUSED[result.refused]);
+    state.showToast(result.refused);
     return true;
   }
-  const points = result.points as PolygonShape["points"];
   state.applyEdit(
-    updateCellShape(walkthrough, selectedView, selectedCell, {
-      ...shape,
-      points,
-    }),
-    {
-      selectCell: selectedCell,
-      selectVertex: vertex === 0 ? points.length - 1 : vertex - 1,
-    },
+    updateCellShape(walkthrough, selectedView, selectedCell, result.shape),
+    { selectCell: selectedCell, selectVertex: result.select },
   );
   return true;
 }

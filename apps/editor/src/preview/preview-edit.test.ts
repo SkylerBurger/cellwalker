@@ -10,6 +10,7 @@ import {
   previewHandles,
   type PreviewHandle,
   previewOutline,
+  startPreviewAdd,
   startPreviewDrag,
   updatePreviewDrag,
 } from "./preview-edit.js";
@@ -208,6 +209,65 @@ describe("preview drag", () => {
     d = updatePreviewDrag(d, [80, 100], T, W);
     d = updatePreviewDrag(d, [60, 100], T, W);
     expect(commitPreviewDrag(doc, 0, 0, d)).toBeNull();
+  });
+});
+
+describe("adding a vertex", () => {
+  const doc = makeDoc(
+    [square("p1")],
+    [view(["p1"], [{ id: "a", shape: tri }, rect(0, 0, 0.1, 0.1)])],
+  );
+  const pointsOf = (shape: Shape | undefined) =>
+    (shape as unknown as { points: Point[] }).points;
+  const committed = (drag: ReturnType<typeof startPreviewDrag>) =>
+    pointsOf(
+      commitPreviewDrag(doc, 0, 0, drag)?.walkthrough.views[0]!.cells[0]!.shape,
+    );
+
+  it("adds on the outline with a click, as one edit", () => {
+    // 3 px above the middle of the top edge.
+    const d = startPreviewAdd(tri, [60, 37], T)!;
+    expect(d.handle).toMatchObject({ kind: "vertex", index: 1 });
+    expect(d.original).toBe(tri);
+    const points = committed(d);
+    expect(points).toHaveLength(4);
+    expect(points[1]![0]).toBeCloseTo(0.5);
+    expect(points[1]![1]).toBeCloseTo(0.2);
+  });
+
+  it("adds on the closing edge, after the last vertex", () => {
+    const d = startPreviewAdd(tri, [45, 70], T)!;
+    expect(d.handle).toMatchObject({ kind: "vertex", index: 3 });
+    expect(committed(d)).toHaveLength(4);
+  });
+
+  it("drags the new vertex, without a jump", () => {
+    const start = startPreviewAdd(tri, [60, 37], T)!;
+    const points = committed(updatePreviewDrag(start, [60, 27], T, W));
+    expect(points).toHaveLength(4);
+    expect(points[1]![0]).toBeCloseTo(0.5);
+    expect(points[1]![1]).toBeCloseTo(0.1);
+  });
+
+  it("keeps the new vertex when the drag returns to its start", () => {
+    let d = startPreviewAdd(tri, [60, 40], T)!;
+    d = updatePreviewDrag(d, [60, 20], T, W);
+    d = updatePreviewDrag(d, [60, 40], T, W);
+    expect(committed(d)).toHaveLength(4);
+  });
+
+  it("adds nothing far from the outline, near a vertex, or to a box", () => {
+    expect(startPreviewAdd(tri, [60, 60], T)).toBeNull();
+    expect(startPreviewAdd(tri, [35, 40], T)).toBeNull();
+    const box: Shape = { type: "rect", x: 0.2, y: 0.2, w: 0.6, h: 0.6 };
+    expect(startPreviewAdd(box, [60, 40], T)).toBeNull();
+  });
+
+  it("reaches the same distance in screen px at any zoom", () => {
+    const far = fake(1000);
+    const [x, y] = far.viewToScreen([0.5, 0.2]);
+    expect(startPreviewAdd(tri, [x, y - 9], far)).not.toBeNull();
+    expect(startPreviewAdd(tri, [x, y - 11], far)).toBeNull();
   });
 });
 

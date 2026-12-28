@@ -28,6 +28,7 @@ class FakeNode {
   }
   fire(type: string, props: Record<string, unknown>) {
     const event = {
+      type,
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
       ...props,
@@ -59,6 +60,7 @@ function setup() {
     spaceHeld: () => state.space,
     handleDragging: () => state.dragging,
     onPanning: (on) => calls.push(on ? "panning" : "idle"),
+    onTap: () => calls.push("tap"),
   };
   const detach = attachEditInput(surface as never, target);
   const at = (x: number, y: number, more: object = {}) => ({
@@ -126,6 +128,51 @@ describe("attachEditInput wheel", () => {
     h.wheel({ deltaY: -10, ctrlKey: true });
     h.wheel({ deltaY: 10, metaKey: true });
     expect(h.calls).toEqual(["zoom 200 200 1.1052", "zoom 200 200 0.9048"]);
+  });
+});
+
+describe("attachEditInput tap", () => {
+  const touch = { pointerType: "touch" };
+
+  it("reports one finger that lifts about where it landed", () => {
+    const h = setup();
+    h.surface.fire("pointerdown", h.at(200, 200, touch));
+    h.document.fire("pointermove", h.at(205, 200, touch));
+    h.document.fire("pointerup", h.at(205, 200, touch));
+    expect(h.calls.filter((c) => c === "tap")).toHaveLength(1);
+  });
+
+  it("does not report a pan, even one that comes back", () => {
+    const h = setup();
+    h.surface.fire("pointerdown", h.at(200, 200, touch));
+    h.document.fire("pointermove", h.at(230, 200, touch));
+    h.document.fire("pointermove", h.at(200, 200, touch));
+    h.document.fire("pointerup", h.at(200, 200, touch));
+    expect(h.calls).not.toContain("tap");
+  });
+
+  it("does not report a pinch, a cancelled touch or a handle", () => {
+    const h = setup();
+    const second = { ...touch, pointerId: 2, isPrimary: false };
+    h.surface.fire("pointerdown", h.at(200, 200, touch));
+    h.surface.fire("pointerdown", h.at(300, 200, second));
+    h.document.fire("pointerup", h.at(300, 200, second));
+    h.document.fire("pointerup", h.at(200, 200, touch));
+    h.surface.fire("pointerdown", h.at(200, 200, touch));
+    h.document.fire("pointercancel", h.at(200, 200, touch));
+    h.surface.fire("pointerdown", h.at(200, 200, { ...touch, ...h.onHandle }));
+    h.document.fire("pointerup", h.at(200, 200, touch));
+    expect(h.calls).not.toContain("tap");
+  });
+
+  it("does not report Space or a middle click", () => {
+    const h = setup();
+    h.surface.fire("pointerdown", h.at(200, 200, { button: 1 }));
+    h.document.fire("pointerup", h.at(200, 200, { button: 1 }));
+    h.state.space = true;
+    h.surface.fire("pointerdown", h.at(200, 200));
+    h.document.fire("pointerup", h.at(200, 200));
+    expect(h.calls).not.toContain("tap");
   });
 });
 

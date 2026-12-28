@@ -244,29 +244,23 @@ describe("previewChrome", () => {
   const bools = [false, true];
   for (const editing of bools)
     for (const editable of bools)
-      for (const dragging of bools) {
-        it(`editing=${editing} editable=${editable} dragging=${dragging}`, () => {
-          expect(previewChrome({ editing, editable, dragging })).toEqual({
-            toggleLabel: editing ? "Done" : editable ? "Edit shape" : null,
-            showClose: !editing,
-            escAction: dragging
-              ? "cancel-drag"
-              : editing
-                ? "exit-edit"
-                : "close",
+      for (const dragging of bools)
+        for (const vertexSelected of bools) {
+          const state = { editing, editable, dragging, vertexSelected };
+          it(JSON.stringify(state), () => {
+            expect(previewChrome(state)).toEqual({
+              toggleLabel: editing ? "Done" : editable ? "Edit shape" : null,
+              showClose: !editing,
+              escAction: dragging
+                ? "cancel-drag"
+                : !editing
+                  ? "close"
+                  : vertexSelected
+                    ? "drop-vertex"
+                    : "exit-edit",
+            });
           });
-        });
-      }
-
-  it("keeps Done on a non-editable cell and hides Close", () => {
-    expect(
-      previewChrome({ editing: true, editable: false, dragging: false }),
-    ).toEqual({
-      toggleLabel: "Done",
-      showClose: false,
-      escAction: "exit-edit",
-    });
-  });
+        }
 });
 
 describe("isPreviewEscape", () => {
