@@ -1,3 +1,4 @@
+import type { Walkthrough } from "@cellwalker/format";
 import {
   deletePage,
   deletePageBlock,
@@ -30,25 +31,36 @@ export function checkDeletePage(
 }
 
 /**
+ * What to select once `after` has replaced the walkthrough, with some views
+ * removed and the others the same objects. The selection stays on the same view
+ * and cell; if that view goes, the one that takes its place is selected.
+ */
+export function selectionAfterRemoval(
+  state: Pick<EditorState, "walkthrough" | "selectedView" | "selectedCell">,
+  after: Walkthrough,
+): { select: number; selectCell: number | null } {
+  const views = state.walkthrough?.views ?? [];
+  const selected = views[state.selectedView];
+  const kept = selected ? after.views.indexOf(selected) : -1;
+  if (kept >= 0) return { select: kept, selectCell: state.selectedCell };
+  const before = views
+    .slice(0, state.selectedView)
+    .filter((view) => after.views.includes(view)).length;
+  return { select: before, selectCell: null };
+}
+
+/**
  * Deletes a page from the comic, with every view that shows it, in one undo
- * step. The selection stays on the same view and cell; if that view goes, the
- * one that takes its place is selected. Returns false if nothing was deleted
- * (see `checkDeletePage`). Does not ask first: the caller must.
+ * step. For the selection, see `selectionAfterRemoval`. Returns false if nothing
+ * was deleted (see `checkDeletePage`). Does not ask first: the caller must.
  */
 export function deletePageFromBook(store: EditorStore, file: string): boolean {
   const state = store.getState();
-  const { walkthrough, selectedView, selectedCell } = state;
+  const { walkthrough } = state;
   if (!walkthrough || !checkDeletePage(state, file).ok) return false;
   const result = deletePage(walkthrough, pageOrderOf(state), file);
-  const views = result.walkthrough.views;
-  const selected = walkthrough.views[selectedView];
-  const kept = selected ? views.indexOf(selected) : -1;
-  const before = walkthrough.views
-    .slice(0, selectedView)
-    .filter((view) => views.includes(view)).length;
   state.applyEdit(result, {
-    select: kept >= 0 ? kept : before,
-    selectCell: kept >= 0 ? selectedCell : null,
+    ...selectionAfterRemoval(state, result.walkthrough),
     pageOrder: result.pageOrder,
     deletedPage: file,
   });
