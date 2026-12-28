@@ -4,6 +4,9 @@ import { clampWidth, PANEL_WIDTH_LIMITS } from "./panel-width.js";
 // Choices that belong to the user, not the book, so they stay out of the
 // walkthrough, the editor store, undo history and autosave.
 
+/** "system" follows the device's light or dark setting. */
+export type Theme = "system" | "light" | "sepia" | "dark";
+
 export type BadgeSize = "small" | "medium" | "large";
 
 export interface BadgePreferences {
@@ -26,12 +29,14 @@ export interface PanelPreferences {
 export type PanelWidths = Record<keyof PanelPreferences, number | null>;
 
 export interface Preferences {
+  theme: Theme;
   badges: BadgePreferences;
   panels: PanelPreferences;
   panelWidths: PanelWidths;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
+  theme: "system",
   badges: {
     visible: true,
     size: "small",
@@ -53,6 +58,12 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
+}
+
+function asTheme(value: unknown): Theme {
+  return value === "light" || value === "sepia" || value === "dark"
+    ? value
+    : "system";
 }
 
 function asSize(value: unknown, fallback: BadgeSize): BadgeSize {
@@ -91,6 +102,7 @@ export function parsePreferences(text: string | null): Preferences {
   const widths = asRecord(asRecord(json).panelWidths);
   const defaults = DEFAULT_PREFERENCES.badges;
   return {
+    theme: asTheme(asRecord(json).theme),
     badges: {
       visible: asBoolean(badges.visible, defaults.visible),
       size: asSize(badges.size, defaults.size),
@@ -112,6 +124,8 @@ export function parsePreferences(text: string | null): Preferences {
 export type PreferencesStorage = Pick<Storage, "getItem" | "setItem">;
 
 export interface PreferencesActions {
+  /** Changes the theme and saves. */
+  updateTheme(theme: Theme): void;
   /** Merges the given badge preferences and saves. */
   updateBadges(changes: Partial<BadgePreferences>): void;
   /** Merges the given panel states and saves. */
@@ -136,8 +150,8 @@ export function createPreferencesStore(
   return createStore<Preferences & PreferencesActions>()((set, get) => {
     /** Writes every preference: they share one key. */
     function save() {
-      const { badges, panels, panelWidths } = get();
-      const all: Preferences = { badges, panels, panelWidths };
+      const { theme, badges, panels, panelWidths } = get();
+      const all: Preferences = { theme, badges, panels, panelWidths };
       try {
         storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
       } catch {
@@ -147,6 +161,10 @@ export function createPreferencesStore(
 
     return {
       ...parsePreferences(stored),
+      updateTheme(theme) {
+        set({ theme });
+        save();
+      },
       updateBadges(changes) {
         set({ badges: { ...get().badges, ...changes } });
         save();

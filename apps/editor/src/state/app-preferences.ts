@@ -6,6 +6,7 @@ import {
   type PreferencesActions,
   type PreferencesStorage,
 } from "./preferences.js";
+import { applyTheme } from "./theme.js";
 
 /** Even reading `window.localStorage` can throw when storage is blocked. */
 function browserStorage(): PreferencesStorage | null {
@@ -22,6 +23,14 @@ const storage = browserStorage();
 export const preferencesStore = createPreferencesStore(storage);
 
 installPreferencesSync(preferencesStore, storage, window);
+
+/** Keeps the page in the chosen theme, also when another tab changes it. */
+export function installTheme(): void {
+  applyTheme(preferencesStore.getState().theme, document);
+  preferencesStore.subscribe(({ theme }, previous) => {
+    if (theme !== previous.theme) applyTheme(theme, document);
+  });
+}
 
 export function usePreferences<T>(
   selector: (state: Preferences & PreferencesActions) => T,

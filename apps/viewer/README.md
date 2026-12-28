@@ -32,9 +32,15 @@ The last button in the toolbar, or `F`, enters and leaves fullscreen while a boo
 
 The viewer remembers the mode and step for each book in `localStorage`, keyed by the CBZ's fingerprint. It keeps the 200 most recently read books. The position stays in that browser; it does not sync between browsers or devices.
 
+## Theme
+
+The sliders button in the toolbar opens the settings. **Theme** is System (follows the device), Light, Sepia or Dark, which is the default. It applies at once and is saved in `localStorage` in that browser. It colors the app only: the comic's pages and the background around cells look the same in every theme.
+
+A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/theme.ts` does the same when the choice changes, and a test checks that the two match. In `style.css`, use `light-dark()` for new colors, or a variable if sepia needs a color of its own.
+
 ## Tap zones
 
-The sliders button in the toolbar opens the tap-zone settings: which parts of the screen go to the previous page or step, open the menu, or go to the next. There are three layouts (thirds, two Ls, top and bottom), and a slider sets the size of the menu zone. It shows the size as a percentage, so you can set up the same layout on another device. Right-to-left books use the same layout mirrored, unless you give them one of their own.
+The settings also hold the tap zones: which parts of the screen go to the previous page or step, open the menu, or go to the next. There are three layouts (thirds, two Ls, top and bottom), and a slider sets the size of the menu zone. It shows the size as a percentage, so you can set up the same layout on another device. Right-to-left books use the same layout mirrored, unless you give them one of their own.
 
 The choice applies to every book at once and is saved in `localStorage` in that browser. If the saved data is missing or damaged, the viewer uses thirds. Every layout has a menu zone of at least 15% of the screen's width or height (both, for two Ls), so the toolbar can always be reached.
 

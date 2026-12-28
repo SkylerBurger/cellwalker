@@ -69,6 +69,12 @@ Set them for the whole book in the side panel's **Book** tab, or override them f
 
 The player resolves each setting from the most specific level that has a value: cell, then view, then book, then the built-in default. The editor sets book and view values; cell values already in a file are kept.
 
+## Theme
+
+**Preferences**, in the header's menu, has a **Theme** choice: System (follows the device, the default), Light, Sepia or Dark. It applies at once, also in other open tabs, and is saved in the browser with the other preferences. It colors the editor only, never the comic or the background around cells.
+
+A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
+
 ## Preview
 
 **Preview** opens a full-window overlay with the same player the viewer uses, starting at the selected cell. Press Esc or use the Close button to return to editing. Closing selects the view and cell last shown, including after edits (page mode and errors leave the selection alone).

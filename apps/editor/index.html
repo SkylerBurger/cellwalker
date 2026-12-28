@@ -8,11 +8,48 @@
       content="#ffffff"
       media="(prefers-color-scheme: light)"
     />
+    <meta name="theme-color" content="#f4ecd8" media="not all" />
     <meta
       name="theme-color"
       content="#121212"
       media="(prefers-color-scheme: dark)"
     />
+    <style>
+      /* The backdrop until index.css arrives, so it must match index.css. */
+      html {
+        color-scheme: light dark;
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
+      }
+      html[data-theme="sepia"] {
+        color-scheme: light;
+        background: #f4ecd8;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      // Sets the stored theme before the first paint, so the page does not flash
+      // in the other one. src/state/theme.ts does the same for later changes.
+      try {
+        const { theme } = JSON.parse(
+          localStorage.getItem("cellwalker-editor:preferences"),
+        );
+        const looks = ["light", "sepia", "dark"];
+        if (looks.includes(theme)) {
+          document.documentElement.dataset.theme = theme;
+          for (const meta of document.querySelectorAll(
+            'meta[name="theme-color"]',
+          )) {
+            meta.media = looks.shift() === theme ? "all" : "not all";
+          }
+        }
+      } catch {
+        // Nothing stored, or not readable: the page follows the system.
+      }
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />

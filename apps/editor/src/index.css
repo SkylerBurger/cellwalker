@@ -1,11 +1,31 @@
 :root {
   color-scheme: light dark;
+  --surface: Canvas;
+  --text: CanvasText;
   --accent: #2563eb;
   --border: color-mix(in srgb, currentColor 25%, transparent);
 }
 
+/* The theme picked in Preferences. Without one, the system decides. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Warm paper: the light theme with its own surface and text. */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --surface: #f4ecd8;
+  --text: #3b2d1c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
+  background: var(--surface);
+  color: var(--text);
   font-family: system-ui, sans-serif;
 }
 
@@ -89,8 +109,8 @@ h1 {
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.85rem;
   font-weight: 400;
 }
@@ -114,8 +134,8 @@ h1 {
   padding: 0.4rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--surface);
+  color: var(--text);
   box-shadow: 0 10px 30px rgb(0 0 0 / 25%);
 }
 
@@ -267,8 +287,8 @@ h1 {
   padding: 0.4rem 0.6rem;
   border: 1px solid #dc2626;
   border-radius: 0.375rem;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.875rem;
 }
 
@@ -444,8 +464,8 @@ h1 {
   padding: 1.25rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .modal::backdrop {
@@ -472,13 +492,7 @@ h1 {
 }
 
 .modal-error {
-  color: #b91c1c;
-}
-
-@media (prefers-color-scheme: dark) {
-  .modal-error {
-    color: #fca5a5;
-  }
+  color: light-dark(#b91c1c, #fca5a5);
 }
 
 .modal-warning {
@@ -586,7 +600,7 @@ h1 {
   overflow: hidden;
   touch-action: none;
   user-select: none;
-  background: color-mix(in srgb, currentColor 6%, Canvas);
+  background: color-mix(in srgb, currentColor 6%, var(--surface));
 }
 
 .canvas-surface:focus-visible {
@@ -603,7 +617,7 @@ h1 {
 }
 
 .page-box {
-  fill: color-mix(in srgb, currentColor 12%, Canvas);
+  fill: color-mix(in srgb, currentColor 12%, var(--surface));
   stroke: color-mix(in srgb, currentColor 30%, transparent);
   stroke-width: 1;
 }
@@ -664,7 +678,7 @@ h1 {
 }
 
 .tool-handle {
-  fill: Canvas;
+  fill: var(--surface);
   stroke: var(--accent);
   stroke-width: 2;
   pointer-events: none;
@@ -714,7 +728,7 @@ h1 {
 
 .tool-polygon-dot {
   fill: var(--accent);
-  stroke: Canvas;
+  stroke: var(--surface);
   stroke-width: 1;
 }
 
@@ -1092,7 +1106,7 @@ h1 {
   display: inline-flex;
   padding: 0.35rem 0.25rem;
   color: inherit;
-  background: color-mix(in srgb, Canvas 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   border: 0;
   border-radius: 0.25rem;
   opacity: 0.7;
@@ -1122,7 +1136,7 @@ h1 {
 .strip-delete:hover,
 .strip-delete:focus-visible {
   opacity: 1;
-  background: Canvas;
+  background: var(--surface);
 }
 
 .strip-grip .icon,
@@ -1157,7 +1171,7 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, Canvas 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
   font-size: 1.1rem;
 }
 
@@ -1175,8 +1189,8 @@ h1 {
   margin: 0;
   padding: 0.6rem 1rem;
   border-radius: 0.5rem;
-  background: CanvasText;
-  color: Canvas;
+  background: var(--text);
+  color: var(--surface);
   box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
 
@@ -1518,7 +1532,7 @@ kbd {
   border-radius: 0.375rem;
 }
 
-.preference-sizes {
+.preference-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;

@@ -16,6 +16,14 @@ import { layoutFor, layoutZones } from "./tap-zone-layouts.js";
 import { setUpTapZoneSettings } from "./tap-zone-settings.js";
 import { loadTapZones, saveTapZones } from "./tap-zone-store.js";
 import {
+  applyTheme,
+  loadTheme,
+  saveTheme,
+  styleSystemBars,
+  type CapacitorWindow,
+  type Theme,
+} from "./theme.js";
+import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
   fallbackNotice,
@@ -288,6 +296,30 @@ let tapZones = loadTapZones(storage);
 setUpTapZoneSettings(settings, tapZones, (changed) => {
   tapZones = changed;
   saveTapZones(storage, changed);
+});
+
+// The script in index.html has already applied it to the page.
+const themePicker = settings.querySelector<HTMLSelectElement>("#theme select")!;
+themePicker.value = loadTheme(storage);
+
+/** The bars are over the comic, black by default, when nothing covers it. */
+function styleBars(): void {
+  const reading = covers.every((cover) => cover.hidden);
+  const theme = reading ? "dark" : (themePicker.value as Theme);
+  styleSystemBars(theme, window as CapacitorWindow);
+}
+const covers = [toolbar, emptyState, loadingState];
+const coverObserver = new MutationObserver(styleBars);
+for (const cover of covers) {
+  coverObserver.observe(cover, { attributeFilter: ["hidden"] });
+}
+styleBars();
+
+themePicker.addEventListener("change", () => {
+  const theme = themePicker.value as Theme;
+  applyTheme(theme, document);
+  styleBars();
+  saveTheme(storage, theme);
 });
 el("settings-button").addEventListener("click", () => settings.showModal());
 

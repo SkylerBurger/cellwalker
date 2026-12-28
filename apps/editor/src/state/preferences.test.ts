@@ -63,6 +63,18 @@ describe("parsePreferences", () => {
     });
   });
 
+  it.each([
+    ["system", "system"],
+    ["light", "light"],
+    ["sepia", "sepia"],
+    ["dark", "dark"],
+    ["blue", "system"],
+    [true, "system"],
+  ])("reads the theme %j as %s", (theme, expected) => {
+    const parsed = parsePreferences(JSON.stringify({ theme, badges: chosen }));
+    expect(parsed).toMatchObject({ theme: expected, badges: chosen });
+  });
+
   it("lowercases hex colors", () => {
     const parsed = parsePreferences(stored({ normalColor: "#AbCdEf" }));
     expect(parsed.badges.normalColor).toBe("#abcdef");
@@ -86,6 +98,7 @@ describe("parsePreferences", () => {
   it("ignores unknown fields", () => {
     const text = JSON.stringify({ badges: { ...chosen, extra: 1 }, other: 2 });
     expect(parsePreferences(text)).toEqual({
+      theme: DEFAULT_PREFERENCES.theme,
       badges: chosen,
       panels: DEFAULT_PREFERENCES.panels,
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
@@ -100,6 +113,7 @@ describe("parsePreferences", () => {
   it.each([null, [], "open"])("opens both panels when panels is %j", (bad) => {
     const text = JSON.stringify({ badges: chosen, panels: bad });
     expect(parsePreferences(text)).toEqual({
+      theme: DEFAULT_PREFERENCES.theme,
       badges: chosen,
       panels: { pages: true, side: true },
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
@@ -139,10 +153,11 @@ describe("createPreferencesStore", () => {
     expect(createPreferencesStore(storage).getState().badges).toEqual(expected);
   });
 
-  it("saves badges, panels and widths without losing any", () => {
+  it("saves every preference without losing any", () => {
     const storage = memoryStorage();
-    const { updateBadges, updatePanels, updatePanelWidths } =
+    const { updateTheme, updateBadges, updatePanels, updatePanelWidths } =
       createPreferencesStore(storage).getState();
+    updateTheme("dark");
     updatePanels({ pages: false });
     updateBadges(chosen);
     updatePanelWidths({ pages: 20 });
@@ -150,6 +165,7 @@ describe("createPreferencesStore", () => {
     updatePanels({ side: false });
     updatePanelWidths({ side: null });
     expect(createPreferencesStore(storage).getState()).toMatchObject({
+      theme: "dark",
       badges: chosen,
       panels: { pages: false, side: false },
       panelWidths: { pages: 20, side: null },
