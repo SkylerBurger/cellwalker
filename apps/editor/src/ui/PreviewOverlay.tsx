@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Walkthrough } from "@cellwalker/format";
+import type { Viewport } from "@cellwalker/geometry";
 import {
   attachInput,
   CanvasRenderer,
@@ -14,10 +15,12 @@ import {
   previewChrome,
   previewEditTarget,
   previewStartStep,
+  type PreviewEditTarget,
   selectionFromPosition,
   type PreviewSelection,
   type PreviewSource,
 } from "../preview/preview-book.js";
+import { cameraOf, constrainEditCamera } from "../preview/preview-camera.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { fullscreen } from "./fullscreen.js";
 import { FullscreenButton } from "./FullscreenButton.js";
@@ -55,8 +58,9 @@ export interface PreviewRequest {
  * "Edit shape" shows handles on the current polygon or rect cell (the button
  * then reads "Done", Close is hidden, and Esc leaves edit mode first); each drag
  * goes to `onEdit`, which applies it to the editor and returns the editor's new
- * walkthrough (null if nothing was applied), and Preview snaps to it. In edit
- * mode a slider also fades the mask, to show the artwork around the cell.
+ * walkthrough (null if nothing was applied), and Preview shows it with the
+ * camera where it was. Leaving edit mode returns to the cell's normal framing.
+ * In edit mode a slider also fades the mask, to show the artwork around the cell.
  */
 export function PreviewOverlay({
   request,
@@ -80,6 +84,8 @@ export function PreviewOverlay({
   // The latest guided position; a ref, so stepping does not re-render.
   const lastSelection = useRef<PreviewSelection | null>(null);
   const readerRef = useRef<Reader | null>(null);
+  // The stage's size in CSS px, as last given to the reader.
+  const size = useRef<Viewport>({ width: 0, height: 0 });
   // Sets the mask's opacity and redraws.
   const fadeMask = useRef<(opacity: number) => void>(() => {});
   // The walkthrough Preview last showed: the snapshot, then each edit's result.
@@ -110,11 +116,22 @@ export function PreviewOverlay({
     : null;
   const editable = editTarget !== null;
   const target = editing && transform ? editTarget : null;
+  // For the reader's effect: the cell being edited, or null when not editing.
+  const editingTarget = useRef<PreviewEditTarget | null>(null);
+  useEffect(() => {
+    editingTarget.current = editing ? editTarget : null;
+  });
   const chrome = previewChrome({
     editing,
     editable,
     dragging: false,
   });
+
+  const stopEditing = () => {
+    setEditing(false);
+    readerRef.current?.resetZoom();
+    readerRef.current?.settleZoom();
+  };
 
   // Esc steps out one level: drag, then edit mode, then Preview.
   const escape = () => {
@@ -124,7 +141,7 @@ export function PreviewOverlay({
       dragging: editControl.current.dragging,
     });
     if (escAction === "cancel-drag") editControl.current.cancel();
-    else if (escAction === "exit-edit") setEditing(false);
+    else if (escAction === "exit-edit") stopEditing();
     else close();
   };
 
@@ -180,12 +197,27 @@ export function PreviewOverlay({
     });
     readerRef.current = reader;
     const applySize = () => {
+      const before = size.current;
       const rect = stage.getBoundingClientRect();
       const width = Math.max(0, Math.floor(rect.width * 100) / 100);
       const height = Math.max(0, Math.floor(rect.height * 100) / 100);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
+      const editTarget = editingTarget.current;
+      const resting = editTarget && reader.restingTransform();
       reader.resize(width, height, window.devicePixelRatio || 1);
+      size.current = { width, height };
+      // A resize returns to the fit; while editing, the camera stays put.
+      if (resting && width > 0 && height > 0) {
+        reader.setCamera(
+          constrainEditCamera(
+            cameraOf(resting, before),
+            size.current,
+            editTarget,
+          ),
+        );
+        reader.settleZoom();
+      }
     };
     applySize();
     fadeMask.current = (opacity) => {
@@ -284,7 +316,11 @@ export function PreviewOverlay({
             const after = previewEditTarget(request.source, next, selection);
             if (!after) return;
             shown.current = next;
+            // The edit reframes the cell; put the camera back where it was.
+            const camera = cameraOf(transform, size.current);
             reader.replaceWalkthrough(next, after.stepIndex);
+            reader.setCamera(constrainEditCamera(camera, size.current, after));
+            reader.settleZoom();
             setShownDoc(next);
           }}
         />
@@ -314,7 +350,7 @@ export function PreviewOverlay({
           <button
             type="button"
             className="button preview-button"
-            onClick={() => setEditing((on) => !on)}
+            onClick={() => (editing ? stopEditing() : setEditing(true))}
           >
             {chrome.toggleLabel}
           </button>

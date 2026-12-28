@@ -11,7 +11,7 @@ import { easeInOutCubic, type Easing } from "./easing.js";
 import type { PlaybackView, Step } from "./steps.js";
 
 /** Default camera padding, as a fraction of the viewport's shorter side. */
-const DEFAULT_PADDING = 0.04;
+export const DEFAULT_PADDING = 0.04;
 /** Below this |ln(z1 / z0)| the zoom is treated as unchanged. */
 const EQUAL_ZOOM_LOG = 1e-9;
 
