@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Point } from "@cellwalker/geometry";
 import {
+  EDGE_PAN_HELD_MS,
+  EDGE_PAN_HELD_SPEED,
   EDGE_PAN_MAX_SPEED,
   EDGE_PAN_MIN_SPEED,
   EDGE_PAN_RAMP_PX,
@@ -7,7 +10,8 @@ import {
 } from "./edge-pan.js";
 
 const VIEWPORT = { width: 800, height: 600 };
-const at = (x: number, y: number) => edgePanVelocity([x, y], VIEWPORT);
+const at = (x: number, y: number, held?: Point) =>
+  edgePanVelocity([x, y], VIEWPORT, held);
 
 describe("edgePanVelocity", () => {
   it("is still inside the canvas, right up to the edge", () => {
@@ -36,6 +40,29 @@ describe("edgePanVelocity", () => {
       EDGE_PAN_MAX_SPEED,
       -EDGE_PAN_MIN_SPEED,
     ]);
+  });
+
+  it("speeds up over time at the edge, the same way on every side", () => {
+    const half = EDGE_PAN_HELD_MS / 2;
+    const mid = (EDGE_PAN_MIN_SPEED + EDGE_PAN_HELD_SPEED) / 2;
+    expect(at(0, 300, [half, 0])).toEqual([mid, 0]);
+    expect(at(799, 300, [half, 0])).toEqual([-mid, 0]);
+    expect(at(400, 0, [0, half])).toEqual([0, mid]);
+    expect(at(400, 599, [0, half])).toEqual([0, -mid]);
+    expect(at(0, 300, [60_000, 0])).toEqual([EDGE_PAN_HELD_SPEED, 0]);
+  });
+
+  it("takes the faster of time and distance, each axis by itself", () => {
+    const long = EDGE_PAN_HELD_MS;
+    expect(at(-EDGE_PAN_RAMP_PX, 0, [long, 0])).toEqual([
+      EDGE_PAN_MAX_SPEED,
+      EDGE_PAN_MIN_SPEED,
+    ]);
+    expect(at(-1, 300, [long, 0])[0]).toBe(EDGE_PAN_HELD_SPEED);
+  });
+
+  it("does not pan inside the canvas, however long it was held", () => {
+    expect(at(400, 300, [60_000, 60_000])).toEqual([0, 0]);
   });
 
   it("is still when the canvas has no size", () => {

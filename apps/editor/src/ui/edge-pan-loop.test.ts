@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Point } from "@cellwalker/geometry";
-import { EDGE_PAN_MIN_SPEED } from "../canvas/edge-pan.js";
+import {
+  EDGE_PAN_HELD_MS,
+  EDGE_PAN_HELD_SPEED,
+  EDGE_PAN_MIN_SPEED,
+} from "../canvas/edge-pan.js";
 import { createEdgePanLoop, MAX_FRAME_MS } from "./edge-pan-loop.js";
 
 const INSIDE: Point = [400, 300];
 const LEFT_EDGE: Point = [0, 300];
+
+/** How far a pointer touching the edge pans in its first `ms`. */
+const distance = (ms: number) => {
+  const gain = (EDGE_PAN_HELD_SPEED - EDGE_PAN_MIN_SPEED) / EDGE_PAN_HELD_MS;
+  return (EDGE_PAN_MIN_SPEED * ms + (gain * ms * ms) / 2) / 1000;
+};
 
 let queued: Map<number, FrameRequestCallback>;
 let nextId: number;
@@ -60,7 +70,7 @@ describe("createEdgePanLoop", () => {
     const fast = setup();
     fast.loop.update();
     for (let now = 0; now <= 400; now += 5) frame(now);
-    expect(slow.total()).toBeCloseTo(EDGE_PAN_MIN_SPEED * 0.4);
+    expect(slow.total()).toBeCloseTo(distance(400));
     expect(fast.total()).toBeCloseTo(slow.total());
   });
 
@@ -69,7 +79,25 @@ describe("createEdgePanLoop", () => {
     loop.update();
     frame(0);
     frame(5000);
-    expect(total()).toBeCloseTo((EDGE_PAN_MIN_SPEED * MAX_FRAME_MS) / 1000);
+    expect(total()).toBeCloseTo(distance(MAX_FRAME_MS));
+  });
+
+  it("starts slowly again on an axis that joins in, or after a break", () => {
+    const { loop, state, pans } = setup();
+    loop.update();
+    for (let now = 0; now <= 1000; now += 10) frame(now);
+    state.pointer = [0, 0]; // From the left edge into the corner.
+    frame(1010);
+    const [dx, dy] = pans.at(-1)!;
+    expect(dx).toBeCloseTo(EDGE_PAN_HELD_SPEED / 100);
+    expect(dy).toBeCloseTo(distance(10));
+    state.pointer = INSIDE;
+    frame(1020);
+    state.pointer = LEFT_EDGE;
+    loop.update();
+    frame(1030);
+    frame(1040);
+    expect(pans.at(-1)![0]).toBeCloseTo(distance(10));
   });
 
   it("does not start with the pointer inside, or with no drag", () => {
