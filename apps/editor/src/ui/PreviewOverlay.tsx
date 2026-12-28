@@ -138,6 +138,7 @@ export function PreviewOverlay({
     editing,
     editable,
     dragging: false,
+    vertexSelected: false,
   });
 
   const startEditing = () => {
@@ -161,6 +162,7 @@ export function PreviewOverlay({
       editing,
       editable,
       dragging: editControl.current.dragging,
+      vertexSelected: false,
     });
     if (escAction === "cancel-drag") editControl.current.cancel();
     else if (escAction === "exit-edit") stopEditing();

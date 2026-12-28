@@ -17,8 +17,10 @@ import type { ViewTransform } from "@cellwalker/player";
 import type { Point } from "@cellwalker/geometry";
 import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import {
+  addSpot,
   dragShape,
   rectHandlePoints,
+  withVertexAt,
   type Drag,
 } from "../canvas/select-gesture.js";
 import type { RectHandle } from "../canvas/shape-edit.js";
@@ -109,6 +111,8 @@ export interface PreviewDrag {
   handle: PreviewHandle;
   /** The shape when the drag began. */
   original: Shape;
+  /** What the drag changes: `original`, plus the vertex this press added. */
+  base: Shape;
   /** Pointer position at pointer-down, screen px. */
   startScreen: Point;
   /** Handle position minus pointer-down position, screen px (no jump). */
@@ -119,7 +123,7 @@ export interface PreviewDrag {
   lock: CornerLock | null;
   /** Whether the pointer has moved past the drag threshold (stays true). */
   active: boolean;
-  /** The shape to preview: `original` until `active`. */
+  /** The shape to preview: `base` until `active`. */
   shape: Shape;
 }
 
@@ -131,6 +135,7 @@ export function startPreviewDrag(
   return {
     handle,
     original: shape,
+    base: shape,
     startScreen: screenPoint,
     grabOffset: [
       handle.screen[0] - screenPoint[0],
@@ -140,6 +145,35 @@ export function startPreviewDrag(
     lock: null,
     active: false,
     shape,
+  };
+}
+
+/**
+ * A press that adds a vertex to a polygon where the outline is nearest to
+ * `screenPoint`, and then drags it. Null where the canvas would not add one
+ * either: too far from the outline, too close to a vertex, or not a polygon.
+ */
+export function startPreviewAdd(
+  shape: Shape,
+  screenPoint: Point,
+  transform: ViewTransform,
+): PreviewDrag | null {
+  const spot = addSpot(
+    shape,
+    transform.screenToView(screenPoint),
+    transform.zoom,
+  );
+  if (!spot) return null;
+  const handle: PreviewHandle = {
+    kind: "vertex",
+    index: spot.index,
+    screen: transform.viewToScreen(spot.point),
+  };
+  const base = withVertexAt(shape, spot);
+  return {
+    ...startPreviewDrag(shape, handle, screenPoint),
+    base,
+    shape: base,
   };
 }
 
@@ -195,7 +229,7 @@ export function updatePreviewDrag(
   // `start` only matters for "move" drags, which Preview does not use.
   const shape = dragShape(
     kind,
-    drag.original,
+    drag.base,
     target,
     target,
     viewWidth,
@@ -207,7 +241,8 @@ export function updatePreviewDrag(
 
 /**
  * The edit that applies the drag to cell `cellIndex` of view `viewIndex`, or
- * null if the drag never passed the threshold or left the shape unchanged.
+ * null if it left the shape unchanged. A press that added a vertex counts even
+ * if it never passed the threshold.
  */
 export function commitPreviewDrag(
   doc: Walkthrough,
@@ -215,7 +250,8 @@ export function commitPreviewDrag(
   cellIndex: number,
   drag: PreviewDrag,
 ): EditResult | null {
-  // `dragShape` returns the original itself when nothing changed.
-  if (!drag.active || drag.shape === drag.original) return null;
+  // `dragShape` returns the base itself when nothing changed, and without an
+  // added vertex that is the original.
+  if (drag.shape === drag.original) return null;
   return updateCellShape(doc, viewIndex, cellIndex, drag.shape);
 }

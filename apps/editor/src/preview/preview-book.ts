@@ -121,8 +121,11 @@ export interface PreviewChrome {
   /** The edit toggle's label, or null when it is not shown. */
   toggleLabel: "Edit shape" | "Done" | null;
   showClose: boolean;
-  /** What Esc does: cancel a drag, leave edit mode, or close Preview. */
-  escAction: "cancel-drag" | "exit-edit" | "close";
+  /**
+   * What Esc does: cancel a drag, drop the vertex selection, leave edit mode,
+   * or close Preview.
+   */
+  escAction: "cancel-drag" | "drop-vertex" | "exit-edit" | "close";
 }
 
 /**
@@ -134,15 +137,18 @@ export function previewChrome(state: {
   editing: boolean;
   editable: boolean;
   dragging: boolean;
+  vertexSelected: boolean;
 }): PreviewChrome {
   return {
     toggleLabel: state.editing ? "Done" : state.editable ? "Edit shape" : null,
     showClose: !state.editing,
     escAction: state.dragging
       ? "cancel-drag"
-      : state.editing
-        ? "exit-edit"
-        : "close",
+      : !state.editing
+        ? "close"
+        : state.vertexSelected
+          ? "drop-vertex"
+          : "exit-edit",
   };
 }
 
