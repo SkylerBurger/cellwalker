@@ -16,7 +16,13 @@ type Call =
       args: number[];
       alpha: number;
     }
-  | { op: "path"; points: Point[]; fillStyle: string; rule: string };
+  | {
+      op: "path";
+      points: Point[];
+      fillStyle: string;
+      rule: string;
+      alpha: number;
+    };
 
 /** Records what is drawn; just enough of the 2D context API. */
 function makeFakeCanvas(options: { noContext?: boolean } = {}) {
@@ -48,7 +54,13 @@ function makeFakeCanvas(options: { noContext?: boolean } = {}) {
     },
     closePath() {},
     fill(rule: string) {
-      calls.push({ op: "path", points: path, fillStyle: ctx.fillStyle, rule });
+      calls.push({
+        op: "path",
+        points: path,
+        fillStyle: ctx.fillStyle,
+        rule,
+        alpha: ctx.globalAlpha,
+      });
     },
   };
   const sizeWrites: string[] = [];
@@ -222,6 +234,34 @@ describe("render order and state", () => {
 });
 
 describe("mask", () => {
+  it("is solid by default", () => {
+    const { renderer, calls } = setup();
+    renderer.render(makeFrame(), lookup({}));
+    expect(calls.at(-1)).toMatchObject({ op: "path", alpha: 1 });
+  });
+
+  it.each([0.4, 0])("fades only the cover at opacity %d", (opacity) => {
+    const { renderer, calls, ctx } = setup();
+    renderer.maskOpacity = opacity;
+    renderer.render(makeFrame(), lookup({ "a.jpg": IMG_A }));
+    expect(calls.map((c) => [c.op, c.alpha])).toEqual([
+      ["fillRect", 1],
+      ["drawImage", 1],
+      ["path", opacity],
+    ]);
+    // Otherwise the next frame's background would be see-through too.
+    expect(ctx.globalAlpha).toBe(1);
+  });
+
+  it("is solid again once the opacity is back to 1", () => {
+    const { renderer, calls } = setup();
+    renderer.maskOpacity = 0.4;
+    renderer.render(makeFrame(), lookup({}));
+    renderer.maskOpacity = 1;
+    renderer.render(makeFrame(), lookup({}));
+    expect(calls.at(-1)).toMatchObject({ op: "path", alpha: 1 });
+  });
+
   it("covers the canvas plus the mask polygon at a known camera", () => {
     const { renderer, calls } = setup({ width: 200, height: 100 });
     // Center (0.5, 0.5), zoom 100: view (x, y) -> (100 + (x - .5) * 100, 50 + (y - .5) * 100).
