@@ -1,7 +1,7 @@
-import { FolderOpen, Keyboard, Menu as MenuIcon } from "lucide-react";
+import { BookOpen, FolderOpen, Keyboard, Menu as MenuIcon } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Menu, MenuItem, MenuSeparator } from "./Menu.js";
+import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu.js";
 
 const nothing = () => {};
 
@@ -54,5 +54,22 @@ describe("MenuItem", () => {
     );
     expect(html).not.toContain("aria-describedby");
     expect(html).not.toContain("aria-haspopup");
+  });
+});
+
+describe("MenuLink", () => {
+  it("is a menu item that opens its page in a new tab", () => {
+    const html = renderToStaticMarkup(
+      <MenuLink
+        label="User guide"
+        icon={BookOpen}
+        href="https://example.com/"
+      />,
+    );
+    const link = /<a[^>]*>/.exec(html)?.[0];
+    expect(link).toContain('role="menuitem"');
+    expect(link).toContain('href="https://example.com/"');
+    expect(link).toContain('target="_blank"');
+    expect(html).toContain("User guide</a>");
   });
 });

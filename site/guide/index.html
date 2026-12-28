@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>cellwalker user guide</title>
+    <meta
+      name="description"
+      content="How to read comics cell by cell with the cellwalker viewer, and how to make walkthroughs with the editor."
+    />
+    <link rel="icon" href="../viewer/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Guide pages">
+      <ul>
+        <li><a href="../">cellwalker</a></li>
+        <li><a href="./" aria-current="page">Guide</a></li>
+        <li><a href="viewer.html">Viewer</a></li>
+        <li><a href="editor.html">Editor</a></li>
+      </ul>
+    </nav>
+    <main>
+      <h1>User guide</h1>
+      <p>
+        cellwalker shows a comic one cell at a time. Each cell fills the screen,
+        then glides and reshapes into the next. There are two apps, and both run
+        in your browser:
+      </p>
+      <ul>
+        <li>
+          <strong><a href="viewer.html">The viewer</a></strong> is for reading.
+          Open a comic, then tap through it cell by cell or page by page.
+        </li>
+        <li>
+          <strong><a href="editor.html">The editor</a></strong> is for making
+          the walkthrough: you draw the cells on each page and set their order.
+        </li>
+      </ul>
+      <h2 id="try">Try it first</h2>
+      <p>
+        <a href="../viewer/?sample">Open the sample comic</a> in the viewer. Tap
+        the right side of the screen, or press <kbd>→</kbd>, to move to the next
+        cell.
+      </p>
+      <figure class="narrow">
+        <picture
+          ><source
+            srcset="../guided-playback-still.jpg"
+            media="(prefers-reduced-motion: reduce)" />
+          <img
+            src="../guided-playback.gif"
+            width="320"
+            height="498"
+            loading="lazy"
+            alt="The viewer moving through a comic page: each cell zooms in, then changes shape into the next one."
+        /></picture>
+        <figcaption>The sample comic in guided view</figcaption>
+      </figure>
+      <h2 id="words">Words used in this guide</h2>
+      <dl>
+        <dt><strong>CBZ</strong></dt>
+        <dd>
+          A common comic book file: a ZIP of page images, with a name ending in
+          <code>.cbz</code>. Both apps open these.
+        </dd>
+        <dt><strong>Cell</strong></dt>
+        <dd>One stop in the story, usually one panel of the comic.</dd>
+        <dt><strong>View</strong></dt>
+        <dd>
+          What a set of cells is drawn on: one page, or two pages side by side.
+        </dd>
+        <dt><strong>Spread</strong></dt>
+        <dd>Two pages shown side by side as one view.</dd>
+        <dt><strong>Walkthrough</strong></dt>
+        <dd>
+          All the cells, their order and the playback settings. It is saved
+          inside the CBZ, so the comic still opens in any other comic reader.
+        </dd>
+      </dl>
+      <h2 id="private">Your comics stay on your device</h2>
+      <p>
+        Neither app uploads your comics. After your first visit, both also work
+        without a connection. This guide does need one.
+      </p>
+    </main>
+    <footer>
+      <a href="https://github.com/SkylerBurger/cellwalker">Source on GitHub</a>.
+      Something missing or wrong?
+      <a href="https://github.com/SkylerBurger/cellwalker/issues"
+        >Open an issue</a
+      >. The pictures show &ldquo;The Fable of Daedalus &amp; Icarus&rdquo; (<a
+        href="../viewer/sample-credits.txt"
+        >credits and copyright</a
+      >).
+    </footer>
+  </body>
+</html>
