@@ -1,21 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
   alignTo,
+  lineTo,
   lockCorner,
   lockedCorner,
   moveLock,
   nextVertexLock,
 } from "./axis-lock.js";
 
-describe("alignTo", () => {
-  it("keeps the direction the point is further along", () => {
-    expect(alignTo([0.2, 0.2], [0.6, 0.3])).toEqual([0.6, 0.2]);
-    expect(alignTo([0.2, 0.2], [0.1, 0.9])).toEqual([0.2, 0.9]);
-    expect(alignTo([0.5, 0.5], [0.1, 0.4])).toEqual([0.1, 0.5]);
+describe("lineTo", () => {
+  it("is the direction the point is further along", () => {
+    expect(lineTo([0.2, 0.2], [0.6, 0.3])).toBe("x");
+    expect(lineTo([0.2, 0.2], [0.1, 0.9])).toBe("y");
+    expect(lineTo([0.5, 0.5], [0.1, 0.4])).toBe("x");
   });
 
   it("is horizontal on a tie", () => {
-    expect(alignTo([0, 0], [0.5, 0.5])).toEqual([0.5, 0]);
+    expect(lineTo([0, 0], [0.5, 0.5])).toBe("x");
+  });
+});
+
+describe("alignTo", () => {
+  it("moves the point onto the line, however far away it is", () => {
+    expect(alignTo([0.2, 0.2], [0.3, 0.9], "x")).toEqual([0.3, 0.2]);
+    expect(alignTo([0.2, 0.2], [0.9, 0.3], "y")).toEqual([0.2, 0.3]);
+  });
+
+  it("stays at the last point while undecided", () => {
+    expect(alignTo([0.2, 0.2], [0.9, 0.3], "undecided")).toEqual([0.2, 0.2]);
   });
 });
 

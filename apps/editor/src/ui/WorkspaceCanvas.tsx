@@ -339,6 +339,12 @@ function CanvasStage({
         )
       : null;
 
+  const polygon = tools.polygon && {
+    points: tools.polygon.points,
+    hover: screenToView(camera, viewport, tools.polygon.pointer),
+    lock: tools.polygon.lock,
+  };
+
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const endDrag = () => {
@@ -497,7 +503,7 @@ function CanvasStage({
                 vertex={tools.preview ? tools.preview.vertex : selectedVertex}
                 adding={adding?.point ?? null}
                 preview={tools.preview?.shape ?? null}
-                polygon={tools.polygon}
+                polygon={polygon}
               />
             </g>
           </svg>

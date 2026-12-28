@@ -4,9 +4,17 @@ import { shapeOutline } from "../canvas/outline.js";
 import { rubberBand, CLOSE_PX } from "../canvas/polygon-draft.js";
 import { viewUnits } from "../canvas/tools.js";
 import { handleCursor, rectHandlePoints } from "../canvas/select-gesture.js";
+import type { LineLock } from "../canvas/axis-lock.js";
 import type { Tool } from "../state/editor-store.js";
 import { OutlineShape } from "./CanvasContent.js";
-import type { PolygonPreview } from "./use-polygon-tool.js";
+
+export interface PolygonPreview {
+  points: readonly Point[];
+  /** The pointer. */
+  hover: Point;
+  /** The direction Shift limits the next point to, or null. */
+  lock: LineLock | null;
+}
 
 /** Handle sizes in screen pixels. */
 const HANDLE_PX = 8;
@@ -118,16 +126,14 @@ function PolygonDraft({
   viewWidth: number;
 }) {
   const { points, hover, lock } = draft;
-  const band = hover
-    ? rubberBand(
-        points,
-        hover,
-        viewWidth,
-        viewUnits(CLOSE_PX, zoom),
-        viewUnits(1, zoom),
-        lock,
-      )
-    : null;
+  const band = rubberBand(
+    points,
+    hover,
+    viewWidth,
+    viewUnits(CLOSE_PX, zoom),
+    viewUnits(1, zoom),
+    lock,
+  );
   const last = points[points.length - 1];
   const first = points[0];
   if (!last || !first) return null;

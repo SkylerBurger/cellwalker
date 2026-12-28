@@ -17,7 +17,7 @@ import { screenToView } from "../canvas/camera.js";
 import { canLockBox, draftRect, finalRect } from "../canvas/tools.js";
 import { addCell } from "../model/cells.js";
 import { editorStore, useEditor } from "../state/app-store.js";
-import { usePolygonTool, type PolygonPreview } from "./use-polygon-tool.js";
+import { usePolygonTool, type PolygonDraft } from "./use-polygon-tool.js";
 import { useSelectTool, type SelectPreview } from "./use-select-tool.js";
 import { isInCellList } from "./cell-list-target.js";
 import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
@@ -46,7 +46,7 @@ export interface CanvasTools {
   /** Where the pointer hovers while Alt is held, screen px, or null. */
   altPoint: Point | null;
   /** The polygon being drawn, or null. */
-  polygon: PolygonPreview | null;
+  polygon: PolygonDraft | null;
   /** Whether a polygon draft has points (Backspace belongs to it). */
   hasPolygonDraft: boolean;
   /** Removes the polygon draft's last point; true if there was a draft. */
@@ -232,8 +232,8 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     const corner = moveCorner(g, g.screen, g.lock !== null, latest.current);
     setDraft(draftRect(g.start, corner, latest.current.viewWidth));
   };
-  const updateEdgePan = useEdgePan(
-    [{ edgePointer, follow, delay: 0 }, select.edgePan],
+  useEdgePan(
+    [{ edgePointer, follow, delay: 0 }, select.edgePan, polygon.edgePan],
     input.getViewport,
     input.panBy,
   );
@@ -257,8 +257,6 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     onPointerMove(event) {
       onPointerMove(event);
       select.onPointerMove(event);
-      polygon.onPointerMove(event);
-      updateEdgePan();
     },
     onPointerUp(event) {
       onPointerUp(event);

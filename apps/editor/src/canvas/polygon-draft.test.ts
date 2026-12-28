@@ -80,28 +80,43 @@ describe("polygonClick", () => {
 
 describe("with Shift held", () => {
   it("lines the next point up with the last one, and the band shows it", () => {
-    const r = polygonClick([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, true);
+    const r = polygonClick([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, "x");
     expect(r).toEqual({ kind: "add", points: [tri[0], [0.7, 0.2]] });
-    const band = rubberBand([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, true);
+    const band = rubberBand([tri[0]!], [0.7, 0.3], W, CLOSE, EPS, "x");
     expect(band).toEqual({ to: [0.7, 0.2], valid: true, closing: false });
   });
 
+  it("keeps to the locked direction, even when further along the other", () => {
+    const r = polygonClick([tri[0]!], [0.3, 0.9], W, CLOSE, EPS, "x");
+    expect(r).toEqual({ kind: "add", points: [tri[0], [0.3, 0.2]] });
+  });
+
+  it("adds nothing until a direction is picked", () => {
+    const p: Point = [0.3, 0.9];
+    expect(polygonClick([tri[0]!], p, W, CLOSE, EPS, "undecided").kind).toBe(
+      "ignore",
+    );
+    expect(rubberBand([tri[0]!], p, W, CLOSE, EPS, "undecided")?.to).toEqual(
+      tri[0],
+    );
+  });
+
   it("leaves the first point free, and clamps to the view", () => {
-    expect(polygonClick([], [0.3, 0.4], W, CLOSE, EPS, true)).toEqual({
+    expect(polygonClick([], [0.3, 0.4], W, CLOSE, EPS, "x")).toEqual({
       kind: "add",
       points: [[0.3, 0.4]],
     });
-    expect(polygonClick([tri[0]!], [9, 0.5], W, CLOSE, EPS, true)).toEqual({
+    expect(polygonClick([tri[0]!], [9, 0.5], W, CLOSE, EPS, "x")).toEqual({
       kind: "add",
       points: [tri[0], [W, 0.2]],
     });
   });
 
   it("still closes on the first point", () => {
-    expect(polygonClick(tri, [0.21, 0.2], W, CLOSE, EPS, true).kind).toBe(
+    expect(polygonClick(tri, [0.21, 0.2], W, CLOSE, EPS, "x").kind).toBe(
       "close",
     );
-    expect(rubberBand(tri, [0.21, 0.2], W, CLOSE, EPS, true)?.closing).toBe(
+    expect(rubberBand(tri, [0.21, 0.2], W, CLOSE, EPS, "x")?.closing).toBe(
       true,
     );
   });
