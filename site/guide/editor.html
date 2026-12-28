@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Editor guide: cellwalker</title>
+    <meta
+      name="description"
+      content="How to draw and order comic cells in the cellwalker editor, make spreads, preview the result and save it."
+    />
+    <link rel="icon" href="../viewer/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Guide pages">
+      <ul>
+        <li><a href="../">cellwalker</a></li>
+        <li><a href="./">Guide</a></li>
+        <li><a href="viewer.html">Viewer</a></li>
+        <li><a href="editor.html" aria-current="page">Editor</a></li>
+      </ul>
+    </nav>
+    <main>
+      <h1>Editor guide</h1>
+      <p>
+        The <a href="../editor/">editor</a> adds a walkthrough to a comic: the
+        cells, their order, and how the viewer moves between them. It works best
+        on a computer with a mouse and keyboard.
+      </p>
+      <nav class="contents" aria-labelledby="contents">
+        <h2 id="contents">On this page</h2>
+        <ul>
+          <li><a href="#start">Quick start</a></li>
+          <li><a href="#open">Open a comic</a></li>
+          <li><a href="#screen">Find your way around</a></li>
+          <li><a href="#draw">Draw cells</a></li>
+          <li><a href="#order">Order cells</a></li>
+          <li><a href="#adjust">Adjust shapes</a></li>
+          <li><a href="#spreads">Make spreads</a></li>
+          <li><a href="#settings">Playback settings</a></li>
+          <li><a href="#preview">Preview</a></li>
+          <li><a href="#save">Save</a></li>
+          <li><a href="#drafts">Drafts</a></li>
+          <li><a href="#pages">Change the pages</a></li>
+          <li><a href="#json">Import and export</a></li>
+          <li><a href="#preferences">Preferences</a></li>
+          <li><a href="#install">Install it</a></li>
+          <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+        </ul>
+      </nav>
+      <h2 id="start">Quick start</h2>
+      <ol>
+        <li>Choose <strong>Open CBZ</strong> and pick a comic.</li>
+        <li>
+          Press <kbd>B</kbd> and drag a box around the first panel, then the
+          next, in reading order.
+        </li>
+        <li>
+          Press <kbd>PageDown</kbd> to go on to the next page, and repeat.
+        </li>
+        <li>Choose <strong>Preview</strong> to see it as a reader will.</li>
+        <li>
+          Choose <strong>Save</strong>, then open the saved file in
+          <a href="viewer.html">the viewer</a>.
+        </li>
+      </ol>
+      <h2 id="open">Open a comic</h2>
+      <p>
+        Choose <strong>Open CBZ</strong>, or drop a <code>.cbz</code> file on
+        the window. With a comic already open, <strong>Open CBZ</strong> is in
+        the menu at the top left.
+      </p>
+      <p>
+        If the comic already has a walkthrough, you continue with that one. If
+        not, the editor starts one with every page as its own view. If it finds
+        a problem in the walkthrough, such as a page that is missing from the
+        comic, a notice tells you.
+      </p>
+      <h2 id="screen">Find your way around</h2>
+      <ul>
+        <li>
+          <strong>On the left</strong> are the pages. Click one to work on it.
+        </li>
+        <li>
+          <strong>In the middle</strong> is the canvas, where you draw. The
+          tools and zoom buttons are beside it.
+        </li>
+        <li>
+          <strong>On the right</strong> is a panel with three tabs:
+          <strong>Cells</strong> lists the cells of this view,
+          <strong>View</strong> has its spread controls and settings, and
+          <strong>Book</strong> has what applies to the whole comic.
+        </li>
+      </ul>
+      <p>
+        The buttons at both ends of the header hide and show the side panels.
+      </p>
+      <h3 id="go-to">Go to a page</h3>
+      <p>
+        Press <kbd>PageUp</kbd> and <kbd>PageDown</kbd> to go through the views.
+        To jump, press <kbd>G</kbd>, type a page number and press
+        <kbd>Enter</kbd>. To find a page by its picture, press <kbd>T</kbd> and
+        pick it from the grid. Dimmed pages are not in the walkthrough.
+      </p>
+      <h3 id="zoom">Zoom and pan</h3>
+      <ul>
+        <li>
+          <strong>Zoom:</strong> hold <kbd>Ctrl</kbd> and scroll, pinch, or use
+          the zoom buttons. The button below them fits the view to the canvas
+          again.
+        </li>
+        <li>
+          <strong>Pan:</strong> scroll, hold <kbd>Space</kbd> and drag, or drag
+          with the middle mouse button.
+        </li>
+        <li>
+          <strong>While drawing or dragging:</strong> push the pointer against
+          the edge of the canvas and the page moves that way. The further past
+          the edge you go, the faster it moves.
+        </li>
+      </ul>
+      <h2 id="draw">Draw cells</h2>
+      <h3 id="box">Boxes</h3>
+      <p>
+        Choose the <strong>Box</strong> tool (<kbd>B</kbd>) and drag from one
+        corner of the panel to the other. Hold <kbd>Shift</kbd> partway through
+        to move the corner in one direction only.
+      </p>
+      <h3 id="polygon">Polygons</h3>
+      <p>
+        For panels with slanted or uneven sides, choose the
+        <strong>Polygon</strong> tool (<kbd>P</kbd>) and click each corner in
+        turn. Hold <kbd>Shift</kbd> to keep a side straight across or straight
+        up and down.
+      </p>
+      <ul>
+        <li>
+          <strong>Finish:</strong> click the first point, press
+          <kbd>Enter</kbd>, or choose <strong>Close shape</strong>.
+        </li>
+        <li><strong>Take back a point:</strong> press <kbd>Backspace</kbd>.</li>
+        <li><strong>Give up on the shape:</strong> press <kbd>Esc</kbd>.</li>
+      </ul>
+      <h2 id="order">Order cells</h2>
+      <p>
+        Cells play in the order of the <strong>Cells</strong> tab, and new ones
+        go to the end. Drag the grip beside a cell to move it. With the
+        keyboard, focus the grip, press <kbd>Space</kbd>, move with the arrow
+        keys, and press <kbd>Space</kbd> again to drop it.
+      </p>
+      <p>The buttons beside each cell duplicate and delete it.</p>
+      <h2 id="adjust">Adjust shapes</h2>
+      <p>
+        Choose the <strong>Select</strong> tool (<kbd>V</kbd>) and click a cell.
+      </p>
+      <ul>
+        <li><strong>Move it:</strong> drag it.</li>
+        <li><strong>Resize a box:</strong> drag one of its handles.</li>
+        <li>
+          <strong>Reshape a polygon:</strong> drag one of its points. Hold
+          <kbd>Shift</kbd> to move it in one direction only.
+        </li>
+        <li>
+          <strong>Add a point to a polygon:</strong> hold <kbd>Alt</kbd> (<kbd
+            >Option</kbd
+          >
+          on a Mac), move along the outline and click. Press and drag to add a
+          point and move it in one go.
+        </li>
+        <li>
+          <strong>Remove a point:</strong> click it, then press
+          <kbd>Delete</kbd>. A polygon keeps at least three points, and its
+          outline can’t cross itself.
+        </li>
+        <li>
+          <strong>Delete the cell:</strong> press <kbd>Delete</kbd> with no
+          point selected.
+        </li>
+      </ul>
+      <p>
+        Made a mistake? Undo is <kbd>Ctrl</kbd>+<kbd>Z</kbd>, or
+        <kbd>⌘</kbd>+<kbd>Z</kbd> on a Mac.
+      </p>
+      <h2 id="spreads">Make spreads</h2>
+      <p>
+        When artwork runs across two pages, pair them so that a cell can cover
+        both.
+      </p>
+      <ul>
+        <li>
+          <strong>One pair:</strong> select the first page, open the
+          <strong>View</strong> tab and choose
+          <strong>Pair with next page</strong>.
+          <strong>Split spread</strong> undoes it.
+        </li>
+        <li>
+          <strong>The whole comic:</strong> open the <strong>Book</strong> tab
+          and choose <strong>Auto-pair…</strong>. Set how many single pages come
+          before the first pair, usually one for the cover, and check the layout
+          it shows. If the pairs are off by one, change that number.
+        </li>
+      </ul>
+      <p>Pages that are already a wide, two-page image stay on their own.</p>
+      <p>
+        For comics that read right to left, set
+        <strong>Reading direction</strong> in the <strong>Book</strong> tab
+        first. It decides which side each page of a pair goes on.
+      </p>
+      <p class="note">
+        If a change to pairs or direction would remove cells, for example cells
+        that cross the middle of a spread, the editor asks first.
+      </p>
+      <h2 id="settings">Playback settings</h2>
+      <ul>
+        <li><strong>Background:</strong> the color around the cell.</li>
+        <li>
+          <strong>Transition (ms):</strong> how long the move to the next cell
+          takes. 1000 is one second.
+        </li>
+        <li>
+          <strong>Show full page:</strong> whether readers see the whole page
+          before its cells, after them, both or never.
+        </li>
+      </ul>
+      <p>
+        Set them for the whole comic in the <strong>Book</strong> tab. To make
+        one view different, change them in its <strong>View</strong> tab.
+        <strong>Inherit from book</strong> follows the comic’s setting again.
+      </p>
+      <h2 id="preview">Preview</h2>
+      <p>
+        Choose <strong>Preview</strong>, or press <kbd>Enter</kbd>, to play the
+        walkthrough from the selected cell. You move through it
+        <a href="viewer.html#move">as in the viewer</a>.
+        <strong>Close</strong> or <kbd>Esc</kbd> takes you back to editing, at
+        the cell you were looking at.
+      </p>
+      <h3 id="edit-shape">Fix a shape in Preview</h3>
+      <p>
+        Choose <strong>Edit shape</strong> to adjust the cell while you see it
+        as a reader will.
+      </p>
+      <ul>
+        <li>
+          <strong>Drag the handles or points</strong>, and add or remove polygon
+          points, just as on the canvas.
+        </li>
+        <li>
+          <strong>Move the Mask slider</strong> to see through the background
+          around the cell, so you can line it up with the artwork. Readers
+          always see it solid.
+        </li>
+        <li>
+          <strong>Zoom and pan</strong> as on the canvas. On a touch screen,
+          pinch to zoom and drag with one finger to pan.
+        </li>
+      </ul>
+      <p>
+        Clicks, taps and arrow keys don’t change cells until you choose
+        <strong>Done</strong>.
+      </p>
+      <h2 id="save">Save</h2>
+      <p>
+        <strong>Save</strong> puts the walkthrough inside the CBZ. Your page
+        images are not changed, and the comic still opens in other readers.
+      </p>
+      <ul>
+        <li>
+          <strong>Chrome and Edge on a computer:</strong> the first save asks
+          where to put the file. Later saves go straight to it.
+          <strong>Save as…</strong> in the menu lets you choose again.
+        </li>
+        <li>
+          <strong>Other browsers, and Android:</strong> each save downloads a
+          new copy of the comic.
+        </li>
+      </ul>
+      <p class="note">
+        If a save fails, keep the tab open and save again. Your edits are still
+        there, but the file you were saving over may be empty until a save
+        succeeds.
+      </p>
+      <h2 id="drafts">Drafts</h2>
+      <p>
+        The editor keeps a draft of your work in this browser while you edit. If
+        you close the tab before saving, open the same comic again and choose
+        <strong>Restore</strong>, or <strong>Discard</strong> to drop the draft.
+      </p>
+      <p>
+        A draft is a safety net, not a save. It stays in this browser on this
+        device, and clearing the browser’s site data removes it.
+      </p>
+      <h2 id="pages">Change the pages</h2>
+      <p>
+        Turn on <strong>Edit pages</strong>, above the pages on the left, to
+        work on whole pages. Undo works for all of these.
+      </p>
+      <ul>
+        <li>
+          <strong>Leave a page out</strong>, such as an ad: choose the minus
+          button on its thumbnail. Guided view skips it, but it stays in the
+          comic and page view still shows it. Its cells are removed.
+          <strong>Add as view</strong> puts the page back, without them.
+        </li>
+        <li>
+          <strong>Move a page:</strong> drag the grip on its thumbnail. A spread
+          moves as one.
+        </li>
+        <li>
+          <strong>Insert a blank page:</strong> choose
+          <strong>Insert blank page…</strong>. This helps when the spreads are
+          off by one.
+        </li>
+        <li>
+          <strong>Delete a page</strong> from the comic: choose the trash button
+          on its thumbnail.
+        </li>
+      </ul>
+      <p>
+        To leave out or delete one page of a spread, split the spread first.
+      </p>
+      <p class="note">
+        Moving, inserting and deleting pages changes the comic itself when you
+        save, and page files may be renamed to keep them in order. Keep a copy
+        of the original if you may want it back.
+      </p>
+      <h2 id="json">Import and export</h2>
+      <p>
+        <strong>Export JSON</strong>, in the menu, saves the walkthrough without
+        the comic, for example to share it with someone who has the same file.
+        <strong>Import JSON</strong> loads one into the open comic.
+      </p>
+      <p>
+        If you moved, inserted or deleted pages, a walkthrough exported before
+        that may no longer match the saved comic.
+      </p>
+      <h2 id="preferences">Preferences</h2>
+      <p>
+        <strong>Preferences</strong>, in the menu, has the editor’s theme and
+        the look of the numbered badges on the cells. They change the editor
+        only, never the comic.
+      </p>
+      <h2 id="install">Install it</h2>
+      <p>
+        In Chrome or Edge, use the install button in the address bar or the
+        browser’s menu. The editor then has its own icon and window. On a
+        computer you can also open <code>.cbz</code> files with it from your
+        file manager.
+      </p>
+      <p>
+        When a new version is ready, a banner offers it. Save first, since
+        <strong>Update</strong> closes the open comic.
+      </p>
+      <h2 id="shortcuts">Keyboard shortcuts</h2>
+      <p>
+        Press <kbd>?</kbd> in the editor to see this list there. On a Mac, use
+        <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Keys</th>
+              <th scope="col">What they do</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>V</kbd></td>
+              <td>Select tool</td>
+            </tr>
+            <tr>
+              <td><kbd>B</kbd></td>
+              <td>Box tool</td>
+            </tr>
+            <tr>
+              <td><kbd>P</kbd></td>
+              <td>Polygon tool</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td>
+              <td>Undo</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td>
+              <td>Redo</td>
+            </tr>
+            <tr>
+              <td><kbd>Ctrl</kbd>+<kbd>D</kbd></td>
+              <td>Duplicate the selected cell</td>
+            </tr>
+            <tr>
+              <td><kbd>Delete</kbd></td>
+              <td>Delete the selected polygon point, or the cell</td>
+            </tr>
+            <tr>
+              <td><kbd>Enter</kbd></td>
+              <td>Close the polygon being drawn, or open Preview</td>
+            </tr>
+            <tr>
+              <td><kbd>PageUp</kbd> <kbd>PageDown</kbd></td>
+              <td>Previous or next view</td>
+            </tr>
+            <tr>
+              <td><kbd>G</kbd></td>
+              <td>Go to a page</td>
+            </tr>
+            <tr>
+              <td><kbd>T</kbd></td>
+              <td>Find a page by its thumbnail</td>
+            </tr>
+            <tr>
+              <td><kbd>F</kbd></td>
+              <td>Enter or leave fullscreen</td>
+            </tr>
+            <tr>
+              <td><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></td>
+              <td>Zoom in, zoom out or fit (click the canvas first)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+    <footer>
+      <a href="https://github.com/SkylerBurger/cellwalker">Source on GitHub</a>.
+      Something missing or wrong?
+      <a href="https://github.com/SkylerBurger/cellwalker/issues"
+        >Open an issue</a
+      >.
+    </footer>
+  </body>
+</html>
