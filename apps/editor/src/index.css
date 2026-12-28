@@ -689,6 +689,10 @@ h1 {
   pointer-events: none;
 }
 
+.tool-handle.is-selected {
+  fill: var(--accent);
+}
+
 .tool-handle-hit {
   fill: transparent;
   stroke: none;

@@ -19,6 +19,7 @@ import type { RectHandle } from "../canvas/shape-edit.js";
 import { MIN_BOX_PX, viewUnits } from "../canvas/tools.js";
 import { updateCellShape } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
+import { selectedVertexIndex } from "../state/editor-store.js";
 import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
 import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
@@ -131,8 +132,8 @@ function dragTo(
 }
 
 /**
- * The select tool: click selects, drag moves, handles resize or move
- * vertices (in one direction while Shift is held). The preview is local state;
+ * The select tool: click selects a cell or a vertex, drag moves, handles resize
+ * or move vertices (in one direction while Shift is held). The preview is local state;
  * the walkthrough changes once, on release. Panning is routed away by the
  * caller before these run.
  */
@@ -154,7 +155,8 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   // Unmounting mid-drag must not leave the shortcuts blocked.
   useEffect(() => () => setGestureActive(false), []);
 
-  // Escape cancels a drag; with none, it clears the selection.
+  // Escape cancels a drag; with none, it clears the vertex selection, then the
+  // cell's.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isInCellList(event.target)) return;
@@ -164,7 +166,6 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       if (gesture.current) return cancel();
       const state = editorStore.getState();
       if (state.tool !== "select" || state.selectedCell === null) return;
-      if (modalIsOpen()) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -172,7 +173,8 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       ) {
         return;
       }
-      state.selectCell(null);
+      if (selectedVertexIndex(state) !== null) state.selectVertex(null);
+      else state.selectCell(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -214,6 +216,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
     if (hit && "drag" in hit && selected !== null) {
       cell = selected;
       drag = hit.drag;
+      if (drag.kind === "vertex") state.selectVertex(drag.index);
     } else if (hit && "cell" in hit) {
       cell = hit.cell;
       drag = { kind: "move" };
@@ -297,6 +300,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       if (stale || !walkthrough) return;
       state.applyEdit(updateCellShape(walkthrough, g.view, g.cell, shape), {
         selectCell: g.cell,
+        ...(g.drag.kind === "vertex" && { selectVertex: g.drag.index }),
       });
     },
     [cancel, shapeFor],

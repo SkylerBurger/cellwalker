@@ -17,6 +17,7 @@ function Handle({
   zoom,
   round,
   cursor,
+  selected = false,
   ...data
 }: {
   x: number;
@@ -24,6 +25,7 @@ function Handle({
   zoom: number;
   round: boolean;
   cursor: string;
+  selected?: boolean;
   "data-handle"?: string;
   "data-vertex"?: number;
 }) {
@@ -33,7 +35,7 @@ function Handle({
     <g {...data} style={{ cursor }}>
       {round ? (
         <circle
-          className="tool-handle"
+          className={`tool-handle${selected ? " is-selected" : ""}`}
           cx={x}
           cy={y}
           r={visible / 2}
@@ -60,7 +62,16 @@ function Handle({
   );
 }
 
-function Handles({ shape, zoom }: { shape: Shape; zoom: number }) {
+function Handles({
+  shape,
+  zoom,
+  vertex,
+}: {
+  shape: Shape;
+  zoom: number;
+  /** The selected vertex, or null. */
+  vertex: number | null;
+}) {
   if (shape.type === "rect") {
     return rectHandlePoints(shape as RectShape).map(({ handle, point }) => (
       <Handle
@@ -83,6 +94,7 @@ function Handles({ shape, zoom }: { shape: Shape; zoom: number }) {
         zoom={zoom}
         round
         cursor="move"
+        selected={i === vertex}
         data-vertex={i}
       />
     ));
@@ -169,6 +181,7 @@ export function ToolOverlay({
   viewWidth,
   draft,
   selected,
+  vertex,
   preview,
   polygon,
 }: {
@@ -178,6 +191,8 @@ export function ToolOverlay({
   draft: RectShape | null;
   /** The selected cell's shape, or null. */
   selected: Shape | null;
+  /** The selected vertex of that shape, or null. */
+  vertex: number | null;
   /** The shape being dragged, or null. */
   preview: Shape | null;
   /** The polygon being drawn, or null. */
@@ -206,7 +221,7 @@ export function ToolOverlay({
       {polygon && (
         <PolygonDraft draft={polygon} zoom={zoom} viewWidth={viewWidth} />
       )}
-      {shape && <Handles shape={shape} zoom={zoom} />}
+      {shape && <Handles shape={shape} zoom={zoom} vertex={vertex} />}
     </>
   );
 }

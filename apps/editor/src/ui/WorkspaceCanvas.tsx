@@ -31,7 +31,11 @@ import { buildScene, imageWindow } from "../canvas/scene.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
-import { pageOrderOf, pageSizesOf } from "../state/editor-store.js";
+import {
+  pageOrderOf,
+  pageSizesOf,
+  selectedVertexIndex,
+} from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
@@ -111,6 +115,7 @@ function CanvasStage({
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
+  const selectedVertex = useEditor(selectedVertexIndex);
   const pageOrder = useEditor((s) => s.pageOrder);
   const blankPages = useEditor((s) => s.blankPages);
   const deletedPages = useEditor((s) => s.deletedPages);
@@ -523,6 +528,7 @@ function CanvasStage({
                 selected={
                   selectedCell === null ? null : (shapes[selectedCell] ?? null)
                 }
+                vertex={selectedVertex}
                 preview={tools.preview?.shape ?? null}
                 polygon={tools.polygon}
               />
