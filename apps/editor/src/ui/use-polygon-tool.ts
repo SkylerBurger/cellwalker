@@ -21,6 +21,7 @@ import { viewIdentity } from "../model/view-identity.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import type { CanvasToolsInput } from "./use-canvas-tools.js";
 import type { EdgePanSource } from "./use-edge-pan.js";
+import { CANVAS_ID } from "./canvas-focus.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
 import { setPolygonDraft } from "./polygon-draft-state.js";
@@ -149,16 +150,17 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   // While drawing, follow the pointer outside the canvas too. Capturing, so
   // that this is up to date before anything else sees the event.
   useEffect(() => {
+    const stopPan = () => {
+      mayPan.current = false;
+    };
     const onMove = (event: globalThis.PointerEvent) => {
       if (!draftRef.current) return;
-      const { screenPoint, getViewport } = latest.current;
-      const pointer = screenPoint(event.clientX, event.clientY);
-      const { width, height } = getViewport();
+      if (modalIsOpen()) return stopPan();
+      const pointer = latest.current.screenPoint(event.clientX, event.clientY);
+      // By element, not position: a menu can lie over the canvas.
       const inside =
-        pointer[0] >= 0 &&
-        pointer[1] >= 0 &&
-        pointer[0] <= width &&
-        pointer[1] <= height;
+        event.target instanceof Element &&
+        event.target.closest(`#${CANVAS_ID}`) !== null;
       const pressed = event.buttons !== 0;
       if (inside && !pressed) mayPan.current = true;
       // Busy elsewhere: leave the line where it was.
@@ -167,9 +169,6 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
         pointer,
         lock: lockAt(draftRef.current.points, pointer, event.shiftKey),
       });
-    };
-    const stopPan = () => {
-      mayPan.current = false;
     };
     const onOut = (event: globalThis.PointerEvent) => {
       if (event.relatedTarget === null) stopPan(); // Left the window.

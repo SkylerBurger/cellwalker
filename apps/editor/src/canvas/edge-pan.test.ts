@@ -7,6 +7,7 @@ import {
   EDGE_PAN_MIN_SPEED,
   EDGE_PAN_RAMP_PX,
   edgePanVelocity,
+  edgeTouchPx,
 } from "./edge-pan.js";
 
 const VIEWPORT = { width: 800, height: 600 };
@@ -27,6 +28,20 @@ describe("edgePanVelocity", () => {
     expect(at(799, 300)).toEqual([-EDGE_PAN_MIN_SPEED, 0]);
     expect(at(400, 599)).toEqual([0, -EDGE_PAN_MIN_SPEED]);
   });
+
+  it.each([1, 0.9, 0.8, 0.5, 0.25, 1.5])(
+    "is touched by the last physical pixel at a pixel ratio of %s",
+    (ratio) => {
+      const touch = edgeTouchPx(ratio);
+      const last: Point = [800 - 1 / ratio, 600 - 1 / ratio];
+      expect(edgePanVelocity(last, VIEWPORT, [0, 0], touch)).toEqual([
+        -EDGE_PAN_MIN_SPEED,
+        -EDGE_PAN_MIN_SPEED,
+      ]);
+      const inside: Point = [800 - 2 / ratio - 1, 300];
+      expect(edgePanVelocity(inside, VIEWPORT, [0, 0], touch)).toEqual([0, 0]);
+    },
+  );
 
   it("speeds up further past the edge, up to a limit", () => {
     const half = (EDGE_PAN_MIN_SPEED + EDGE_PAN_MAX_SPEED) / 2;

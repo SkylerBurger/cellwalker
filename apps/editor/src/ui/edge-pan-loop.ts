@@ -1,5 +1,5 @@
 import type { Point, Viewport } from "@cellwalker/geometry";
-import { edgePanVelocity } from "../canvas/edge-pan.js";
+import { edgePanVelocity, edgeTouchPx } from "../canvas/edge-pan.js";
 
 /** The longest step one frame may make, ms, so a slow frame is not a jump. */
 export const MAX_FRAME_MS = 50;
@@ -41,7 +41,12 @@ export function createEdgePanLoop(target: EdgePanTarget): EdgePanLoop {
   const velocity = (held?: Point): Point | null => {
     const pointer = target.pointer();
     if (!pointer) return null;
-    const v = edgePanVelocity(pointer, target.viewport(), held);
+    const v = edgePanVelocity(
+      pointer,
+      target.viewport(),
+      held,
+      edgeTouchPx(globalThis.devicePixelRatio || 1),
+    );
     return v[0] === 0 && v[1] === 0 ? null : v;
   };
   const stop = () => {

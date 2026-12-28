@@ -13,18 +13,21 @@ export const EDGE_PAN_RAMP_PX = 150;
 export const EDGE_PAN_HELD_SPEED = 500;
 export const EDGE_PAN_HELD_MS = 1000;
 /**
- * The pointer touches the edge this close to it. Where the canvas ends at the
- * edge of the monitor, the pointer can't go past, or even quite reach it.
+ * How close to the edge the pointer touches it, CSS px. Where the canvas ends at
+ * the edge of the monitor, the pointer stops on the last physical pixel, which
+ * is more than one CSS px wide while the browser is zoomed out. The rest allows
+ * for rounding.
  */
-export const EDGE_TOUCH_PX = 1;
+export const edgeTouchPx = (devicePixelRatio: number): number =>
+  Math.max(1, 1 / devicePixelRatio) + 0.1;
 
 /** From the slowest speed to `max`, as `t` goes from 0 to 1. */
 const ramp = (t: number, max: number) =>
   EDGE_PAN_MIN_SPEED + clamp(t, 0, 1) * (max - EDGE_PAN_MIN_SPEED);
 
 /** Speed for a pointer `past` px beyond an edge (negative: inside it). */
-function speedPast(past: number, held: number): number {
-  if (past < -EDGE_TOUCH_PX) return 0;
+function speedPast(past: number, held: number, touch: number): number {
+  if (past < -touch) return 0;
   return Math.max(
     ramp(past / EDGE_PAN_RAMP_PX, EDGE_PAN_MAX_SPEED),
     ramp(held / EDGE_PAN_HELD_MS, EDGE_PAN_HELD_SPEED),
@@ -38,15 +41,17 @@ function speedPast(past: number, held: number): number {
  * It rises with the distance past the edge, and with `held`, how long each axis
  * has been panning in ms. The pointer can't go past an edge where the monitor
  * ends, so there only `held` can speed it up. The faster of the two counts.
+ * `touch` is the `edgeTouchPx` of the screen.
  */
 export function edgePanVelocity(
   screen: Point,
   viewport: Viewport,
   held: Point = [0, 0],
+  touch: number = edgeTouchPx(1),
 ): Point {
   if (viewport.width <= 0 || viewport.height <= 0) return [0, 0];
   const axis = (at: number, extent: number, held: number) =>
-    speedPast(-at, held) - speedPast(at - extent, held);
+    speedPast(-at, held, touch) - speedPast(at - extent, held, touch);
   return [
     axis(screen[0], viewport.width, held[0]),
     axis(screen[1], viewport.height, held[1]),
