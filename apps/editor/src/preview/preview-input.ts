@@ -3,7 +3,7 @@
 // modes; it only moves the camera, with the main canvas's controls.
 
 import type { Point, Viewport } from "@cellwalker/geometry";
-import { isZoomed } from "@cellwalker/player";
+import { exceedsTapSlop, isZoomed } from "@cellwalker/player";
 import { normalizeWheel, wheelZoomFactor } from "../canvas/camera.js";
 
 /** The wheel has been still this long (ms): the camera is settled. */
@@ -26,15 +26,17 @@ export interface EditInputTarget {
   handleDragging(): boolean;
   /** Told when a drag starts and stops panning, for the cursor. */
   onPanning(panning: boolean): void;
+  /** One finger tapped the page, off the handles. */
+  onTap(): void;
 }
 
 /**
  * Connects panning and zooming on `surface` to `target`: the wheel pans, Ctrl+
  * wheel or a trackpad pinch zooms, and Space+drag or middle-drag pans, on a
  * handle too. On touch one finger pans, unless it starts on a handle, and two
- * pinch. While the browser itself is pinch-zoomed, touches and the wheel are
- * left to it, as when reading, so the author can always get back out. Returns a
- * function that undoes it.
+ * pinch; a tap is reported, as nothing else sees it. While the browser itself is
+ * pinch-zoomed, touches and the wheel are left to it, as when reading, so the
+ * author can always get back out. Returns a function that undoes it.
  *
  * Pointer-downs are caught on the way in and stopped if they pan, so that the
  * handles, below `surface`, never see them.
@@ -55,6 +57,8 @@ export function attachEditInput(
   updateTouchAction();
   /** The pointers panning or pinching, with their last client positions. */
   const pointers = new Map<number, Point>();
+  /** Where a finger landed, while it may still be a tap. */
+  let tapStart: Point | null = null;
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
 
   const local = ([x, y]: Point): Point => {
@@ -94,6 +98,8 @@ export function attachEditInput(
     event.stopPropagation();
     // A second finger makes a pinch; anything more is ignored.
     if (pointers.size > 0 && !(touch && pointers.size === 1)) return;
+    tapStart =
+      touch && pointers.size === 0 ? [event.clientX, event.clientY] : null;
     if (pointers.size === 0) target.onPanning(true);
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     surface.setPointerCapture(event.pointerId);
@@ -104,6 +110,12 @@ export function attachEditInput(
     const before = spread();
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     const after = spread();
+    if (
+      tapStart &&
+      exceedsTapSlop(event.clientX - tapStart[0], event.clientY - tapStart[1])
+    ) {
+      tapStart = null;
+    }
     // Zoom about the old midpoint, then follow it: the content under the
     // fingers stays under them.
     if (before.distance > 0 && after.distance > 0) {
@@ -118,8 +130,14 @@ export function attachEditInput(
   const onPointerEnd = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
     // With one finger left, it carries on as a pan.
-    if (pointers.size > 1) pointers.delete(event.pointerId);
-    else end();
+    if (pointers.size > 1) {
+      pointers.delete(event.pointerId);
+      return;
+    }
+    const tapped = tapStart !== null && event.type === "pointerup";
+    tapStart = null;
+    end();
+    if (tapped) target.onTap();
   };
 
   const onWheel = (event: WheelEvent) => {

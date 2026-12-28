@@ -472,6 +472,8 @@ export function PreviewOverlay({
       spaceHeld: () => space,
       handleDragging: () => editControl.current.dragging,
       onPanning: setPanning,
+      // The edit layer never sees a touch off the handles, which may pan.
+      onTap: () => setSelectedVertex(null),
     });
     return () => {
       stopSpace();
