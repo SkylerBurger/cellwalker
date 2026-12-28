@@ -6,7 +6,7 @@ import { CAN_UNDO, cellCount } from "./view-text.js";
 
 const WHY_NOT: Partial<Record<LeaveOutBlock, string>> = {
   spread: "split its spread first",
-  "last-view": "it is the only page in the walkthrough",
+  "last-view": "it is the only page the walkthrough can show",
 };
 
 /** The name of the button, with the reason if the page can't be left out. */

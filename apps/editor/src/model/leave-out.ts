@@ -4,7 +4,7 @@ import type { EditResult } from "./types.js";
 /**
  * Why a page can't be left out of the walkthrough: the CBZ has no such page (it
  * could not be added back), no view shows it, a view shows it in a spread, which
- * has to be split first, or the walkthrough would have no views left.
+ * has to be split first, or the walkthrough would have no view left to play.
  */
 export type LeaveOutBlock = "missing" | "unused" | "spread" | "last-view";
 
@@ -18,7 +18,12 @@ export function leaveOutBlock(
   const shownBy = doc.views.filter((v) => v.pages.includes(file));
   if (shownBy.length === 0) return "unused";
   if (shownBy.some((v) => v.pages.length > 1)) return "spread";
-  return shownBy.length === doc.views.length ? "last-view" : null;
+  // Readers skip a view with a page that the CBZ lacks.
+  const canPlay = doc.views.some(
+    (v) =>
+      !v.pages.includes(file) && v.pages.every((f) => pageOrder.includes(f)),
+  );
+  return canPlay ? null : "last-view";
 }
 
 /**

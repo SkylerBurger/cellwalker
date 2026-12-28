@@ -14,7 +14,7 @@ describe("the words for leaving a page out", () => {
       "Can’t leave out page 3: split its spread first",
     );
     expect(leaveOutLabel(page, "last-view")).toBe(
-      "Can’t leave out page 3: it is the only page in the walkthrough",
+      "Can’t leave out page 3: it is the only page the walkthrough can show",
     );
   });
 

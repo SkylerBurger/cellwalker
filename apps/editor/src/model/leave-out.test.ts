@@ -41,6 +41,14 @@ describe("leaveOutBlock", () => {
     expect(leaveOutBlock(once, order, "a")).toBe("last-view");
     expect(leaveOutBlock(twice, order, "a")).toBe("last-view");
   });
+
+  it("does not count views that can't play, as the comic lacks a page", () => {
+    const pages = ["a", "b", "gone"].map(narrow);
+    const single = makeDoc(pages, [view(["a"]), view(["gone"])]);
+    const spread = makeDoc(pages, [view(["a"]), view(["b", "gone"])]);
+    expect(leaveOutBlock(single, order, "a")).toBe("last-view");
+    expect(leaveOutBlock(spread, order, "a")).toBe("last-view");
+  });
 });
 
 describe("leavePageOut", () => {
