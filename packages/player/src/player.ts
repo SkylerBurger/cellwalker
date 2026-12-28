@@ -331,6 +331,21 @@ export class Player {
   }
 
   /**
+   * Puts the resting camera at `camera`, without the limits of `zoomAt` and
+   * `panBy`, for hosts with limits of their own. It is dropped like the
+   * reader's zoom: by a step change, a resize, `resetZoom` or
+   * `replaceWalkthrough`. Does nothing while a transition runs, or if `camera`
+   * is not finite with a positive zoom. Call `settleZoom` when the gesture ends.
+   */
+  setCamera(camera: Camera): void {
+    const { center, zoom } = camera;
+    if (!this.zoomView() || !isSize(zoom) || !center.every(Number.isFinite)) {
+      return;
+    }
+    this.placeCamera(camera);
+  }
+
+  /**
    * Maps a point, in CSS px from the canvas top-left, to view space of the
    * step shown, through the camera on screen (the zoomed one if zoomed). Null
    * while a transition runs or with nothing shown. The point is not checked
@@ -619,9 +634,13 @@ export class Player {
   }
 
   private setZoom(camera: Camera, fit: Camera): void {
+    this.placeCamera(camera.zoom === fit.zoom ? null : camera);
+  }
+
+  /** Shows `camera`, or the fit camera for null, and tells the host. */
+  private placeCamera(camera: Camera | null): void {
     const before = this.zoom;
-    const same = camera.zoom === fit.zoom;
-    this.zoomCamera = same ? null : camera;
+    this.zoomCamera = camera;
     this.needsDraw = true;
     const after = this.zoom;
     if (after !== before) this.queue.push({ type: "zoom", factor: after });

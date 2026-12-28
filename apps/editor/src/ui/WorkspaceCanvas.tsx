@@ -39,6 +39,7 @@ import {
   selectedVertexIndex,
 } from "../state/editor-store.js";
 import { modalIsOpen } from "./modal-state.js";
+import { listenForSpace } from "./space-key.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
 import { ToolOverlay } from "./ToolOverlay.js";
@@ -76,32 +77,6 @@ export function WorkspaceCanvas() {
   }
   return (
     <CanvasStage book={book} walkthrough={walkthrough} viewIndex={viewIndex} />
-  );
-}
-
-/**
- * Whether a space key press belongs to the canvas: it (or nothing) has focus,
- * or the mouse is over it and focus was only left behind by a click, e.g. on a
- * thumbnail or blank space in the side panel. Text fields and controls reached
- * by keyboard keep their space.
- */
-function spaceBelongsToCanvas(
-  target: EventTarget | null,
-  surface: Element,
-  focusedByKeyboard: boolean,
-) {
-  if (
-    target === surface ||
-    target === document.body ||
-    target === document.documentElement
-  ) {
-    return true;
-  }
-  return (
-    target instanceof HTMLElement &&
-    target.matches("button, [role=tabpanel]") &&
-    !focusedByKeyboard &&
-    surface.matches(":hover")
   );
 }
 
@@ -325,48 +300,15 @@ function CanvasStage({
     };
   }, []);
 
-  // Space turns a drag into a pan. Typing and buttons elsewhere keep space.
-  useEffect(() => {
-    // Noted as focus arrives: a key press makes the focused element match
-    // :focus-visible before its keydown event, even if a click focused it.
-    let focusedByKeyboard = false;
-    const onFocusIn = (event: FocusEvent) => {
-      focusedByKeyboard =
-        event.target instanceof Element &&
-        event.target.matches(":focus-visible");
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (modalIsOpen()) return; // A dialog is open: space belongs to it.
-      const surface = surfaceRef.current;
-      if (
-        !surface ||
-        !spaceBelongsToCanvas(event.target, surface, focusedByKeyboard)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      // Take focus from a clicked button, so releasing space can't press it.
-      surface.focus({ preventScroll: true });
-      setSpaceDown(true);
-    };
-    const release = () => setSpaceDown(false);
-    const onKeyUp = (event: globalThis.KeyboardEvent) => {
-      if (event.key === " ") release();
-    };
-    window.addEventListener("focusin", onFocusIn);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", release);
-    return () => {
-      window.removeEventListener("focusin", onFocusIn);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", release);
-    };
-  }, []);
+  // Space turns a drag into a pan. In a dialog, space belongs to the dialog.
+  useEffect(
+    () =>
+      listenForSpace(
+        () => (modalIsOpen() ? null : surfaceRef.current),
+        setSpaceDown,
+      ),
+    [],
+  );
 
   const tools = useCanvasTools({
     viewWidth: sceneWidth,

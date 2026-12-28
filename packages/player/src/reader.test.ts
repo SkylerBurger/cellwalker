@@ -1565,10 +1565,21 @@ describe("zoom", () => {
     expect(zoomEvents(h)).toEqual([2, 1]);
   });
 
+  it("puts the camera where it is told, past the reading limits", async () => {
+    const h = makeReader();
+    await open(h);
+    h.reader.setCamera({ center: [3, 3], zoom: 10 });
+    expect(h.reader.restingTransform()!.zoom).toBe(10);
+    expect(h.reader.restingTransform()!.viewToScreen([3, 3])).toEqual([
+      200, 400,
+    ]);
+  });
+
   it("does nothing without a book", () => {
     const h = makeReader();
     h.reader.zoomAt(1, 1, 2);
     h.reader.panBy(1, 1);
+    h.reader.setCamera({ center: [0, 0], zoom: 1 });
     h.reader.resetZoom();
     h.reader.settleZoom();
     expect(h.reader.zoom).toBe(1);

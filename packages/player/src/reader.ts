@@ -486,6 +486,11 @@ export class Reader {
     this.player?.panBy(dx, dy);
   }
 
+  /** As `Player.setCamera`. Does nothing with no player. */
+  setCamera(camera: Camera): void {
+    this.player?.setCamera(camera);
+  }
+
   /** Returns to the fit camera. */
   resetZoom(): void {
     this.player?.resetZoom();
