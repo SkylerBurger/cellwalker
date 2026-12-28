@@ -69,6 +69,9 @@ counting megabytes on the viewer's own splash works in a test, and is left for
 - Delete the cache **entry**, not the whole cache. Chrome kept the space of a
   deleted cache in use: three 20 MB shares took 61 MB. Deleting the entry frees it
   at once, and the file the viewer took stays readable.
+- If the app is closed during a share, its comic can be left behind. The worker
+  deletes leftovers over a minute old when the viewer starts or another comic is
+  shared. Each share has its own key, so two close together do not mix.
 
 The phone's available memory fell to 2.5 GB at its lowest, while the 3 GB comic
 was being received, and was back above 5 GB with the comic open.
@@ -83,7 +86,7 @@ was being received, and was back above 5 GB with the comic open.
 
 ### Bundle size
 
-The viewer went from 61.5 to 61.7 KB of its 62.0 KB budget. The worker script is
+The viewer went from 61.5 to 61.8 KB of its 62.0 KB budget. The worker script is
 not counted.
 
 ## Not tested

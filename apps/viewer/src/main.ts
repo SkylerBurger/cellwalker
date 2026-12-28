@@ -272,8 +272,9 @@ async function openWithSplash(file: File | Promise<File>): Promise<boolean> {
 }
 
 listenForLaunchedFiles((file) => openWithSplash(file));
-if (consumeShareLaunch()) {
-  openWithSplash(takeSharedComic()).catch((error: unknown) => {
+const sharedKey = consumeShareLaunch();
+if (sharedKey !== null) {
+  openWithSplash(takeSharedComic(sharedKey)).catch((error: unknown) => {
     console.error(error);
     showMessage(SHARE_ERROR_MESSAGE, "error");
   });
