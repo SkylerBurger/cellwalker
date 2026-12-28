@@ -33,6 +33,11 @@ export interface Preferences {
   badges: BadgePreferences;
   panels: PanelPreferences;
   panelWidths: PanelWidths;
+  /**
+   * Opacity of the mask around the cell while editing a shape in Preview, from
+   * 0 (see-through) to 1 (solid).
+   */
+  previewMaskOpacity: number;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -46,6 +51,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   },
   panels: { pages: true, side: true },
   panelWidths: { pages: null, side: null },
+  previewMaskOpacity: 1,
 };
 
 export const PREFERENCES_KEY = "cellwalker-editor:preferences";
@@ -84,6 +90,12 @@ function asWidth(value: unknown, panel: keyof PanelWidths): number | null {
     : null;
 }
 
+function asOpacity(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : fallback;
+}
+
 /**
  * Reads the stored string. Never throws: each field is checked on its own, so
  * one bad value does not lose the others.
@@ -118,6 +130,10 @@ export function parsePreferences(text: string | null): Preferences {
       pages: asWidth(widths.pages, "pages"),
       side: asWidth(widths.side, "side"),
     },
+    previewMaskOpacity: asOpacity(
+      asRecord(json).previewMaskOpacity,
+      DEFAULT_PREFERENCES.previewMaskOpacity,
+    ),
   };
 }
 
@@ -132,6 +148,8 @@ export interface PreferencesActions {
   updatePanels(changes: Partial<PanelPreferences>): void;
   /** Merges the given panel widths and saves. Null goes back to the default. */
   updatePanelWidths(changes: Partial<PanelWidths>): void;
+  /** Changes the mask opacity used while editing in Preview and saves. */
+  updatePreviewMaskOpacity(opacity: number): void;
 }
 
 export type PreferencesStore = StoreApi<Preferences & PreferencesActions>;
@@ -150,8 +168,14 @@ export function createPreferencesStore(
   return createStore<Preferences & PreferencesActions>()((set, get) => {
     /** Writes every preference: they share one key. */
     function save() {
-      const { theme, badges, panels, panelWidths } = get();
-      const all: Preferences = { theme, badges, panels, panelWidths };
+      const { theme, badges, panels, panelWidths, previewMaskOpacity } = get();
+      const all: Preferences = {
+        theme,
+        badges,
+        panels,
+        panelWidths,
+        previewMaskOpacity,
+      };
       try {
         storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
       } catch {
@@ -175,6 +199,10 @@ export function createPreferencesStore(
       },
       updatePanelWidths(changes) {
         set({ panelWidths: { ...get().panelWidths, ...changes } });
+        save();
+      },
+      updatePreviewMaskOpacity(previewMaskOpacity) {
+        set({ previewMaskOpacity });
         save();
       },
     };
