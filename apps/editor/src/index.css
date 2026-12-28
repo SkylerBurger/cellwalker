@@ -1444,6 +1444,25 @@ h1 {
   color: #fff;
 }
 
+/* Not positioned, so the handles can still sit above the buttons. */
+.preview-surface:focus {
+  outline: none;
+}
+
+.preview-surface[data-editing] {
+  touch-action: none;
+}
+
+.preview-surface[data-pan="ready"],
+.preview-surface[data-pan="ready"] * {
+  cursor: grab !important;
+}
+
+.preview-surface[data-pan="active"],
+.preview-surface[data-pan="active"] * {
+  cursor: grabbing !important;
+}
+
 .preview-stage {
   position: absolute;
   inset: 0;

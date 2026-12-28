@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Walkthrough } from "@cellwalker/format";
-import type { Viewport } from "@cellwalker/geometry";
+import type { Camera, Viewport } from "@cellwalker/geometry";
 import {
   attachInput,
   CanvasRenderer,
@@ -20,7 +20,13 @@ import {
   type PreviewSelection,
   type PreviewSource,
 } from "../preview/preview-book.js";
-import { cameraOf, constrainEditCamera } from "../preview/preview-camera.js";
+import {
+  cameraOf,
+  constrainEditCamera,
+  panEditCamera,
+  zoomEditCamera,
+} from "../preview/preview-camera.js";
+import { attachEditInput } from "../preview/preview-input.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { fullscreen } from "./fullscreen.js";
 import { FullscreenButton } from "./FullscreenButton.js";
@@ -29,6 +35,7 @@ import {
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
 import { isFullscreenKey } from "./shortcuts.js";
+import { listenForSpace } from "./space-key.js";
 
 /** Null without a 2D context: the reader then fails to load and says why. */
 function createRenderer(canvas: HTMLCanvasElement): CanvasRenderer | null {
@@ -60,7 +67,9 @@ export interface PreviewRequest {
  * goes to `onEdit`, which applies it to the editor and returns the editor's new
  * walkthrough (null if nothing was applied), and Preview shows it with the
  * camera where it was. Leaving edit mode returns to the cell's normal framing.
- * In edit mode a slider also fades the mask, to show the artwork around the cell.
+ * While editing, input moves
+ * only the camera, freely and with the canvas's controls: nothing changes cell.
+ * A slider also fades the mask, to show the artwork around the cell.
  */
 export function PreviewOverlay({
   request,
@@ -75,6 +84,8 @@ export function PreviewOverlay({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  // The page and the handles over it, without the buttons.
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const handlers = useRef({ onClose, onError, onEdit });
@@ -96,6 +107,8 @@ export function PreviewOverlay({
     cancel: () => {},
   });
   const [editing, setEditing] = useState(false);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [panning, setPanning] = useState(false);
   const [guided, setGuided] = useState(false);
   const [selection, setSelection] = useState<PreviewSelection | null>(null);
   // Null while the camera moves; handles are drawn only at rest.
@@ -229,7 +242,6 @@ export function PreviewOverlay({
     const observer = new ResizeObserver(applySize);
     observer.observe(stage);
     window.addEventListener("resize", applySize);
-    const detachInput = attachInput(stage, reader);
     // The editor's own F stands down here. On the window, as a click on the
     // page may leave focus outside the dialog.
     const onKeyDown = (event: KeyboardEvent) => {
@@ -258,7 +270,6 @@ export function PreviewOverlay({
       alive = false;
       readerRef.current = null;
       fadeMask.current = () => {};
-      detachInput();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", applySize);
       observer.disconnect();
@@ -266,7 +277,58 @@ export function PreviewOverlay({
     };
   }, [request]);
 
-  // After the effect above, which makes the renderer this one changes.
+  // After the effect above, which makes the reader this one drives. While
+  // editing, the reader's own input is off, so nothing can change the cell.
+  useEffect(() => {
+    const stage = stageRef.current;
+    const surface = surfaceRef.current;
+    const reader = readerRef.current;
+    if (!stage || !surface || !reader) return;
+    if (!editing) return attachInput(stage, reader);
+
+    const move = (
+      next: (
+        camera: Camera,
+        viewport: Viewport,
+        cell: PreviewEditTarget,
+      ) => Camera,
+    ) => {
+      const resting = reader.restingTransform();
+      const cell = editingTarget.current;
+      if (!resting || !cell) return;
+      const viewport = size.current;
+      reader.setCamera(next(cameraOf(resting, viewport), viewport, cell));
+    };
+    let space = false;
+    const stopSpace = listenForSpace(
+      () => surface,
+      (down) => {
+        space = down;
+        setSpaceDown(down);
+      },
+    );
+    const detach = attachEditInput(surface, {
+      panBy: (dx, dy) =>
+        move((camera, viewport, cell) =>
+          panEditCamera(camera, viewport, cell, dx, dy),
+        ),
+      zoomAt: (point, factor) =>
+        move((camera, viewport, cell) =>
+          zoomEditCamera(camera, viewport, cell, factor, point),
+        ),
+      settle: () => reader.settleZoom(),
+      spaceHeld: () => space,
+      handleDragging: () => editControl.current.dragging,
+      onPanning: setPanning,
+    });
+    return () => {
+      stopSpace();
+      detach();
+      setSpaceDown(false);
+    };
+  }, [editing, request]);
+
+  // Likewise: it changes the renderer made there.
   useEffect(() => {
     fadeMask.current(editing ? maskOpacity : 1);
   }, [editing, maskOpacity]);
@@ -299,32 +361,42 @@ export function PreviewOverlay({
       // Closed natively while still mounted: close through the parent.
       onClose={close}
     >
-      <div ref={stageRef} className="preview-stage">
-        <canvas ref={canvasRef} className="preview-canvas" />
+      <div
+        ref={surfaceRef}
+        className="preview-surface"
+        data-editing={editing || undefined}
+        data-pan={panning ? "active" : spaceDown ? "ready" : undefined}
+        tabIndex={-1}
+      >
+        <div ref={stageRef} className="preview-stage">
+          <canvas ref={canvasRef} className="preview-canvas" />
+        </div>
+        {target && transform && (
+          <PreviewEditLayer
+            key={`${target.viewIndex}:${target.cellIndex}`}
+            target={target}
+            doc={shownDoc}
+            transform={transform}
+            controlRef={editControl}
+            onCommit={(result) => {
+              const next = handlers.current.onEdit(result);
+              const reader = readerRef.current;
+              if (!next || next === shown.current || !reader) return;
+              const after = previewEditTarget(request.source, next, selection);
+              if (!after) return;
+              shown.current = next;
+              // The edit reframes the cell; put the camera back where it was.
+              const camera = cameraOf(transform, size.current);
+              reader.replaceWalkthrough(next, after.stepIndex);
+              reader.setCamera(
+                constrainEditCamera(camera, size.current, after),
+              );
+              reader.settleZoom();
+              setShownDoc(next);
+            }}
+          />
+        )}
       </div>
-      {target && transform && (
-        <PreviewEditLayer
-          key={`${target.viewIndex}:${target.cellIndex}`}
-          target={target}
-          doc={shownDoc}
-          transform={transform}
-          controlRef={editControl}
-          onCommit={(result) => {
-            const next = handlers.current.onEdit(result);
-            const reader = readerRef.current;
-            if (!next || next === shown.current || !reader) return;
-            const after = previewEditTarget(request.source, next, selection);
-            if (!after) return;
-            shown.current = next;
-            // The edit reframes the cell; put the camera back where it was.
-            const camera = cameraOf(transform, size.current);
-            reader.replaceWalkthrough(next, after.stepIndex);
-            reader.setCamera(constrainEditCamera(camera, size.current, after));
-            reader.settleZoom();
-            setShownDoc(next);
-          }}
-        />
-      )}
       <div className="preview-actions">
         {editing && (
           <label className="preview-mask">

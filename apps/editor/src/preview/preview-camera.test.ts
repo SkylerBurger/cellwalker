@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Shape } from "@cellwalker/format";
 import { fitBounds, screenToView, viewToScreen } from "@cellwalker/geometry";
 import { MIN_VISIBLE_PX } from "../canvas/camera.js";
-import { cameraOf, constrainEditCamera } from "./preview-camera.js";
+import {
+  cameraOf,
+  constrainEditCamera,
+  panEditCamera,
+  zoomEditCamera,
+} from "./preview-camera.js";
 
 const viewport = { width: 1000, height: 500 };
 // The player's padding: 4% of the shorter side, on both sides.
@@ -69,5 +74,27 @@ describe("constrainEditCamera", () => {
     const [, bottom] = viewToScreen(camera, viewport, [0, 1]);
     expect(left).toBeCloseTo(viewport.width - MIN_VISIBLE_PX, 6);
     expect(bottom).toBeCloseTo(MIN_VISIBLE_PX, 6);
+  });
+});
+
+describe("panEditCamera and zoomEditCamera", () => {
+  const camera = { center: [0.35, 0.5] as [number, number], zoom: 1000 };
+
+  it("pans by screen pixels", () => {
+    const { center, zoom } = panEditCamera(camera, viewport, cell, 100, -50);
+    expect(center[0]).toBeCloseTo(0.25, 9);
+    expect(center[1]).toBeCloseTo(0.55, 9);
+    expect(zoom).toBe(1000);
+  });
+
+  it("keeps the point under the pointer there, even at the limit", () => {
+    const at: [number, number] = [620, 180];
+    const before = screenToView(camera, viewport, at);
+    for (const factor of [1.5, 0.8, 1e-3]) {
+      const next = zoomEditCamera(camera, viewport, cell, factor, at);
+      const after = screenToView(next, viewport, at);
+      expect(after[0]).toBeCloseTo(before[0], 9);
+      expect(after[1]).toBeCloseTo(before[1], 9);
+    }
   });
 });
