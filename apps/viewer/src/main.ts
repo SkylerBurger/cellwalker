@@ -7,7 +7,7 @@ import {
 } from "@cellwalker/player";
 import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { consumeLaunchParam } from "./launch-param.js";
-import { listenForLaunchedFiles } from "./launch-queue.js";
+import { listenForLaunches } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { setUpPageJump } from "./page-jump.js";
 import { createPositionSaver } from "./position-saver.js";
@@ -268,28 +268,39 @@ async function openWithSplash(file: File | Promise<File>): Promise<boolean> {
   pageJump.close();
   showLoading();
   try {
-    return await open(await file);
+    return await open(file);
   } finally {
     if (--pendingOpens === 0 && !awaitingPage) hideLoading();
   }
 }
 
-listenForLaunchedFiles((file) => openWithSplash(file));
-
 /** Opens a comic that has to be fetched first, with a message if it can't be. */
-function openFetched(file: Promise<File>, errorMessage: string): void {
-  openWithSplash(file).catch((error: unknown) => {
+async function openFetched(
+  file: Promise<File>,
+  errorMessage: string,
+): Promise<void> {
+  try {
+    await openWithSplash(file);
+  } catch (error) {
     console.error(error);
     showMessage(errorMessage, "error");
-  });
+  }
 }
-const openSample = (): void =>
-  openFetched(fetchSampleComic(), SAMPLE_ERROR_MESSAGE);
 
+let openingSample = false;
+/** Once at a time: a link that starts the installed app asks for it twice. */
+async function openSample(): Promise<void> {
+  if (openingSample) return;
+  openingSample = true;
+  await openFetched(fetchSampleComic(), SAMPLE_ERROR_MESSAGE);
+  openingSample = false;
+}
+
+listenForLaunches(openWithSplash, openSample);
 const sharedKey = consumeLaunchParam("share");
 if (sharedKey !== null)
-  openFetched(takeSharedComic(sharedKey), SHARE_ERROR_MESSAGE);
-if (consumeLaunchParam("sample") !== null) openSample();
+  void openFetched(takeSharedComic(sharedKey), SHARE_ERROR_MESSAGE);
+if (consumeLaunchParam("sample") !== null) void openSample();
 
 function resize(): void {
   reader.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);

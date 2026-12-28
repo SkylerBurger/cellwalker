@@ -30,17 +30,28 @@ export interface BookOpenerDeps<B extends OpenableBook> {
  * that is still in progress, and the book it replaces is closed once the new
  * one is showing. An open only supersedes older ones once it has a book and
  * starts loading it: a newer file that fails to open changes nothing.
+ *
+ * A file still being fetched can be passed as a promise. Its place in the order
+ * is when it was asked for, not when it arrives. Rejects if the promise does,
+ * unless a newer open has started: then nobody is waiting for this one.
  */
 export function createBookOpener<B extends OpenableBook>(
   deps: BookOpenerDeps<B>,
-): (file: File) => Promise<boolean> {
+): (file: File | Promise<File>) => Promise<boolean> {
   let current: B | null = null;
   let requests = 0;
   /** The newest request that reached the load phase. */
   let loading = 0;
 
-  return async (file) => {
+  return async (source) => {
     const request = ++requests;
+    let file: File;
+    try {
+      file = await source;
+    } catch (error) {
+      if (request === requests) throw error;
+      return false;
+    }
     let book: B;
     try {
       book = await deps.openCbz(file);
