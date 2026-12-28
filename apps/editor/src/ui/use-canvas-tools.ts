@@ -24,6 +24,7 @@ import { DRAG_THRESHOLD_PX } from "./drag-threshold.js";
 import { setGestureActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 import { listenForShift } from "./shift-key.js";
+import { useEdgePan } from "./use-edge-pan.js";
 
 export interface CanvasToolsInput {
   /** Total view width W. */
@@ -33,6 +34,8 @@ export interface CanvasToolsInput {
   getViewport: () => Viewport;
   /** Client coordinates to canvas-surface screen coordinates. */
   screenPoint: (clientX: number, clientY: number) => Point;
+  /** Pans by screen px; false if the pan limits kept the camera in place. */
+  panBy: (dx: number, dy: number) => boolean;
 }
 
 export interface CanvasTools {
@@ -61,6 +64,10 @@ export interface CanvasTools {
 interface Gesture {
   id: number;
   start: Point;
+  /** Where the press was, screen px. */
+  pressed: Point;
+  /** The pointer has moved far enough to be a drag, not a click. */
+  moved: boolean;
   /** The view the drag began in. */
   view: number;
   /** The latest pointer position, screen px: panning mid-drag moves the view under it. */
@@ -79,6 +86,9 @@ function moveCorner(
   { cameraRef, getViewport }: CanvasToolsInput,
 ): Point {
   g.screen = screen;
+  g.moved ||=
+    Math.hypot(screen[0] - g.pressed[0], screen[1] - g.pressed[1]) >=
+    DRAG_THRESHOLD_PX;
   // Shift may have been released where the keyup could not be seen.
   if (!shiftKey) g.lock = null;
   if (g.lock) g.lock = moveLock(g.lock, screen, DRAG_THRESHOLD_PX);
@@ -155,6 +165,8 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
       gesture.current = {
         id: event.pointerId,
         start,
+        pressed: screen,
+        moved: false,
         view: editorStore.getState().selectedView,
         screen,
         corner: start,
@@ -207,6 +219,25 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     [cancel],
   );
 
+  const edgePointer = () => {
+    const g = gesture.current;
+    const { tool, selectedView } = editorStore.getState();
+    return g?.moved && tool === "box" && selectedView === g.view
+      ? g.screen
+      : null;
+  };
+  const follow = () => {
+    const g = gesture.current;
+    if (!g) return;
+    const corner = moveCorner(g, g.screen, g.lock !== null, latest.current);
+    setDraft(draftRect(g.start, corner, latest.current.viewWidth));
+  };
+  const updateEdgePan = useEdgePan(
+    [{ edgePointer, follow, delay: 0 }, select.edgePan],
+    input.getViewport,
+    input.panBy,
+  );
+
   // Each gesture starts only under its own tool; moves and releases go to
   // both, so a drag outlives a tool switch and then ends without an edit.
   return {
@@ -227,6 +258,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
       onPointerMove(event);
       select.onPointerMove(event);
       polygon.onPointerMove(event);
+      updateEdgePan();
     },
     onPointerUp(event) {
       onPointerUp(event);
