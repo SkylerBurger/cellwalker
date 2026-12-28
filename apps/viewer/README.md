@@ -17,6 +17,7 @@ The service worker is disabled in dev. To test offline and install behavior, bui
 - **File picker**: choose a `.cbz` file.
 - **Drag and drop**: drop a `.cbz` onto the window.
 - **Open with**: once the app is installed, the OS can open `.cbz` files with it (`file_handlers` plus `launchQueue`). This works in desktop Chromium only.
+- **Share menu**: once the app is installed from Chrome on Android, share a `.cbz` to it from another app (`share_target` plus `public/share-target.js` in the service worker). See [the spike](../../docs/share-target-spike.md).
 
 While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode. A toggle switches between the two, and a readout shows the current page, in both modes.
 
@@ -48,7 +49,7 @@ The dialog's markup is in `index.html`, which does not count toward the bundle b
 
 ## Offline and installing
 
-The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the first visit it works offline: the service worker precaches the app shell only, never your comics. The manifest uses a relative `start_url` and `scope`, so hosting under a sub-path only needs Vite's `base` set. Install it from the browser's install prompt or menu.
+The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the first visit it works offline: the service worker precaches the app shell only, never your comics. (A comic from the Share menu is stored just until the viewer has taken it.) The manifest uses a relative `start_url` and `scope`, so hosting under a sub-path only needs Vite's `base` set. Install it from the browser's install prompt or menu.
 
 ## Icons
 
@@ -69,7 +70,7 @@ The build ships two notices. Deploy both with the app.
 
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 62 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 60 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 62 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 62 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 
