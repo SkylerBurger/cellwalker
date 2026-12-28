@@ -83,7 +83,7 @@ A small script in `index.html` sets the saved theme before the first paint, so t
 
 In guided mode, on a polygon or box cell, the **Edit shape** toggle lets you adjust the cell while you see it as the reader will. It is off every time Preview opens.
 
-- **Polygons:** drag a vertex. **Boxes:** drag any of the 8 handles to resize. The clamping, minimum size and no-flip rules are the same as on the canvas, and a polygon vertex still can't cross the outline. Full-page cells have no handles.
+- **Polygons:** drag a vertex. Hold Shift to move it only horizontally or vertically from where it is, as on the canvas. **Boxes:** drag any of the 8 handles to resize. The clamping, minimum size and no-flip rules are the same as on the canvas, and a polygon vertex still can't cross the outline. Full-page cells have no handles.
 - **Each drag is one edit**, applied when you release the pointer, so it is one undo step. Preview then jumps to the cell's new framing without animating.
 - Handles are hidden while the camera moves and return when it settles.
 - While editing, the toggle reads **Done** and **Close** is hidden, so you can't close Preview by accident. Esc cancels a drag in progress; otherwise it leaves edit mode; otherwise it closes Preview.

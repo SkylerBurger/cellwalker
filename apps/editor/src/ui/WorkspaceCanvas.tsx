@@ -478,7 +478,7 @@ function CanvasStage({
           data-pointer-used={pointerUsed || undefined}
           tabIndex={0}
           role="group"
-          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing to move only horizontally or vertically."
+          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing, or dragging a polygon point, to move only horizontally or vertically."
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
