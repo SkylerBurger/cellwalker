@@ -1,6 +1,7 @@
 // Finds and reads the comics in a folder, one timed phase at a time, so that
 // the times show which kind of work is slow.
 import { openCbz, type Cbz } from "@cellwalker/cbz";
+import { CountedFile } from "./counted-file.ts";
 
 export interface FoundFile {
   /** Path inside the picked folder, with "/" between folders. */
@@ -47,15 +48,27 @@ export interface ScanResult {
   changes?: Changes;
   failures: Failure[];
   phases: PhaseTime[];
+  /** Reads sent to the files, for ZIP directories and for covers. */
+  reads: { directory: number; cover: number };
+}
+
+interface Book {
+  cbz: Cbz;
+  comic: Comic;
+  source: CountedFile;
 }
 
 export interface ScanOptions {
   /** How many files are worked on at once. */
   concurrency: number;
+  /** Fetch the ZIP directory in one read, and each cover in one read. */
+  combineReads: boolean;
   onProgress?(phase: string, done: number, total: number): void;
 }
 
 const COVER_WIDTH = 240;
+/** Room for a cover's ZIP header and file name, ahead of its bytes. */
+const HEADER_ROOM = 4096;
 /** Full-size covers held in memory at once, between reading and shrinking. */
 const COVER_BATCH = 50;
 
@@ -229,8 +242,13 @@ export async function readComics(
     "read ZIP directory",
     toRead,
     ({ path }) => path,
-    async ({ path, file }): Promise<{ cbz: Cbz; comic: Comic }> => {
-      const cbz = await openCbz(file);
+    async ({ path, file }): Promise<Book> => {
+      const source = new CountedFile(file, options.combineReads);
+      const cbz = await openCbz(source as unknown as Blob).finally(() => {
+        result.reads.directory += source.reads;
+        source.reads = 0;
+        source.release();
+      });
       if (cbz.pages.length === 0) {
         await cbz.close();
         throw new Error("No pages");
@@ -244,7 +262,7 @@ export async function readComics(
         walkthrough: cbz.hasWalkthrough(),
         fingerprint: await cbz.fingerprint(),
       };
-      return { cbz, comic };
+      return { cbz, comic, source };
     },
     result,
     options,
@@ -255,7 +273,7 @@ export async function readComics(
   const savedCovers = new Map(
     saved.map(({ fingerprint, cover }) => [fingerprint, cover]),
   );
-  const uncovered: typeof books = [];
+  const uncovered: Book[] = [];
   for (const book of books) {
     book.comic.cover = savedCovers.get(book.comic.fingerprint);
     if (book.comic.cover) await book.cbz.close();
@@ -272,7 +290,7 @@ export async function readComics(
 
 /** Reads and shrinks the covers of one batch of open books, and closes them. */
 async function readCovers(
-  books: readonly { cbz: Cbz; comic: Comic }[],
+  books: readonly Book[],
   result: ScanResult,
   options: ScanOptions,
 ): Promise<void> {
@@ -280,10 +298,14 @@ async function readCovers(
     "read cover page",
     books,
     ({ comic }) => comic.path,
-    async ({ cbz, comic }) => {
+    async ({ cbz, comic, source }) => {
+      const cover = cbz.pages[0]!;
+      source.readAhead = cover.uncompressedSize + HEADER_ROOM;
       try {
-        return { comic, page: await cbz.readPage(cbz.pages[0]!) };
+        return { comic, page: await cbz.readPage(cover) };
       } finally {
+        result.reads.cover += source.reads;
+        source.release();
         await cbz.close();
       }
     },

@@ -30,6 +30,8 @@ const byId = <T extends HTMLElement>(id: string): T =>
 
 const pickButton = byId<HTMLButtonElement>("pick");
 const againButton = byId<HTMLButtonElement>("again");
+const compareButton = byId<HTMLButtonElement>("compare");
+const combineBox = byId<HTMLInputElement>("combine");
 const forgetButton = byId<HTMLButtonElement>("forget");
 const fallbackInput = byId<HTMLInputElement>("fallback");
 const concurrencySelect = byId<HTMLSelectElement>("concurrency");
@@ -90,14 +92,23 @@ function showComics(comics: Comic[]): void {
   );
 }
 
+const emptyResult = (): ScanResult => ({
+  comics: [],
+  failures: [],
+  phases: [],
+  reads: { directory: 0, cover: 0 },
+});
+
 async function scan(
   method: string,
   list: (result: ScanResult) => Promise<FoundFile[]>,
 ): Promise<void> {
   pickButton.disabled = fallbackInput.disabled = true;
   againButton.disabled = forgetButton.disabled = true;
+  compareButton.disabled = true;
   copyButton.hidden = true;
-  const result: ScanResult = { comics: [], failures: [], phases: [] };
+  const result = emptyResult();
+  const combineReads = combineBox.checked;
   const concurrency = Number(concurrencySelect.value);
   try {
     status.textContent = "Listing files…";
@@ -108,6 +119,7 @@ async function scan(
 
     await readComics(files, await loadComics(), result, {
       concurrency,
+      combineReads,
       onProgress(phase, done, total) {
         status.textContent = `${phase}: ${done} of ${total}`;
       },
@@ -124,6 +136,8 @@ async function scan(
     const summary = {
       method,
       concurrency,
+      combineReads,
+      reads: result.reads,
       userAgent: navigator.userAgent,
       installed: matchMedia("(display-mode: standalone)").matches,
       accessOnLoad,
@@ -160,7 +174,84 @@ async function scan(
   } finally {
     pickButton.disabled = !canPick;
     fallbackInput.disabled = forgetButton.disabled = false;
-    againButton.disabled = !savedHandle;
+    againButton.disabled = compareButton.disabled = !savedHandle;
+  }
+}
+
+/** Separate and combined reads, in an order that evens out file caching. */
+const COMPARE_RUNS = [
+  { combineReads: false, concurrency: 4 },
+  { combineReads: true, concurrency: 4 },
+  { combineReads: true, concurrency: 4 },
+  { combineReads: false, concurrency: 4 },
+  { combineReads: true, concurrency: 8 },
+  { combineReads: true, concurrency: 16 },
+];
+const COMPARE_COMICS = 100;
+
+/** Reads the same comics in full several times. Saves nothing. */
+async function compare(handle: FileSystemDirectoryHandle): Promise<void> {
+  const buttons = [pickButton, againButton, compareButton, forgetButton];
+  for (const button of [...buttons, fallbackInput]) button.disabled = true;
+  copyButton.hidden = true;
+  // Keeps the screen on: a phone slows down pages it cannot show.
+  const lock = await navigator.wakeLock?.request("screen").catch(() => null);
+  try {
+    status.textContent = "Listing files…";
+    const all = (await listFromHandle(handle, []))
+      .filter(({ path }) => !path.startsWith("Broken/"))
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+    const step = Math.max(1, all.length / COMPARE_COMICS);
+    const files = Array.from(
+      { length: Math.min(COMPARE_COMICS, all.length) },
+      (_, index) => all[Math.floor(index * step)]!,
+    );
+    const runs = [];
+    for (const [index, run] of COMPARE_RUNS.entries()) {
+      const result = emptyResult();
+      const start = performance.now();
+      await readComics(files, [], result, {
+        ...run,
+        onProgress(phase, done, total) {
+          status.textContent =
+            `Run ${index + 1} of ${COMPARE_RUNS.length}, ` +
+            `${phase}: ${done} of ${total}`;
+        },
+      });
+      runs.push({
+        ...run,
+        covers: result.comics.filter(({ cover }) => cover).length,
+        failures: result.failures.length,
+        reads: result.reads,
+        total: Math.round(performance.now() - start),
+        ...Object.fromEntries(
+          result.phases.map(({ phase, ms }) => [phase, Math.round(ms)]),
+        ),
+      });
+    }
+    const installed = matchMedia("(display-mode: standalone)").matches;
+    const { userAgent } = navigator;
+    report = JSON.stringify(
+      { compare: files.length, userAgent, installed, accessOnLoad, runs },
+      null,
+      1,
+    );
+    copyButton.hidden = false;
+    status.textContent =
+      "Done: " +
+      runs
+        .map(
+          ({ combineReads, concurrency, total }) =>
+            `${combineReads ? "combined" : "separate"} x${concurrency} ` +
+            `${(total / 1000).toFixed(1)} s`,
+        )
+        .join(", ") +
+      ".";
+  } catch (error) {
+    status.textContent = `Failed: ${String(error)}`;
+  } finally {
+    await lock?.release();
+    for (const button of [...buttons, fallbackInput]) button.disabled = false;
   }
 }
 
@@ -180,7 +271,7 @@ async function restore(): Promise<void> {
   const ms = performance.now() - start;
   savedHandle = await loadHandle();
   if (savedHandle) accessOnLoad = await savedHandle.queryPermission();
-  againButton.disabled = !savedHandle;
+  againButton.disabled = compareButton.disabled = !savedHandle;
   if (comics.length === 0 && !savedHandle) return;
   status.textContent =
     `Showed ${comics.length} saved comics in ${ms.toFixed(0)} ms. ` +
@@ -203,16 +294,22 @@ pickButton.addEventListener("click", async () => {
   }
 });
 
-againButton.addEventListener("click", async () => {
+/** Runs `work` on the saved folder, asking for access first if needed. */
+async function withSavedFolder(
+  work: (handle: FileSystemDirectoryHandle) => Promise<void>,
+): Promise<void> {
   if (!savedHandle) return;
   try {
     const access = await savedHandle.requestPermission();
-    if (access === "granted") await scanHandle(savedHandle);
+    if (access === "granted") await work(savedHandle);
     else status.textContent = `Folder access: ${access}.`;
   } catch (error) {
     status.textContent = `Could not ask for access: ${String(error)}`;
   }
-});
+}
+
+againButton.addEventListener("click", () => withSavedFolder(scanHandle));
+compareButton.addEventListener("click", () => withSavedFolder(compare));
 
 forgetButton.addEventListener("click", async () => {
   await forgetEverything();
@@ -233,4 +330,4 @@ copyButton.addEventListener("click", async () => {
 await restore();
 
 // Lets an automated check scan a folder without the browser's own dialog.
-Object.assign(window, { spike: { scanHandle, report: () => report } });
+Object.assign(window, { spike: { scanHandle, compare, report: () => report } });
