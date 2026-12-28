@@ -20,5 +20,9 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: { globals: globals.browser },
   },
+  {
+    files: ["apps/viewer/public/*.js"],
+    languageOptions: { globals: globals.serviceworker },
+  },
   eslintConfigPrettier,
 );

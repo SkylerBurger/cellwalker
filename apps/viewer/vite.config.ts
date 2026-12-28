@@ -90,6 +90,9 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ["**/*.{html,js,css,svg,png,ico,webmanifest}"],
         navigateFallback: "index.html",
+        // Receives comics from the Share menu (`share_target` above).
+        importScripts: ["share-target.js"],
+        globIgnores: ["share-target.js"],
       },
       devOptions: { enabled: false },
     }),

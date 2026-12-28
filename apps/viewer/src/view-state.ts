@@ -57,4 +57,5 @@ export function fallbackNotice(fallback: ReaderFallback | null): string | null {
 }
 
 export const PAGE_ERROR_MESSAGE = "A page could not be shown and was skipped.";
+export const SHARE_ERROR_MESSAGE = "The shared comic could not be received.";
 export const EMPTY_BOOK_MESSAGE = "Nothing in this book can be shown.";
