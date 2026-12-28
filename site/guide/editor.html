@@ -95,6 +95,18 @@
       <p>
         The buttons at both ends of the header hide and show the side panels.
       </p>
+      <figure>
+        <img
+          src="media/editor-overview.webp"
+          width="1400"
+          height="876"
+          loading="lazy"
+          alt="The editor with a comic page open. Two page thumbnails are on the left, the page with six numbered cells is in the middle, and the list of cells is on the right."
+        />
+        <figcaption>
+          Pages on the left, the canvas in the middle, cells on the right
+        </figcaption>
+      </figure>
       <h3 id="go-to">Go to a page</h3>
       <p>
         Press <kbd>PageUp</kbd> and <kbd>PageDown</kbd> to go through the views.
@@ -141,6 +153,23 @@
         <li><strong>Take back a point:</strong> press <kbd>Backspace</kbd>.</li>
         <li><strong>Give up on the shape:</strong> press <kbd>Esc</kbd>.</li>
       </ul>
+      <figure>
+        <video
+          src="media/draw-cells.mp4"
+          poster="media/draw-cells-poster.webp"
+          width="944"
+          height="750"
+          controls
+          muted
+          playsinline
+          preload="none"
+          aria-label="Clip: drawing two boxes and a polygon"
+        ></video>
+        <figcaption>
+          Drawing two boxes, then a polygon around an L-shaped panel (14
+          seconds, no sound)
+        </figcaption>
+      </figure>
       <h2 id="order">Order cells</h2>
       <p>
         Cells play in the order of the <strong>Cells</strong> tab, and new ones
@@ -177,6 +206,17 @@
           point selected.
         </li>
       </ul>
+      <figure class="narrow">
+        <img
+          src="media/editor-polygon.webp"
+          width="480"
+          height="450"
+          loading="lazy"
+          alt="A selected L-shaped polygon, with a round handle on each of its six points."
+        />
+        <figcaption>A selected polygon. Drag any of the points.</figcaption>
+      </figure>
+
       <p>
         Made a mistake? Undo is <kbd>Ctrl</kbd>+<kbd>Z</kbd>, or
         <kbd>⌘</kbd>+<kbd>Z</kbd> on a Mac.
@@ -210,6 +250,16 @@
         If a change to pairs or direction would remove cells, for example cells
         that cross the middle of a spread, the editor asks first.
       </p>
+      <figure>
+        <img
+          src="media/editor-spread.webp"
+          width="1400"
+          height="876"
+          loading="lazy"
+          alt="Two pages side by side as one view. The View tab shows both pages, a Split spread button and the playback settings."
+        />
+        <figcaption>Two pages paired, with the View tab open</figcaption>
+      </figure>
       <h2 id="settings">Playback settings</h2>
       <ul>
         <li><strong>Background:</strong> the color around the cell.</li>
@@ -259,6 +309,23 @@
         Clicks, taps and arrow keys don’t change cells until you choose
         <strong>Done</strong>.
       </p>
+      <figure>
+        <video
+          src="media/edit-shape.mp4"
+          poster="media/edit-shape-poster.webp"
+          width="1100"
+          height="750"
+          controls
+          muted
+          playsinline
+          preload="none"
+          aria-label="Clip: fixing a polygon in Preview"
+        ></video>
+        <figcaption>
+          Fading the mask and moving a misplaced corner back (10 seconds, no
+          sound)
+        </figcaption>
+      </figure>
       <h2 id="save">Save</h2>
       <p>
         <strong>Save</strong> puts the walkthrough inside the CBZ. Your page
@@ -426,7 +493,10 @@
       Something missing or wrong?
       <a href="https://github.com/SkylerBurger/cellwalker/issues"
         >Open an issue</a
-      >.
+      >. The pictures show &ldquo;The Fable of Daedalus &amp; Icarus&rdquo; (<a
+        href="../viewer/sample-credits.txt"
+        >credits and copyright</a
+      >).
     </footer>
   </body>
 </html>
