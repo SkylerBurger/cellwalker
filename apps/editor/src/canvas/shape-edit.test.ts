@@ -321,7 +321,18 @@ describe("removeVertex", () => {
       [1, 0],
       [0.5, 1],
     ];
-    expect(removeVertex(flat, 3)).toEqual({ refused: "crosses" });
+    expect(removeVertex(flat, 3)).toEqual({ refused: "flat" });
+  });
+  it("sees that a slanted outline is flat, despite rounding", () => {
+    const corner: Point = [0.9, 0.05];
+    for (let i = 1; i < 50; i++) {
+      const a: Point = [0.1, 0.13];
+      const b: Point = [0.1 + i / 97, 0.83];
+      const spot = nearestOnOutline([a, b, corner], [0.1, 0.4], 1, 0)!;
+      expect(spot.index).toBe(1);
+      const points = insertVertex([a, b, corner], spot.index, spot.point);
+      expect(removeVertex(points, 3)).toEqual({ refused: "flat" });
+    }
   });
   it("skips the check on a polygon that already crosses itself", () => {
     const crossed: Point[] = [

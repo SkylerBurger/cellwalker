@@ -5,6 +5,7 @@ import { selectedVertexIndex, type EditorStore } from "./editor-store.js";
 
 const REFUSED: Record<VertexRefusal, string> = {
   "too-few": "A polygon needs at least 3 points.",
+  flat: "Without this point, the polygon would be flat.",
   crosses: "Without this point, the outline would cross itself.",
 };
 

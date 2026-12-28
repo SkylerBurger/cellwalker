@@ -153,12 +153,18 @@ export function moveVertex(
 }
 
 /** Why a vertex can't be removed. */
-export type VertexRefusal = "too-few" | "crosses";
+export type VertexRefusal = "too-few" | "flat" | "crosses";
+
+/**
+ * A polygon with less area than this (view units, about a thousandth of a
+ * screen pixel) is a line. Points on a slanted line rarely give exactly 0.
+ */
+const FLAT_AREA = 1e-9;
 
 /**
  * Removes one vertex, or says why it can't be: a polygon keeps at least 3, and
- * joining the neighbors must not make it cross itself (or go flat). A polygon
- * that was already not simple skips that check, so it can be repaired.
+ * joining the neighbors must not make it flat or cross itself. A polygon that
+ * was already not simple skips those checks, so it can be repaired.
  */
 export function removeVertex(
   points: readonly Point[],
@@ -166,8 +172,9 @@ export function removeVertex(
 ): { points: Point[] } | { refused: VertexRefusal } {
   if (points.length <= 3) return { refused: "too-few" };
   const result = points.filter((_, i) => i !== index);
-  if (isSimplePolygon(points) && !isSimplePolygon(result)) {
-    return { refused: "crosses" };
+  if (isSimplePolygon(points)) {
+    if (polygonArea(result) < FLAT_AREA) return { refused: "flat" };
+    if (!isSimplePolygon(result)) return { refused: "crosses" };
   }
   return { points: result };
 }

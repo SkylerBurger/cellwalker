@@ -94,6 +94,13 @@ describe("deleteSelectedVertex", () => {
     expect(store.getState().toast).toBeNull();
   });
 
+  it("refuses a removal that leaves only a line", async () => {
+    const { store, points } = await openedStore([A, [0.5, 0], B, C], 3);
+    expect(deleteSelectedVertex(store)).toBe(true);
+    expect(points()).toHaveLength(4);
+    expect(store.getState().toast?.text).toMatch(/flat/);
+  });
+
   it("leaves the key to the cell when no vertex is selected", async () => {
     const { store, points } = await openedStore([A, B, C, D], null);
     expect(deleteSelectedVertex(store)).toBe(false);

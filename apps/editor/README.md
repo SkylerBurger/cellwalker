@@ -81,7 +81,7 @@ With the select tool, select a polygon on the canvas to see its vertices. Drag o
 
 - **Add:** hold Alt (Option on a Mac) and move the pointer along the outline. A point slides along it. Click to add a vertex there, or press and drag to add and move it in one go. Close to a vertex no point shows, since a press there grabs the vertex: zoom in to add one nearby.
 - **Remove:** click a vertex to select it, then press Delete or Backspace. The vertex before it is selected next, so you can keep pressing. Esc drops the vertex selection. With no vertex selected, Delete removes the whole cell.
-- **Refused:** a polygon keeps at least 3 vertices, and a removal can't make the outline cross itself. The vertex then stays, and a brief message says why. A polygon that already crosses itself skips the second rule, so you can repair it.
+- **Refused:** a polygon keeps at least 3 vertices, and a removal can't make the polygon flat or its outline cross itself. The vertex then stays, and a brief message says why. A polygon that already crosses itself skips those last two rules, so you can repair it.
 
 Each addition or removal is one undo step.
 

@@ -7,6 +7,7 @@ import {
   type PointerEvent,
 } from "react";
 import type { Point } from "@cellwalker/geometry";
+import { gestureIsActive } from "./gesture-state.js";
 import { modalIsOpen } from "./modal-state.js";
 
 /** Alt (Option) alone. AltGr reports Ctrl+Alt on Windows, and is for typing. */
@@ -44,7 +45,9 @@ export function useAltHover(applies: () => boolean): AltHover {
       if (event.key !== "Alt") return;
       const claimed = !modalIsOpen() && latest.current();
       if (claimed) event.preventDefault();
-      setPoint(claimed && onlyAlt(event) ? last.current : null);
+      // A held Alt repeats, so it also gets here during a drag.
+      const show = claimed && onlyAlt(event) && !gestureIsActive();
+      setPoint(show ? last.current : null);
     };
     const onBlur = () => setPoint(null);
     window.addEventListener("keydown", onKey);
