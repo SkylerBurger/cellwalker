@@ -1119,7 +1119,8 @@ h1 {
 }
 
 .strip-grip,
-.strip-delete {
+.strip-delete,
+.strip-leave-out {
   position: absolute;
   top: 0.4rem;
   display: inline-flex;
@@ -1137,29 +1138,40 @@ h1 {
   touch-action: none;
 }
 
-.strip-delete {
+.strip-delete,
+.strip-leave-out {
   right: 0.4rem;
   cursor: pointer;
 }
 
-.strip-delete[aria-disabled="true"] {
+/* Below the trash button. */
+.strip-leave-out {
+  top: 2.4rem;
+}
+
+.strip-delete[aria-disabled="true"],
+.strip-leave-out[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
-.strip-delete[aria-disabled="true"] .icon {
+.strip-delete[aria-disabled="true"] .icon,
+.strip-leave-out[aria-disabled="true"] .icon {
   opacity: 0.5;
 }
 
 .strip-grip:hover,
 .strip-grip:focus-visible,
 .strip-delete:hover,
-.strip-delete:focus-visible {
+.strip-delete:focus-visible,
+.strip-leave-out:hover,
+.strip-leave-out:focus-visible {
   opacity: 1;
   background: var(--surface);
 }
 
 .strip-grip .icon,
-.strip-delete .icon {
+.strip-delete .icon,
+.strip-leave-out .icon {
   width: 1rem;
   height: 1rem;
 }

@@ -50,6 +50,11 @@ export {
   type ExtraPages,
 } from "./delete-page.js";
 export {
+  leaveOutBlock,
+  leavePageOut,
+  type LeaveOutBlock,
+} from "./leave-out.js";
+export {
   importedPageOrder,
   isPageOrderOf,
   moveStripItem,

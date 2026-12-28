@@ -1,7 +1,7 @@
 import type { Walkthrough } from "@cellwalker/format";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { GripVertical, SquarePlus, Trash2 } from "lucide-react";
+import { GripVertical, SquareMinus, SquarePlus, Trash2 } from "lucide-react";
 import {
   memo,
   useCallback,
@@ -15,7 +15,9 @@ import { createPortal } from "react-dom";
 import type { LoadedBook } from "../book/load-book.js";
 import {
   deletePageBlock,
+  leaveOutBlock,
   type DeletePageBlock,
+  type LeaveOutBlock,
   type StripPage,
   type StripUnusedItem,
   type StripViewItem,
@@ -33,6 +35,11 @@ import {
 } from "../state/delete-page-text.js";
 import { pageOrderOf } from "../state/editor-store.js";
 import {
+  checkLeavePageOut,
+  leavePageOutOfWalkthrough,
+} from "../state/leave-out-actions.js";
+import { leaveOutLabel, SPLIT_TO_LEAVE_OUT } from "../state/leave-out-text.js";
+import {
   addUnusedPageAsView,
   beginStripDrag,
   dropStripItem,
@@ -42,6 +49,7 @@ import { plural, viewLabel } from "../state/view-text.js";
 import { DeletePageDialog } from "./DeletePageDialog.js";
 import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
+import { LeaveOutDialog } from "./LeaveOutDialog.js";
 import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { PageNames, Thumb } from "./Thumb.js";
@@ -86,23 +94,56 @@ function DeleteButton({
   );
 }
 
+/** Asks to leave the page of a view out. Not there if the CBZ lacks the page. */
+function LeaveOutButton({
+  pages,
+  block,
+  tabIndex,
+  onLeaveOut,
+}: {
+  pages: StripPage[];
+  /** Why the view's only page can't be left out, if it can't. */
+  block: LeaveOutBlock | null;
+  tabIndex: number;
+  onLeaveOut(page: DeletePageTarget): void;
+}) {
+  const [page, second] = pages;
+  if (!page || (!second && page.number === null)) return null;
+  const target = { file: page.file, number: page.number ?? 0 };
+  return (
+    <IconButton
+      className="strip-leave-out"
+      label={second ? SPLIT_TO_LEAVE_OUT : leaveOutLabel(target, block)}
+      icon={SquareMinus}
+      aria-haspopup="dialog"
+      tabIndex={tabIndex}
+      unavailable={second !== undefined || block !== null}
+      onClick={() => onLeaveOut(target)}
+    />
+  );
+}
+
 const ViewItem = memo(function ViewItem({
   item,
   index,
   selected,
   editing,
+  leaveBlock,
   deleteBlock,
   onSelect,
+  onLeaveOut,
   onDelete,
 }: {
   item: StripViewItem;
   /** Position in the strip, unused pages included. */
   index: number;
   selected: boolean;
-  /** Whether it can be moved and deleted, and shows the controls for it. */
+  /** Whether it shows the controls to move it, leave it out and delete it. */
   editing: boolean;
+  leaveBlock: LeaveOutBlock | null;
   deleteBlock: DeletePageBlock | null;
   onSelect(index: number): void;
+  onLeaveOut(page: DeletePageTarget): void;
   onDelete(page: DeletePageTarget): void;
 }) {
   const { ref, handleRef, isDragging } = useSortable({
@@ -162,6 +203,12 @@ const ViewItem = memo(function ViewItem({
             tabIndex={selected ? 0 : -1}
             onDelete={onDelete}
           />
+          <LeaveOutButton
+            pages={item.pages}
+            block={leaveBlock}
+            tabIndex={selected ? 0 : -1}
+            onLeaveOut={onLeaveOut}
+          />
         </>
       )}
     </li>
@@ -193,6 +240,7 @@ const UnusedItem = memo(function UnusedItem({
     <li
       ref={editing ? ref : undefined}
       className={itemClass("strip-item strip-unused", isDragging)}
+      data-unused-page={item.page.number}
     >
       <div className="strip-unused-page">
         <span className="strip-pages">
@@ -203,25 +251,25 @@ const UnusedItem = memo(function UnusedItem({
           <PageNames pages={[item.page]} />
         </span>
       </div>
-      <button
-        type="button"
-        className="button button-labelled strip-add"
-        // Starts with the visible text, so voice control can find it.
-        aria-label={`Add as view: ${item.page.file}`}
-        disabled={item.size === null}
-        aria-describedby={item.size === null ? reasonId : undefined}
-        onClick={() => onAdd(item.page.file)}
-      >
-        <SquarePlus className="icon" aria-hidden="true" />
-        Add as view
-      </button>
-      {item.size === null && (
-        <p id={reasonId} className="strip-reason">
-          Can’t add this page: its size is unknown.
-        </p>
-      )}
       {editing && (
         <>
+          <button
+            type="button"
+            className="button button-labelled strip-add"
+            // Starts with the visible text, so voice control can find it.
+            aria-label={`Add as view: ${item.page.file}`}
+            disabled={item.size === null}
+            aria-describedby={item.size === null ? reasonId : undefined}
+            onClick={() => onAdd(item.page.file)}
+          >
+            <SquarePlus className="icon" aria-hidden="true" />
+            Add as view
+          </button>
+          {item.size === null && (
+            <p id={reasonId} className="strip-reason">
+              Can’t add this page: its size is unknown.
+            </p>
+          )}
           <IconButton
             ref={handleRef}
             className="strip-grip"
@@ -259,7 +307,7 @@ function StripList() {
 
   /** Part of the items' keys: a new number puts them back in their real order. */
   const [round, setRound] = useState(0);
-  /** The walkthrough a drop or delete made, which must not scroll the strip. */
+  /** The walkthrough a drop, delete or leaving out made, which must not scroll the strip. */
   const dropped = useRef<Walkthrough | null>(null);
   const dragHandlers = useReorderDrag<StripDrag>({
     open: open && editing,
@@ -279,8 +327,8 @@ function StripList() {
 
   // Bring the selected view into sight when it changes from elsewhere, or when
   // an edit moves it (pairing shifts the items even if the index stays). A
-  // hidden strip can't scroll, so catch up when it opens. After a drop or a
-  // delete, stay at that place.
+  // hidden strip can't scroll, so catch up when it opens. After a drop, a
+  // delete or leaving a page out, stay at that place.
   useEffect(() => {
     const stay = dropped.current !== null && dropped.current === walkthrough;
     dropped.current = null;
@@ -304,19 +352,42 @@ function StripList() {
     }
   }, []);
 
-  /** The page to delete and the book it is in. Another book closes the dialog. */
+  /**
+   * The page to delete or leave out, and the book it is in. Another book closes
+   * the dialog.
+   */
   const [asking, setAsking] = useState<
-    (DeletePageTarget & { book: LoadedBook | null }) | null
+    | (DeletePageTarget & {
+        action: "delete" | "leave-out";
+        book: LoadedBook | null;
+      })
+    | null
   >(null);
   const onDelete = useCallback(
     (page: DeletePageTarget) =>
-      setAsking({ ...page, book: editorStore.getState().book }),
+      setAsking({
+        ...page,
+        action: "delete",
+        book: editorStore.getState().book,
+      }),
     [],
   );
-  /** How many cells go with that page, or null if it can't be deleted now. */
+  const onLeaveOut = useCallback(
+    (page: DeletePageTarget) =>
+      setAsking({
+        ...page,
+        action: "leave-out",
+        book: editorStore.getState().book,
+      }),
+    [],
+  );
+  /** How many cells go with that page, or null if it can't be done now. */
   const removedCells = useEditor((s) => {
     if (!asking || asking.book !== s.book) return null;
-    const check = checkDeletePage(s, asking.file);
+    const check =
+      asking.action === "delete"
+        ? checkDeletePage(s, asking.file)
+        : checkLeavePageOut(s, asking.file);
     return check.ok ? check.removedCells : null;
   });
   if (asking && removedCells === null) setAsking(null);
@@ -342,8 +413,27 @@ function StripList() {
     setAsking(null);
   }
 
+  function confirmLeaveOut({ file, number }: DeletePageTarget) {
+    if (leavePageOutOfWalkthrough(editorStore, file)) {
+      dropped.current = editorStore.getState().walkthrough;
+      // The button that was clicked goes away; focus the dimmed page's own.
+      requestAnimationFrame(() =>
+        listRef.current
+          ?.querySelector<HTMLElement>(
+            `[data-unused-page="${number}"] .strip-add`,
+          )
+          ?.focus(),
+      );
+    }
+    setAsking(null);
+  }
+
   const order = pageOrderOf({ book, pageOrder });
-  const blockOf = (file: string | undefined) =>
+  const leaveBlockOf = (file: string | undefined) =>
+    editing && walkthrough && file !== undefined
+      ? leaveOutBlock(walkthrough, order, file)
+      : null;
+  const deleteBlockOf = (file: string | undefined) =>
     editing && walkthrough && file !== undefined
       ? deletePageBlock(walkthrough, order, file)
       : null;
@@ -397,8 +487,10 @@ function StripList() {
                 index={index}
                 selected={item.viewIndex === selected}
                 editing={editing}
-                deleteBlock={blockOf(item.pages[0]?.file)}
+                leaveBlock={leaveBlockOf(item.pages[0]?.file)}
+                deleteBlock={deleteBlockOf(item.pages[0]?.file)}
                 onSelect={onSelect}
+                onLeaveOut={onLeaveOut}
                 onDelete={onDelete}
               />
             ) : (
@@ -407,7 +499,7 @@ function StripList() {
                 item={item}
                 index={index}
                 editing={editing}
-                deleteBlock={blockOf(item.page.file)}
+                deleteBlock={deleteBlockOf(item.page.file)}
                 onAdd={onAdd}
                 onDelete={onDelete}
               />
@@ -418,12 +510,21 @@ function StripList() {
       {asking &&
         removedCells !== null &&
         createPortal(
-          <DeletePageDialog
-            page={asking}
-            removedCells={removedCells}
-            onDelete={() => confirmDelete(asking.file)}
-            onCancel={() => setAsking(null)}
-          />,
+          asking.action === "delete" ? (
+            <DeletePageDialog
+              page={asking}
+              removedCells={removedCells}
+              onDelete={() => confirmDelete(asking.file)}
+              onCancel={() => setAsking(null)}
+            />
+          ) : (
+            <LeaveOutDialog
+              page={asking}
+              removedCells={removedCells}
+              onLeaveOut={() => confirmLeaveOut(asking)}
+              onCancel={() => setAsking(null)}
+            />
+          ),
           document.body,
         )}
     </VisibilityContext.Provider>

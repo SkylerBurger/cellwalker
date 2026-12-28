@@ -9,6 +9,7 @@ import {
   planSplit,
   primaryAction,
 } from "../state/view-actions.js";
+import { addPageHint } from "../state/view-text.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { useViewEdits } from "./use-view-edits.js";
 import { pageOrderOf } from "../state/editor-store.js";
@@ -42,6 +43,7 @@ export function ViewTab() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const selected = useEditor((s) => s.selectedView);
   const pagesOpen = usePreferences((s) => s.panels.pages);
+  const editingPages = useEditor((s) => s.editingPages);
   const container = useRef<HTMLDivElement>(null);
   const reasonId = useId();
   const { request, dialog } = useViewEdits(container);
@@ -50,10 +52,7 @@ export function ViewTab() {
   if (!walkthrough || !view) {
     return (
       <p className="panel-empty">
-        No view selected.{" "}
-        {pagesOpen
-          ? "Add a page from the strip to make one."
-          : "Open the pages panel and add a page to make one."}
+        No view selected. {addPageHint(pagesOpen, editingPages)} to make one.
       </p>
     );
   }

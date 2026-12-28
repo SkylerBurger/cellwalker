@@ -32,6 +32,7 @@ import { buildScene, imageWindow } from "../canvas/scene.js";
 import { addSpot } from "../canvas/select-gesture.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
+import { addPageHint } from "../state/view-text.js";
 import { useEditor } from "../state/app-store.js";
 import {
   pageOrderOf,
@@ -62,15 +63,14 @@ export function WorkspaceCanvas() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const viewIndex = useEditor((s) => s.selectedView);
   const pagesOpen = usePreferences((s) => s.panels.pages);
+  const editingPages = useEditor((s) => s.editingPages);
   if (!book || !walkthrough) return null;
   if (walkthrough.views.length === 0) {
     return (
       <div className="canvas canvas-empty">
         <p>
           This walkthrough has no views yet.{" "}
-          {pagesOpen
-            ? "Add a page from the strip to start."
-            : "Open the pages panel and add a page to start."}
+          {addPageHint(pagesOpen, editingPages)} to start.
         </p>
       </div>
     );

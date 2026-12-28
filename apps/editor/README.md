@@ -10,7 +10,17 @@ To find a page by its picture, press T or the grid button beside the page field.
 
 ## Editing pages
 
-Most of the editor only changes the walkthrough. The controls that change the comic's own pages are behind **Edit pages**, at the top of the pages panel. It is off each time you open a book. Turning it off hides the controls and keeps the changes you made.
+The controls for whole pages are behind **Edit pages**, at the top of the pages panel. Moving, inserting and deleting pages changes the comic itself when you save. [Leaving a page out](#leaving-a-page-out-of-the-walkthrough) or adding it back only changes the walkthrough, as does the rest of the editor. It is off each time you open a book. Turning it off hides the controls and keeps the changes you made.
+
+### Leaving a page out of the walkthrough
+
+With **Edit pages** on, the button with a minus sign on a thumbnail leaves that page out, for example an ad. Guided mode then skips it, in Preview and in the viewer. The image stays in the comic, and page mode still shows it.
+
+- **It always asks first**, and says how many cells will be removed with the page. It is one undo step, and Undo brings back the view with its cells and settings.
+- **The page is then dimmed** in the thumbnail strip. **Add as view** puts it back, without the cells it had.
+- **A page in a spread can't be left out.** Split the spread first.
+- **The only page left in the walkthrough can't be left out.** Add another page first. Pages missing from the CBZ don't count, as readers skip them.
+- **A page that is in several views** is taken out of all of them.
 
 ### Reordering pages
 

@@ -39,6 +39,18 @@ export function viewLabel(item: StripViewItem): string {
   );
 }
 
+/** How to add a page to a walkthrough without views, up to "to start". */
+export function addPageHint(pagesOpen: boolean, editingPages: boolean): string {
+  if (pagesOpen) {
+    return editingPages
+      ? "Add a page from the strip"
+      : "Turn on Edit pages and add a page from the strip";
+  }
+  return editingPages
+    ? "Open the pages panel and add a page"
+    : "Open the pages panel, turn on Edit pages and add a page";
+}
+
 interface CaptionPage {
   file: string;
   /** Position in the page order, or null if the archive has no such page. */
