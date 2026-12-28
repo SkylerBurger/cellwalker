@@ -697,7 +697,9 @@ h1 {
 
 /* A click adds a vertex here, whatever cell lies under the pointer. */
 .canvas-surface[data-adding],
-.canvas-surface[data-adding] * {
+.canvas-surface[data-adding] *,
+.preview-surface[data-adding],
+.preview-surface[data-adding] * {
   cursor: copy !important;
 }
 

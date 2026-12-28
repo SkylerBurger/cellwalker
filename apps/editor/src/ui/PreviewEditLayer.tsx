@@ -7,6 +7,7 @@ import {
   hitPreviewHandle,
   previewHandles,
   previewOutline,
+  startPreviewAdd,
   startPreviewDrag,
   updatePreviewDrag,
   type PreviewDrag,
@@ -17,6 +18,7 @@ import {
 } from "../preview/preview-book.js";
 import type { Walkthrough } from "@cellwalker/format";
 import { listenForShift } from "./shift-key.js";
+import { onlyAlt } from "./use-alt-hover.js";
 
 const HANDLE_PX = 8;
 /** Pointer hit radius in screen px (ToolOverlay's 12 px box, a little larger). */
@@ -37,7 +39,8 @@ const pointsAttr = (points: readonly Point[]) =>
  * Edit handles over the preview canvas, in the canvas's CSS-px space. The SVG
  * itself ignores the pointer; presses are taken from `surfaceRef`, which holds
  * it. A press on a vertex selects it, and one off the handles clears the
- * selection. A drag commits once on pointer-up through `onCommit`, with the
+ * selection. With Alt held, a press on the outline adds a vertex, and `adding`
+ * shows where. A drag commits once on pointer-up through `onCommit`, with the
  * vertex to select. Holding Shift moves a vertex in one direction only.
  */
 export function PreviewEditLayer({
@@ -47,6 +50,7 @@ export function PreviewEditLayer({
   controlRef,
   surfaceRef,
   selectedVertex,
+  adding,
   onSelectVertex,
   onCommit,
 }: {
@@ -56,6 +60,8 @@ export function PreviewEditLayer({
   controlRef: { current: PreviewEditControl };
   surfaceRef: { readonly current: HTMLElement | null };
   selectedVertex: number | null;
+  /** Where a press would add a vertex now, screen px, or null. */
+  adding: Point | null;
   onSelectVertex(index: number | null): void;
   onCommit(result: EditResult, vertex: number | null): void;
 }) {
@@ -126,19 +132,24 @@ export function PreviewEditLayer({
     const svg = svgRef.current;
     if (!svg || e.button !== 0 || dragRef.current) return;
     const at = local(e);
+    const added = onlyAlt(e)
+      ? startPreviewAdd(target.shape, at, transform)
+      : null;
     // Hit-test against the unedited handles, as the pointer sees them.
     const hit = hitPreviewHandle(
       previewHandles(target.shape, transform),
       at,
       HIT_RADIUS_PX,
     );
-    onSelectVertex(hit?.kind === "vertex" ? hit.index : null);
-    if (!hit) return;
+    const next = added ?? (hit && startPreviewDrag(target.shape, hit, at));
+    // An added vertex is selected once it is committed.
+    if (!added) onSelectVertex(hit?.kind === "vertex" ? hit.index : null);
+    if (!next) return;
     e.preventDefault();
     // The layer takes the pointer, as a handle may come or go during the drag.
     svg.setPointerCapture(e.pointerId);
     pointerRef.current = e.pointerId;
-    begin(startPreviewDrag(target.shape, hit, at));
+    begin(next);
   };
   const latestPress = useRef(press);
   useEffect(() => {
@@ -200,6 +211,14 @@ export function PreviewEditLayer({
           <polygon className="preview-edit-halo" points={pointsAttr(outline)} />
           <polygon className="preview-edit-line" points={pointsAttr(outline)} />
         </>
+      )}
+      {adding && !drag && (
+        <circle
+          className="preview-edit-handle is-adding"
+          cx={adding[0]}
+          cy={adding[1]}
+          r={HANDLE_PX / 2}
+        />
       )}
       {handles.map((h) => {
         const round = h.kind === "vertex";

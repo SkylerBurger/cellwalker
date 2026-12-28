@@ -7,6 +7,7 @@ import {
   Reader,
   type ViewTransform,
 } from "@cellwalker/player";
+import { addSpot } from "../canvas/select-gesture.js";
 import type { LoadedBook } from "../book/load-book.js";
 import { updateCellShape, type EditResult } from "../model/index.js";
 import {
@@ -39,6 +40,7 @@ import {
 import { isDeleteKey, isFullscreenKey } from "./shortcuts.js";
 import { listenForSpace } from "./space-key.js";
 import { Toast } from "./Toast.js";
+import { useAltHover } from "./use-alt-hover.js";
 
 /** Null without a 2D context: the reader then fails to load and says why. */
 function createRenderer(canvas: HTMLCanvasElement): CanvasRenderer | null {
@@ -73,7 +75,7 @@ export interface PreviewRequest {
  * While editing, input moves
  * only the camera, freely and with the canvas's controls: nothing changes cell.
  * A slider also fades the mask, to show the artwork around the cell. A click
- * selects a polygon's vertex, and Delete removes it.
+ * selects a polygon's vertex, Delete removes it, and Alt adds one.
  */
 export function PreviewOverlay({
   request,
@@ -143,6 +145,15 @@ export function PreviewOverlay({
     : null;
   const editable = editTarget !== null;
   const target = editing && transform ? editTarget : null;
+  const alt = useAltHover(
+    () => editing && editTarget?.shape.type === "polygon",
+    () => editControl.current.dragging,
+  );
+  const spot =
+    target && transform && alt.point && !panning && !spaceDown
+      ? addSpot(target.shape, transform.screenToView(alt.point), transform.zoom)
+      : null;
+  const adding = spot && transform ? transform.viewToScreen(spot.point) : null;
   // For the reader's effect: the cell being edited, or null when not editing.
   const editingTarget = useRef<PreviewEditTarget | null>(null);
   useEffect(() => {
@@ -454,8 +465,18 @@ export function PreviewOverlay({
       <div
         ref={surfaceRef}
         className="preview-surface"
+        data-adding={adding !== null || undefined}
         data-pan={panning ? "active" : spaceDown ? "ready" : undefined}
         tabIndex={-1}
+        onPointerMove={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          alt.move(
+            event,
+            [event.clientX - rect.left, event.clientY - rect.top],
+            !editControl.current.dragging,
+          );
+        }}
+        onPointerLeave={alt.leave}
       >
         <div ref={stageRef} className="preview-stage">
           <canvas ref={canvasRef} className="preview-canvas" />
@@ -469,6 +490,7 @@ export function PreviewOverlay({
             controlRef={editControl}
             surfaceRef={surfaceRef}
             selectedVertex={selectedVertex}
+            adding={adding}
             onSelectVertex={setSelectedVertex}
             onCommit={applyEdit}
           />

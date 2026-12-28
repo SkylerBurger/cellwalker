@@ -8,7 +8,6 @@ import {
 } from "react";
 import type { Point } from "@cellwalker/geometry";
 import { gestureIsActive } from "./gesture-state.js";
-import { modalIsOpen } from "./modal-state.js";
 
 /** Alt (Option) alone. AltGr reports Ctrl+Alt on Windows, and is for typing. */
 export const onlyAlt = (e: { altKey: boolean; ctrlKey: boolean }) =>
@@ -28,25 +27,29 @@ export interface AltHover {
 /**
  * Follows the pointer while Alt is held, also when Alt goes down or up without
  * the pointer moving. While `applies()`, Alt is kept from the browser: on
- * Windows, releasing it would move the focus to the menu bar.
+ * Windows, releasing it would move the focus to the menu bar. While `busy()`,
+ * a drag is on and no point shows.
  */
-export function useAltHover(applies: () => boolean): AltHover {
+export function useAltHover(
+  applies: () => boolean,
+  busy: () => boolean = gestureIsActive,
+): AltHover {
   const [point, setPoint] = useState<Point | null>(null);
   /** The last position over the canvas; null when the pointer is elsewhere. */
   const last = useRef<Point | null>(null);
 
-  const latest = useRef(applies);
+  const latest = useRef({ applies, busy });
   useEffect(() => {
-    latest.current = applies;
+    latest.current = { applies, busy };
   });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Alt") return;
-      const claimed = !modalIsOpen() && latest.current();
+      const claimed = latest.current.applies();
       if (claimed) event.preventDefault();
       // A held Alt repeats, so it also gets here during a drag.
-      const show = claimed && onlyAlt(event) && !gestureIsActive();
+      const show = claimed && onlyAlt(event) && !latest.current.busy();
       setPoint(show ? last.current : null);
     };
     const onBlur = () => setPoint(null);
