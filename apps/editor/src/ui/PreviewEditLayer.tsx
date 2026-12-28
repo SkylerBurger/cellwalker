@@ -35,26 +35,34 @@ const pointsAttr = (points: readonly Point[]) =>
 
 /**
  * Edit handles over the preview canvas, in the canvas's CSS-px space. The SVG
- * itself ignores the pointer; only a pointer-down within the hit radius of a
- * handle is taken, so everything else reaches the Reader. A drag commits once
- * on pointer-up through `onCommit`. Holding Shift moves a vertex in one
- * direction only.
+ * itself ignores the pointer; presses are taken from `surfaceRef`, which holds
+ * it. A press on a vertex selects it, and one off the handles clears the
+ * selection. A drag commits once on pointer-up through `onCommit`, with the
+ * vertex to select. Holding Shift moves a vertex in one direction only.
  */
 export function PreviewEditLayer({
   target,
   doc,
   transform,
   controlRef,
+  surfaceRef,
+  selectedVertex,
+  onSelectVertex,
   onCommit,
 }: {
   target: PreviewEditTarget;
   doc: Walkthrough;
   transform: ViewTransform;
   controlRef: { current: PreviewEditControl };
-  onCommit(result: EditResult): void;
+  surfaceRef: { readonly current: HTMLElement | null };
+  selectedVertex: number | null;
+  onSelectVertex(index: number | null): void;
+  onCommit(result: EditResult, vertex: number | null): void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<PreviewDrag | null>(null);
+  /** The pointer that drags; others are ignored meanwhile. */
+  const pointerRef = useRef<number | null>(null);
   // The cell the drag began on; a drag is only committed to that cell.
   const dragTargetRef = useRef({
     viewIndex: target.viewIndex,
@@ -109,20 +117,83 @@ export function PreviewEditLayer({
     setDrag(d);
   };
 
-  const local = (e: React.PointerEvent): Point => {
+  const local = (e: { clientX: number; clientY: number }): Point => {
     const rect = svgRef.current?.getBoundingClientRect();
     return [e.clientX - (rect?.left ?? 0), e.clientY - (rect?.top ?? 0)];
   };
 
+  const press = (e: PointerEvent) => {
+    const svg = svgRef.current;
+    if (!svg || e.button !== 0 || dragRef.current) return;
+    const at = local(e);
+    // Hit-test against the unedited handles, as the pointer sees them.
+    const hit = hitPreviewHandle(
+      previewHandles(target.shape, transform),
+      at,
+      HIT_RADIUS_PX,
+    );
+    onSelectVertex(hit?.kind === "vertex" ? hit.index : null);
+    if (!hit) return;
+    e.preventDefault();
+    // The layer takes the pointer, as a handle may come or go during the drag.
+    svg.setPointerCapture(e.pointerId);
+    pointerRef.current = e.pointerId;
+    begin(startPreviewDrag(target.shape, hit, at));
+  };
+  const latestPress = useRef(press);
+  useEffect(() => {
+    latestPress.current = press;
+  });
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const onPointerDown = (e: PointerEvent) => latestPress.current(e);
+    surface.addEventListener("pointerdown", onPointerDown);
+    return () => surface.removeEventListener("pointerdown", onPointerDown);
+  }, [surfaceRef]);
+
+  const release = () => {
+    const d = dragRef.current;
+    if (!d) return;
+    finish();
+    // Discard a drag whose cell is no longer the current one.
+    if (!dragIsForTarget(dragTargetRef.current, target)) return;
+    const result = commitPreviewDrag(
+      doc,
+      target.viewIndex,
+      target.cellIndex,
+      d,
+    );
+    if (result) {
+      onCommit(result, d.handle.kind === "vertex" ? d.handle.index : null);
+    }
+  };
+  const isDragPointer = (e: React.PointerEvent) =>
+    dragRef.current !== null && e.pointerId === pointerRef.current;
+
   const shape = drag?.shape ?? target.shape;
   const handles = previewHandles(shape, transform);
   const outline = previewOutline(shape, transform);
+  const selected =
+    drag?.handle.kind === "vertex" ? drag.handle.index : selectedVertex;
 
   return (
     <svg
       ref={svgRef}
       className="preview-edit-layer"
       data-testid="preview-edit-layer"
+      onPointerMove={(e) => {
+        if (isDragPointer(e)) update(local(e), e.shiftKey);
+      }}
+      onPointerUp={(e) => {
+        if (isDragPointer(e)) release();
+      }}
+      onPointerCancel={(e) => {
+        if (isDragPointer(e)) finish();
+      }}
+      onLostPointerCapture={(e) => {
+        if (isDragPointer(e)) finish();
+      }}
     >
       {outline && (
         <>
@@ -138,7 +209,11 @@ export function PreviewEditLayer({
           <g key={key}>
             {round ? (
               <circle
-                className="preview-edit-handle"
+                className={`preview-edit-handle${
+                  h.kind === "vertex" && h.index === selected
+                    ? " is-selected"
+                    : ""
+                }`}
                 cx={x}
                 cy={y}
                 r={HANDLE_PX / 2}
@@ -159,40 +234,6 @@ export function PreviewEditLayer({
               r={HIT_RADIUS_PX}
               data-handle={h.kind === "vertex" ? undefined : h.handle}
               data-vertex={h.kind === "vertex" ? h.index : undefined}
-              onPointerDown={(e) => {
-                if (e.button !== 0 || dragRef.current) return;
-                // Hit-test against the unedited handles, as the pointer sees them.
-                const hit = hitPreviewHandle(
-                  previewHandles(target.shape, transform),
-                  local(e),
-                  HIT_RADIUS_PX,
-                );
-                if (!hit) return;
-                e.preventDefault();
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                begin(startPreviewDrag(target.shape, hit, local(e)));
-              }}
-              onPointerMove={(e) => update(local(e), e.shiftKey)}
-              onPointerUp={(e) => {
-                const d = dragRef.current;
-                if (!d) return;
-                e.stopPropagation();
-                finish();
-                // Discard a drag whose cell is no longer the current one.
-                if (!dragIsForTarget(dragTargetRef.current, target)) return;
-                const result = commitPreviewDrag(
-                  doc,
-                  target.viewIndex,
-                  target.cellIndex,
-                  d,
-                );
-                if (result) onCommit(result);
-              }}
-              onPointerCancel={finish}
-              onLostPointerCapture={() => {
-                if (dragRef.current) finish();
-              }}
             />
           </g>
         );

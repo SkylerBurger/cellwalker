@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { Walkthrough } from "@cellwalker/format";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PolygonShape, Walkthrough } from "@cellwalker/format";
 import type { Camera, Viewport } from "@cellwalker/geometry";
 import {
   attachInput,
@@ -8,7 +8,7 @@ import {
   type ViewTransform,
 } from "@cellwalker/player";
 import type { LoadedBook } from "../book/load-book.js";
-import type { EditResult } from "../model/index.js";
+import { updateCellShape, type EditResult } from "../model/index.js";
 import {
   isPreviewEscape,
   previewBook,
@@ -28,14 +28,17 @@ import {
 } from "../preview/preview-camera.js";
 import { attachEditInput } from "../preview/preview-input.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
+import type { Notice } from "../state/editor-store.js";
+import { withoutVertex } from "../state/vertex-actions.js";
 import { fullscreen } from "./fullscreen.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import {
   PreviewEditLayer,
   type PreviewEditControl,
 } from "./PreviewEditLayer.js";
-import { isFullscreenKey } from "./shortcuts.js";
+import { isDeleteKey, isFullscreenKey } from "./shortcuts.js";
 import { listenForSpace } from "./space-key.js";
+import { Toast } from "./Toast.js";
 
 /** Null without a 2D context: the reader then fails to load and says why. */
 function createRenderer(canvas: HTMLCanvasElement): CanvasRenderer | null {
@@ -69,7 +72,8 @@ export interface PreviewRequest {
  * camera where it was. Leaving edit mode returns to the cell's normal framing.
  * While editing, input moves
  * only the camera, freely and with the canvas's controls: nothing changes cell.
- * A slider also fades the mask, to show the artwork around the cell.
+ * A slider also fades the mask, to show the artwork around the cell. A click
+ * selects a polygon's vertex, and Delete removes it.
  */
 export function PreviewOverlay({
   request,
@@ -110,6 +114,16 @@ export function PreviewOverlay({
   const [spaceDown, setSpaceDown] = useState(false);
   const [panning, setPanning] = useState(false);
   const [guided, setGuided] = useState(false);
+  // Here and not in the edit layer, which is gone while the camera moves.
+  const [selectedVertex, setSelectedVertex] = useState<number | null>(null);
+  // Preview's own toast: the page's would be behind this dialog.
+  const [toast, setToast] = useState<Notice | null>(null);
+  const showToast = (text: string) =>
+    setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text }));
+  const dismissToast = useCallback(
+    (id: number) => setToast((prev) => (prev?.id === id ? null : prev)),
+    [],
+  );
   const [selection, setSelection] = useState<PreviewSelection | null>(null);
   // Null while the camera moves; handles are drawn only at rest.
   const [transform, setTransform] = useState<ViewTransform | null>(null);
@@ -138,7 +152,7 @@ export function PreviewOverlay({
     editing,
     editable,
     dragging: false,
-    vertexSelected: false,
+    vertexSelected: selectedVertex !== null,
   });
 
   const startEditing = () => {
@@ -148,23 +162,85 @@ export function PreviewOverlay({
     // would take the cell away later.
     void reader.setMode("guided");
     reader.goTo(editTarget.stepIndex);
+    setSelectedVertex(null);
     setEditing(true);
   };
   const stopEditing = () => {
     setEditing(false);
+    setSelectedVertex(null);
+    setToast(null);
     readerRef.current?.resetZoom();
     readerRef.current?.settleZoom();
   };
 
-  // Esc steps out one level: drag, then edit mode, then Preview.
+  /** Applies an edit of the current cell, then selects `vertex` of it. */
+  const applyEdit = (result: EditResult, vertex: number | null) => {
+    const reader = readerRef.current;
+    const resting = reader?.restingTransform();
+    if (!reader || !resting) return;
+    const next = handlers.current.onEdit(result);
+    if (!next || next === shown.current) return;
+    const after = previewEditTarget(request.source, next, selection);
+    if (!after) return;
+    shown.current = next;
+    // The edit reframes the cell; put the camera back where it was.
+    const camera = cameraOf(resting, size.current);
+    reader.replaceWalkthrough(next, after.stepIndex);
+    reader.setCamera(camera);
+    reader.settleZoom();
+    setShownDoc(next);
+    setSelectedVertex(vertex);
+    setToast(null); // It was about the shape before this edit.
+  };
+
+  /** With no vertex selected it does nothing: the cell itself is safe here. */
+  const deleteVertex = () => {
+    if (!editTarget || selectedVertex === null) return;
+    if (editTarget.shape.type !== "polygon") return;
+    const removed = withoutVertex(
+      editTarget.shape as PolygonShape,
+      selectedVertex,
+    );
+    if ("refused" in removed) return showToast(removed.refused);
+    applyEdit(
+      updateCellShape(
+        shownDoc,
+        editTarget.viewIndex,
+        editTarget.cellIndex,
+        removed.shape,
+      ),
+      removed.select,
+    );
+  };
+
+  const editKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || !isDeleteKey(event)) return;
+    event.preventDefault();
+    if (event.repeat || editControl.current.dragging) return;
+    deleteVertex();
+  };
+  const latestEditKey = useRef(editKey);
+  useEffect(() => {
+    latestEditKey.current = editKey;
+  });
+  // On the window, as a click on the page may leave focus outside the dialog.
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (event: KeyboardEvent) => latestEditKey.current(event);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing]);
+
+  // Esc steps out one level: drag, vertex selection, edit mode, then Preview.
   const escape = () => {
     const { escAction } = previewChrome({
       editing,
       editable,
       dragging: editControl.current.dragging,
-      vertexSelected: false,
+      vertexSelected: selectedVertex !== null,
     });
     if (escAction === "cancel-drag") editControl.current.cancel();
+    else if (escAction === "drop-vertex") setSelectedVertex(null);
     else if (escAction === "exit-edit") stopEditing();
     else close();
   };
@@ -186,6 +262,8 @@ export function PreviewOverlay({
     shown.current = request.walkthrough;
     setShownDoc(request.walkthrough);
     setEditing(false);
+    setSelectedVertex(null);
+    setToast(null);
     setGuided(false);
     setSelection(null);
     setTransform(null);
@@ -389,20 +467,10 @@ export function PreviewOverlay({
             doc={shownDoc}
             transform={transform}
             controlRef={editControl}
-            onCommit={(result) => {
-              const next = handlers.current.onEdit(result);
-              const reader = readerRef.current;
-              if (!next || next === shown.current || !reader) return;
-              const after = previewEditTarget(request.source, next, selection);
-              if (!after) return;
-              shown.current = next;
-              // The edit reframes the cell; put the camera back where it was.
-              const camera = cameraOf(transform, size.current);
-              reader.replaceWalkthrough(next, after.stepIndex);
-              reader.setCamera(camera);
-              reader.settleZoom();
-              setShownDoc(next);
-            }}
+            surfaceRef={surfaceRef}
+            selectedVertex={selectedVertex}
+            onSelectVertex={setSelectedVertex}
+            onCommit={applyEdit}
           />
         )}
       </div>
@@ -448,6 +516,7 @@ export function PreviewOverlay({
           Close
         </button>
       </div>
+      <Toast book={null} toast={toast} onToastDone={dismissToast} />
     </dialog>
   );
 }

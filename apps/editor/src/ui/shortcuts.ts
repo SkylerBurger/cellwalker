@@ -92,6 +92,10 @@ export const isFullscreenKey = (e: ShortcutEvent) =>
   // Shift is tolerated, as for the tools.
   noModifiers(e) && isLetter(e, "f");
 
+/** Asked by Preview too, for a selected polygon point. */
+export const isDeleteKey = (e: ShortcutEvent) =>
+  plain(e) && (e.key === "Delete" || e.key === "Backspace");
+
 function toolShortcut(
   tool: Tool,
   id: ShortcutId,
@@ -150,7 +154,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     description: "Delete the selected polygon point, or the cell",
     group: "Edit",
     noRepeat: true,
-    match: (e) => plain(e) && (e.key === "Delete" || e.key === "Backspace"),
+    match: isDeleteKey,
   },
   {
     // Before "preview", which shares the key.
