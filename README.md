@@ -24,7 +24,7 @@ You need Node 24 and pnpm.
 
 ## Sample comics
 
-The viewer's sample is "The Fable of Daedalus & Icarus" from Power Comics no. 1 (1945), believed to be in the public domain in the United States. See [its credits](apps/viewer/public/sample-credits.txt). The MIT license does not cover it.
+The viewer's sample is "The Fable of Daedalus & Icarus" from Power Comics no. 1 (1945), believed to be in the public domain in the United States. See [its credits](apps/viewer/public/sample-credits.txt). cellwalker's license does not cover it.
 
 For testing, `pnpm samples` writes four generated comics to `/samples/` at the repo root (git-ignored; running it again overwrites them):
 
@@ -35,4 +35,10 @@ For testing, `pnpm samples` writes four generated comics to `/samples/` at the r
 
 ## License
 
-[MIT](LICENSE), except for the sample comic.
+Copyright (C) 2026 Skyler Burger.
+
+cellwalker's code is licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you pass on a changed version, or let people use one over a network, you have to offer them its source under the same license.
+
+**The file format is free for everyone.** Any app can read and write `walkthrough.json`, including closed-source and paid ones, without asking and without credit. The [format specification](docs/walkthrough-format.md) and its [JSON Schema](packages/format/schema/walkthrough-0.1.schema.json) are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). cellwalker claims no rights in the walkthroughs you make.
+
+The sample comic is not covered by either license. See [its credits](apps/viewer/public/sample-credits.txt).
