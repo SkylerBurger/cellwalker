@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import workerScript from "../public/share-target.js?raw";
-import { consumeShareLaunch, takeSharedComic } from "./shared-comic.js";
+import { takeSharedComic } from "./shared-comic.js";
 
 const SCOPE = "https://example.com/viewer/";
 
@@ -143,25 +143,5 @@ describe("a comic no viewer came for", () => {
     vi.setSystemTime(Date.now() + 61_000);
     await navigate(`?share=${key}`);
     expect((await takeSharedComic(key, storage)).name).toBe("a.cbz");
-  });
-});
-
-describe("consumeShareLaunch", () => {
-  function fakeWindow(href: string) {
-    const replaceState = vi.fn();
-    const w = { location: { href }, history: { state: null, replaceState } };
-    return { w: w as unknown as Window, replaceState };
-  }
-
-  it("is null for an ordinary start", () => {
-    const { w, replaceState } = fakeWindow(SCOPE);
-    expect(consumeShareLaunch(w)).toBeNull();
-    expect(replaceState).not.toHaveBeenCalled();
-  });
-
-  it.each(["123-abc", "failed"])("returns and clears share=%s", (result) => {
-    const { w, replaceState } = fakeWindow(`${SCOPE}?share=${result}`);
-    expect(consumeShareLaunch(w)).toBe(result);
-    expect(String(replaceState.mock.calls[0]?.[2])).toBe(SCOPE);
   });
 });

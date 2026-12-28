@@ -258,4 +258,57 @@ describe("createBookOpener", () => {
     expect(b.close).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
   });
+
+  describe("with a file still being fetched", () => {
+    function setUp() {
+      const fetched = Promise.withResolvers<File>();
+      const load = vi.fn(async () => {});
+      const onLoaded = vi.fn();
+      const onError = vi.fn();
+      const openCbz = vi.fn(async () => fakeBook());
+      const reader = { load };
+      const open = createBookOpener({
+        findStart,
+        openCbz,
+        reader,
+        onLoaded,
+        onError,
+      });
+      return { fetched, open, openCbz, load, onLoaded, onError };
+    }
+
+    it("opens it when it arrives", async () => {
+      const { fetched, open, onLoaded } = setUp();
+      const opened = open(fetched.promise);
+      const f = file("sample.cbz");
+      fetched.resolve(f);
+      expect(await opened).toBe(true);
+      expect(onLoaded.mock.calls[0]?.[1]).toBe(f);
+    });
+
+    it("does not replace a book opened while it was fetched", async () => {
+      const { fetched, open, load } = setUp();
+      const opened = open(fetched.promise);
+      expect(await open(file("own.cbz"))).toBe(true);
+      fetched.resolve(file("sample.cbz"));
+      expect(await opened).toBe(false);
+      expect(load).toHaveBeenCalledOnce();
+    });
+
+    it("rejects if it can't be fetched", async () => {
+      const { fetched, open, onError } = setUp();
+      const opened = open(fetched.promise);
+      fetched.reject(new Error("offline"));
+      await expect(opened).rejects.toThrow("offline");
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it("keeps quiet about a failed fetch once a newer open started", async () => {
+      const { fetched, open } = setUp();
+      const opened = open(fetched.promise);
+      await open(file("own.cbz"));
+      fetched.reject(new Error("offline"));
+      expect(await opened).toBe(false);
+    });
+  });
 });

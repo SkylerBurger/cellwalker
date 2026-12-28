@@ -90,6 +90,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ["**/*.{html,js,css,svg,png,ico,webmanifest}"],
         navigateFallback: "index.html",
+        // Links to files next to the app, such as the licenses, open the file.
+        navigateFallbackDenylist: [/\.(txt|md|cbz)$/],
         // Receives comics from the Share menu (`share_target` above).
         importScripts: ["share-target.js"],
         globIgnores: ["share-target.js"],

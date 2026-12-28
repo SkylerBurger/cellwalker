@@ -6,13 +6,15 @@ import {
   type ReaderEvent,
 } from "@cellwalker/player";
 import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
-import { listenForLaunchedFiles } from "./launch-queue.js";
+import { consumeLaunchParam } from "./launch-param.js";
+import { listenForLaunches } from "./launch-queue.js";
 import { createBookOpener } from "./open-book.js";
 import { setUpPageJump } from "./page-jump.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
+import { fetchSampleComic } from "./sample-comic.js";
 import { findSavedStart } from "./saved-start.js";
-import { consumeShareLaunch, takeSharedComic } from "./shared-comic.js";
+import { takeSharedComic } from "./shared-comic.js";
 import { layoutFor, layoutZones } from "./tap-zone-layouts.js";
 import { setUpTapZoneSettings } from "./tap-zone-settings.js";
 import { loadTapZones, saveTapZones } from "./tap-zone-store.js";
@@ -27,6 +29,7 @@ import {
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
+  SAMPLE_ERROR_MESSAGE,
   SHARE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
@@ -265,20 +268,39 @@ async function openWithSplash(file: File | Promise<File>): Promise<boolean> {
   pageJump.close();
   showLoading();
   try {
-    return await open(await file);
+    return await open(file);
   } finally {
     if (--pendingOpens === 0 && !awaitingPage) hideLoading();
   }
 }
 
-listenForLaunchedFiles((file) => openWithSplash(file));
-const sharedKey = consumeShareLaunch();
-if (sharedKey !== null) {
-  openWithSplash(takeSharedComic(sharedKey)).catch((error: unknown) => {
+/** Opens a comic that has to be fetched first, with a message if it can't be. */
+async function openFetched(
+  file: Promise<File>,
+  errorMessage: string,
+): Promise<void> {
+  try {
+    await openWithSplash(file);
+  } catch (error) {
     console.error(error);
-    showMessage(SHARE_ERROR_MESSAGE, "error");
-  });
+    showMessage(errorMessage, "error");
+  }
 }
+
+let openingSample = false;
+/** Once at a time: a link that starts the installed app asks for it twice. */
+async function openSample(): Promise<void> {
+  if (openingSample) return;
+  openingSample = true;
+  await openFetched(fetchSampleComic(), SAMPLE_ERROR_MESSAGE);
+  openingSample = false;
+}
+
+listenForLaunches(openWithSplash, openSample);
+const sharedKey = consumeLaunchParam("share");
+if (sharedKey !== null)
+  void openFetched(takeSharedComic(sharedKey), SHARE_ERROR_MESSAGE);
+if (consumeLaunchParam("sample") !== null) void openSample();
 
 function resize(): void {
   reader.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
@@ -393,6 +415,7 @@ modeButton.addEventListener("click", () => {
 const chooseFile = (): void => fileInput.click();
 el("open-button").addEventListener("click", chooseFile);
 el("open-comic").addEventListener("click", chooseFile);
+el("open-sample").addEventListener("click", openSample);
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   fileInput.value = "";

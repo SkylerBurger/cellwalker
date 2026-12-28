@@ -1,0 +1,14 @@
+sample.cbz: "The Fable of Daedalus & Icarus", from Power Comics no. 1 (Holyoke /
+Narrative Publishing, 1945). The cover and the complete one-page story.
+
+The artist is not known to us.
+
+Scan: Digital Comic Museum, https://digitalcomicmuseum.com/index.php?dlid=13535
+Walkthrough: made for cellwalker in the cellwalker editor.
+
+Copyright: believed to be in the public domain in the United States. A comic
+published there in 1945 had to have its copyright renewed after 28 years, and
+Power Comics is not in the inventory of renewed periodicals at
+https://onlinebooks.library.upenn.edu/cce/firstperiod.html (checked in December
+2026). Other countries may have other rules. cellwalker's MIT license does not
+cover the comic.

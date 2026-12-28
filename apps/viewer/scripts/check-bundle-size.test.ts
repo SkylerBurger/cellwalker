@@ -56,7 +56,7 @@ describe("checkBudget", () => {
     expect(r.ok).toBe(false);
     expect(r.percent).toBeGreaterThan(100);
   });
-  it("budget is 62 KB", () => {
-    expect(BUDGET_BYTES).toBe(62_000);
+  it("budget is 63 KB", () => {
+    expect(BUDGET_BYTES).toBe(63_000);
   });
 });

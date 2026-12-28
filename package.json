@@ -8,6 +8,8 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "build:site": "pnpm --filter @cellwalker/viewer --filter @cellwalker/editor build:site && cp -R site/. dist/site/",
+    "preview:site": "pnpm --filter @cellwalker/viewer exec vite preview --base /cellwalker/ --outDir ../../dist/site --port 4180 --strictPort",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

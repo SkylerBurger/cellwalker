@@ -45,7 +45,7 @@ cellwalker/
 **App frameworks:**
 
 - **Editor: React.** The framework only drives the editor's chrome (toolbar, page strip, cell list, settings, overlays); playback and geometry stay in the framework-free packages. React was chosen because issues are meant to be handed to any developer or agent, and it is the most widely known, and because it has mature tools for the editor's needs (e.g. dnd-kit for reordering cells, well-known undo/redo state patterns). Svelte's main advantage, a smaller and faster bundle, matters least for a desktop authoring tool.
-- **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple. The viewer has a 62 KB gzip bundle budget (JS + CSS, checked by `pnpm size` in CI). To stay small, `format` uses `zod/mini` with Zod's English messages loaded, and `cbz` keeps writing apart from reading: `openCbz` is read-only, and only the editor uses `openWritableCbz`, which brings in the ZIP writer.
+- **Viewer: plain TypeScript, no UI framework.** It is mostly a full-screen canvas with tap/swipe zones, so a thin shell around `player` keeps the PWA small and fast and keeps the Capacitor wrapper simple. The viewer has a 63 KB gzip bundle budget (JS + CSS, checked by `pnpm size` in CI). To stay small, `format` uses `zod/mini` with Zod's English messages loaded, and `cbz` keeps writing apart from reading: `openCbz` is read-only, and only the editor uses `openWritableCbz`, which brings in the ZIP writer.
 
 **Rendering:** the player draws with **Canvas 2D** behind a small `Renderer` interface, so a WebGL renderer can be added later without changing playback logic. Canvas 2D holds 60 fps with real comics on a desktop, a high-end phone and a 2022 phone (see `packages/player/README.md`). WebGL is only worth it for effects like feathered mask edges, or if a slower target device cannot keep up.
 
@@ -130,11 +130,12 @@ This is the editor as it works today: tools in a rail beside the canvas, rare ac
 ## License and Visibility
 
 - MIT licensed.
-- The repo stays private until the Viewer MVP (M4) ships, then goes public with a hosted demo, so people can read an example comic in the light viewer without loading the editor.
+- The repo is public, with both apps hosted on GitHub Pages: a landing page at `/cellwalker/`, the viewer at `/cellwalker/viewer/` and the editor at `/cellwalker/editor/`. People can read a sample comic in the light viewer without loading the editor.
+- The sample comic is in the public domain in the United States, as far as we can tell, and is not under the MIT license. Its source is in `apps/viewer/public/sample-credits.txt`.
 
 ## Work Tracking
 
-- Repo: https://github.com/SkylerBurger/cellwalker (private for now)
+- Repo: https://github.com/SkylerBurger/cellwalker
 - Board: https://github.com/users/SkylerBurger/projects/5
 - Ticket slugs: `CW-<issue #>`; branches `CW-<n>_<short-description>`
 - Each issue has an area label (`area:*`), a milestone, and acceptance criteria, so it can be handed to any developer or agent on its own.
