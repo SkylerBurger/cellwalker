@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>cellwalker: read comics cell by cell</title>
+    <meta
+      name="description"
+      content="A free, open-source comic viewer and editor for guided, cell-by-cell reading of CBZ files."
+    />
+    <link rel="icon" href="viewer/icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#ffffff, #111111);
+        --text: light-dark(#1a1a1a, #f0f0f0);
+        --muted: light-dark(#595959, #a6a6a6);
+        --border: light-dark(#767676, #8a8a8a);
+        --link: light-dark(#0b57d0, #a8c7fa);
+      }
+      body {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+        background: var(--page);
+        color: var(--text);
+        font:
+          1.05rem/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2.5rem;
+        align-items: center;
+        justify-content: center;
+      }
+      .intro {
+        flex: 1 1 20rem;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 2.4rem;
+        line-height: 1.2;
+      }
+      .playback {
+        width: 320px;
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+      }
+      a {
+        color: var(--link);
+      }
+      .button {
+        display: inline-block;
+        padding: 0.7rem 1.4rem;
+        border-radius: 6px;
+        background: var(--text);
+        color: var(--page);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin: 0.75rem 0;
+        padding-left: 1rem;
+        border-left: 3px solid var(--border);
+      }
+      footer {
+        margin-top: 2.5rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="intro">
+        <h1>cellwalker</h1>
+        <p>
+          Read a comic one cell at a time. Each cell fills the screen, then
+          glides and reshapes into the next.
+        </p>
+        <p><a class="button" href="viewer/?sample">Read the sample comic</a></p>
+        <ul>
+          <li>
+            <a href="viewer/">Viewer</a>: opens the CBZ comics on your device.
+          </li>
+          <li>
+            <a href="editor/">Editor</a>: draws the cells and sets their order,
+            then saves them inside the CBZ.
+          </li>
+        </ul>
+        <p>
+          Both are free, work offline after the first visit, and can be
+          installed from the browser. Your comics stay on your device.
+        </p>
+      </div>
+      <picture>
+        <source
+          srcset="guided-playback-still.jpg"
+          media="(prefers-reduced-motion: reduce)"
+        />
+        <img
+          class="playback"
+          src="guided-playback.gif"
+          width="320"
+          height="498"
+          alt="The viewer moving through a comic page: each cell zooms in, then changes shape into the next one."
+        />
+      </picture>
+    </main>
+    <footer>
+      <a href="https://github.com/SkylerBurger/cellwalker">Source on GitHub</a>
+      (MIT license). The sample is &ldquo;The Fable of Daedalus &amp;
+      Icarus&rdquo; from Power Comics no. 1, 1945 (<a
+        href="viewer/sample-credits.txt"
+        >credits and copyright</a
+      >).
+    </footer>
+  </body>
+</html>
