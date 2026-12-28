@@ -693,6 +693,17 @@ h1 {
   fill: var(--accent);
 }
 
+.tool-handle.is-adding {
+  fill: var(--accent);
+  opacity: 0.6;
+}
+
+/* A click adds a vertex here, whatever cell lies under the pointer. */
+.canvas-surface[data-adding],
+.canvas-surface[data-adding] * {
+  cursor: copy !important;
+}
+
 .tool-handle-hit {
   fill: transparent;
   stroke: none;

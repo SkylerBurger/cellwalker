@@ -40,6 +40,8 @@ export interface CanvasTools {
   draft: RectShape | null;
   /** The select tool's dragged shape, or null. */
   preview: SelectPreview | null;
+  /** Where the pointer hovers while Alt is held, screen px, or null. */
+  altPoint: Point | null;
   /** The polygon being drawn, or null. */
   polygon: PolygonPreview | null;
   /** Whether a polygon draft has points (Backspace belongs to it). */
@@ -53,6 +55,7 @@ export interface CanvasTools {
   onPointerUp(event: PointerEvent<HTMLElement>): void;
   /** Pointer cancelled or capture lost: drop the gesture without an edit. */
   onPointerCancel(event: PointerEvent<HTMLElement>): void;
+  onPointerLeave(): void;
 }
 
 interface Gesture {
@@ -210,6 +213,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     // A gesture left over from a tool switch mid-drag is not shown.
     draft: tool === "box" ? draft : null,
     preview: tool === "select" ? select.preview : null,
+    altPoint: tool === "select" ? select.altPoint : null,
     polygon: polygon.draft,
     hasPolygonDraft: polygon.hasDraft,
     undoPolygonPoint: polygon.undoPoint,
@@ -232,5 +236,6 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
       onPointerCancel(event);
       select.onPointerCancel(event);
     },
+    onPointerLeave: select.onPointerLeave,
   };
 }

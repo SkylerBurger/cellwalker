@@ -1,4 +1,5 @@
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
+import type { Point } from "@cellwalker/geometry";
 import { shapeOutline } from "../canvas/outline.js";
 import { rubberBand, CLOSE_PX } from "../canvas/polygon-draft.js";
 import { viewUnits } from "../canvas/tools.js";
@@ -183,6 +184,7 @@ export function ToolOverlay({
   selected,
   vertex,
   preview,
+  adding,
   polygon,
 }: {
   tool: Tool;
@@ -195,6 +197,8 @@ export function ToolOverlay({
   vertex: number | null;
   /** The shape being dragged, or null. */
   preview: Shape | null;
+  /** Where a click would add a vertex, or null. */
+  adding: Point | null;
   /** The polygon being drawn, or null. */
   polygon: PolygonPreview | null;
 }) {
@@ -220,6 +224,15 @@ export function ToolOverlay({
       )}
       {polygon && (
         <PolygonDraft draft={polygon} zoom={zoom} viewWidth={viewWidth} />
+      )}
+      {adding && (
+        <circle
+          className="tool-handle is-adding"
+          cx={adding[0]}
+          cy={adding[1]}
+          r={HANDLE_PX / 2 / zoom}
+          vectorEffect="non-scaling-stroke"
+        />
       )}
       {shape && <Handles shape={shape} zoom={zoom} vertex={vertex} />}
     </>

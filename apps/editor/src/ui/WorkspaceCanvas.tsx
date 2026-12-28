@@ -13,6 +13,7 @@ import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
 import {
   normalizeWheel,
+  screenToView,
   panCamera,
   wheelZoomFactor,
   zoomAtScreenPoint,
@@ -28,6 +29,7 @@ import {
   type FitKey,
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
+import { addSpot } from "../canvas/select-gesture.js";
 import { polygonBackspaceAction } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { useEditor } from "../state/app-store.js";
@@ -373,6 +375,18 @@ function CanvasStage({
     screenPoint,
   });
 
+  const selectedShape =
+    selectedCell === null ? null : (shapes[selectedCell] ?? null);
+  // Worked out here, so that it follows the camera too.
+  const adding =
+    tools.altPoint && !panning && !spaceDown
+      ? addSpot(
+          selectedShape,
+          screenToView(camera, viewport, tools.altPoint),
+          camera.zoom,
+        )
+      : null;
+
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const endDrag = () => {
@@ -480,6 +494,7 @@ function CanvasStage({
           className="canvas-surface"
           style={{ cursor }}
           data-tool={panning || spaceDown ? "pan" : tool}
+          data-adding={adding !== null || undefined}
           data-pointer-used={pointerUsed || undefined}
           tabIndex={0}
           role="group"
@@ -489,6 +504,7 @@ function CanvasStage({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onLostPointerCapture={onPointerCancel}
+          onPointerLeave={tools.onPointerLeave}
           onMouseDown={(e) => {
             // No middle-click autoscroll.
             if (e.button === 1) e.preventDefault();
@@ -525,10 +541,9 @@ function CanvasStage({
                 zoom={camera.zoom}
                 viewWidth={sceneWidth}
                 draft={tools.draft}
-                selected={
-                  selectedCell === null ? null : (shapes[selectedCell] ?? null)
-                }
-                vertex={selectedVertex}
+                selected={selectedShape}
+                vertex={tools.preview ? tools.preview.vertex : selectedVertex}
+                adding={adding?.point ?? null}
                 preview={tools.preview?.shape ?? null}
                 polygon={tools.polygon}
               />

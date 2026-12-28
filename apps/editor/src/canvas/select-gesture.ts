@@ -5,10 +5,14 @@ import type { Point } from "@cellwalker/geometry";
 import { lockedCorner, type CornerLock } from "./axis-lock.js";
 import {
   moveShape,
+  insertVertex,
   moveVertex,
+  nearestOnOutline,
   resizeRect,
+  type OutlineSpot,
   type RectHandle,
 } from "./shape-edit.js";
+import { viewUnits } from "./tools.js";
 
 /** What a drag grabbed: the whole shape, a rect handle or a polygon vertex. */
 export type Drag =
@@ -61,6 +65,39 @@ export function handleCursor(handle: RectHandle): string {
     default:
       return "ew-resize";
   }
+}
+
+/** How close to the outline the pointer must be to add a vertex, screen px. */
+export const ADD_REACH_PX = 10;
+/** A new vertex stays this far from the others, whose handles win, screen px. */
+export const ADD_CLEAR_PX = 12;
+
+/** Where a press at `p` (view units) would add a vertex to the shape, or null. */
+export function addSpot(
+  shape: Shape | null | undefined,
+  p: Point,
+  zoom: number,
+): OutlineSpot | null {
+  if (shape?.type !== "polygon") return null;
+  return nearestOnOutline(
+    (shape as PolygonShape).points,
+    p,
+    viewUnits(ADD_REACH_PX, zoom),
+    viewUnits(ADD_CLEAR_PX, zoom),
+  );
+}
+
+/** The polygon with a vertex added at the spot. */
+export function withVertexAt(shape: Shape, spot: OutlineSpot): PolygonShape {
+  const poly = shape as PolygonShape;
+  return {
+    ...poly,
+    points: insertVertex(
+      poly.points,
+      spot.index,
+      spot.point,
+    ) as PolygonShape["points"],
+  };
 }
 
 const sameRect = (a: RectShape, b: RectShape) =>
