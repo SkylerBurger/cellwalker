@@ -124,6 +124,8 @@ export interface EditorState {
    */
   writingFiles: number;
   notices: Notice[];
+  /** A brief message that goes away by itself, or null. */
+  toast: Notice | null;
   /** The active canvas tool. Kept when a book is opened. */
   tool: Tool;
   /** Index into the selected view's cells, or null when no cell is selected. */
@@ -300,6 +302,10 @@ export interface EditorActions {
   dismissError(): void;
   /** Shows an error that did not come from opening a book. */
   showError(message: string): void;
+  /** Shows a brief message, replacing the one before it. */
+  showToast(message: string): void;
+  /** Hides that toast, unless a newer one has replaced it. */
+  dismissToast(id: number): void;
 }
 
 export interface ApplyEditOptions {
@@ -1032,6 +1038,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
       saving: false,
       writingFiles: 0,
       notices: [],
+      toast: null,
       tool: "select",
       selectedCell: null,
       selectedVertex: null,
@@ -1189,6 +1196,7 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
             { walkthrough, selectedView, selectedCell },
             options?.selectVertex,
           ),
+          toast: null, // It was about the document before this edit.
           past,
           future: [],
         });
@@ -1445,6 +1453,14 @@ export function createEditorStore(deps: EditorDeps): EditorStore {
 
       showError(message) {
         set({ error: message });
+      },
+
+      showToast(message) {
+        set({ toast: { id: nextNoticeId++, text: message } });
+      },
+
+      dismissToast(id) {
+        if (get().toast?.id === id) set({ toast: null });
       },
     };
   });
