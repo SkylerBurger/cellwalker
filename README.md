@@ -4,7 +4,7 @@
 
 An open-source, cell-by-cell ("guided view") reader and editor for CBZ comics.
 
-**[Read the sample comic](https://skylerburger.github.io/cellwalker/viewer/?sample)** · [Open the viewer](https://skylerburger.github.io/cellwalker/viewer/) · [Open the editor](https://skylerburger.github.io/cellwalker/editor/)
+**[Read the sample comic](https://skylerburger.github.io/cellwalker/viewer/?sample)** · [Open the viewer](https://skylerburger.github.io/cellwalker/viewer/) · [Open the editor](https://skylerburger.github.io/cellwalker/editor/) · [User guide](https://skylerburger.github.io/cellwalker/guide/)
 
 ![The viewer moving through a comic page: each cell zooms in, then changes shape into the next one.](site/guided-playback.gif)
 
@@ -20,7 +20,7 @@ You need Node 24 and pnpm.
 
 - `pnpm install`, then `pnpm dev` starts the editor on http://localhost:5173 and the viewer on http://localhost:5174.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm size` are the checks CI runs.
-- `pnpm build:site` builds the [hosted site](https://skylerburger.github.io/cellwalker/) into `dist/site`: the landing page from `site/`, with the two apps beside each other below it. `pnpm preview:site` serves it on http://localhost:4180/cellwalker/. CI publishes it from `main`.
+- `pnpm build:site` builds the [hosted site](https://skylerburger.github.io/cellwalker/) into `dist/site`: the landing page and the [user guide](site/guide) from `site/`, with the two apps beside each other below it. `pnpm preview:site` serves it on http://localhost:4180/cellwalker/. CI publishes it from `main`.
 
 ## Sample comics
 
