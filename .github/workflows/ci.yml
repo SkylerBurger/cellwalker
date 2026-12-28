@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Publishes the site without a new commit (the first time, for example).
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,3 +38,27 @@ jobs:
       - run: pnpm build
       - name: Viewer bundle size
         run: pnpm size
+
+      # Built on every run, so a pull request that breaks it fails here.
+      - name: Build the site
+        run: pnpm build:site
+      # Public only: GitHub Pages can't serve a private repo on the free plan.
+      - name: Upload the site
+        if: github.ref == 'refs/heads/main' && !github.event.repository.private
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
