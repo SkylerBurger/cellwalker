@@ -32,8 +32,19 @@ export interface PhaseTime {
   ms: number;
 }
 
+/** How the folder differs from the last visit. */
+export interface Changes {
+  unchanged: number;
+  added: string[];
+  changed: string[];
+  moved: { from: string; to: string }[];
+  /** Gone, or no longer readable. */
+  removed: string[];
+}
+
 export interface ScanResult {
   comics: Comic[];
+  changes?: Changes;
   failures: Failure[];
   phases: PhaseTime[];
 }
@@ -146,9 +157,52 @@ async function makeThumbnail(page: Blob): Promise<Blob> {
   }
 }
 
-/** Reads the details and covers of listed files, adding to `result`. */
+/** Works out what happened to each comic since `saved`. */
+export function findChanges(
+  saved: readonly Comic[],
+  comics: readonly Comic[],
+): Changes {
+  const savedByPath = new Map(saved.map((comic) => [comic.path, comic]));
+  const paths = new Set(comics.map(({ path }) => path));
+  const missing = saved.filter(({ path }) => !paths.has(path));
+  const changes: Changes = {
+    unchanged: 0,
+    added: [],
+    changed: [],
+    moved: [],
+    removed: [],
+  };
+  for (const { path, fingerprint, size, modified } of comics) {
+    const before = savedByPath.get(path);
+    if (before) {
+      if (before.size === size && before.modified === modified) {
+        changes.unchanged++;
+      } else {
+        changes.changed.push(path);
+      }
+      continue;
+    }
+    // A new path with a missing comic's pages: it moved or was renamed.
+    const from = missing.findIndex((old) => old.fingerprint === fingerprint);
+    if (from === -1) {
+      changes.added.push(path);
+    } else {
+      changes.moved.push({ from: missing[from]!.path, to: path });
+      missing.splice(from, 1);
+    }
+  }
+  changes.removed = missing.map(({ path }) => path);
+  return changes;
+}
+
+/**
+ * Reads the details and covers of listed files, adding to `result`. A file with
+ * the path, size and date of a `saved` comic is not read again, and a comic
+ * with the same pages as a saved one keeps its cover.
+ */
 export async function readComics(
   files: readonly FoundFile[],
+  saved: readonly Comic[],
   result: ScanResult,
   options: ScanOptions,
 ): Promise<void> {
@@ -161,9 +215,19 @@ export async function readComics(
     options,
   );
 
+  const savedByPath = new Map(saved.map((comic) => [comic.path, comic]));
+  const toRead = opened.filter(({ path, file }) => {
+    const known = savedByPath.get(path);
+    if (known?.size !== file.size || known.modified !== file.lastModified) {
+      return true;
+    }
+    result.comics.push(known);
+    return false;
+  });
+
   const books = await timePhase(
     "read ZIP directory",
-    opened,
+    toRead,
     ({ path }) => path,
     async ({ path, file }): Promise<{ cbz: Cbz; comic: Comic }> => {
       const cbz = await openCbz(file);
@@ -186,12 +250,22 @@ export async function readComics(
     options,
   );
   result.comics.push(...books.map(({ comic }) => comic));
+  result.changes = findChanges(saved, result.comics);
 
-  for (let start = 0; start < books.length; start += COVER_BATCH) {
-    await readCovers(books.slice(start, start + COVER_BATCH), result, {
+  const savedCovers = new Map(
+    saved.map(({ fingerprint, cover }) => [fingerprint, cover]),
+  );
+  const uncovered: typeof books = [];
+  for (const book of books) {
+    book.comic.cover = savedCovers.get(book.comic.fingerprint);
+    if (book.comic.cover) await book.cbz.close();
+    else uncovered.push(book);
+  }
+  for (let start = 0; start < uncovered.length; start += COVER_BATCH) {
+    await readCovers(uncovered.slice(start, start + COVER_BATCH), result, {
       ...options,
       onProgress: (phase, done) =>
-        options.onProgress?.(phase, start + done, books.length),
+        options.onProgress?.(phase, start + done, uncovered.length),
     });
   }
 }

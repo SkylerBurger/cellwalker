@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Library spike</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -21,10 +22,12 @@
     </p>
     <p class="actions">
       <button id="pick">Pick a folder</button>
+      <button id="again" disabled>Scan the saved folder again</button>
       <label class="button">
         Pick with the fallback
         <input id="fallback" type="file" webkitdirectory multiple />
       </label>
+      <button id="forget">Forget everything</button>
     </p>
     <p id="status" role="status">Pick a folder to scan.</p>
     <table id="phases" hidden>
