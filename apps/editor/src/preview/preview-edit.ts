@@ -15,6 +15,7 @@ import type {
 } from "@cellwalker/format";
 import type { ViewTransform } from "@cellwalker/player";
 import type { Point } from "@cellwalker/geometry";
+import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import {
   dragShape,
   rectHandlePoints,
@@ -112,6 +113,10 @@ export interface PreviewDrag {
   startScreen: Point;
   /** Handle position minus pointer-down position, screen px (no jump). */
   grabOffset: Point;
+  /** The latest pointer position, screen px. */
+  screen: Point;
+  /** Set while Shift limits a vertex's movement. */
+  lock: CornerLock | null;
   /** Whether the pointer has moved past the drag threshold (stays true). */
   active: boolean;
   /** The shape to preview: `original` until `active`. */
@@ -131,6 +136,8 @@ export function startPreviewDrag(
       handle.screen[0] - screenPoint[0],
       handle.screen[1] - screenPoint[1],
     ],
+    screen: screenPoint,
+    lock: null,
     active: false,
     shape,
   };
@@ -143,13 +150,16 @@ export function startPreviewDrag(
  * view `[0, viewWidth] x [0, 1]` and stops short of self-intersection; a rect
  * handle resizes with `resizeRect`, clamped to the view, never inverting, and
  * keeping each side at least `MIN_BOX_PX` screen px (`MIN_BOX_PX / zoom` view
- * units) from the fixed edge.
+ * units) from the fixed edge. While `shift` is held, a vertex moves in one
+ * direction only, as on the canvas; call this with the same point when Shift
+ * alone changes.
  */
 export function updatePreviewDrag(
   drag: PreviewDrag,
   screenPoint: Point,
   transform: ViewTransform,
   viewWidth: number,
+  shift = false,
 ): PreviewDrag {
   const active =
     drag.active ||
@@ -157,12 +167,29 @@ export function updatePreviewDrag(
       screenPoint[0] - drag.startScreen[0],
       screenPoint[1] - drag.startScreen[1],
     ) >= DRAG_THRESHOLD_PX;
-  if (!active) return { ...drag, active };
-  const target = transform.screenToView([
-    screenPoint[0] + drag.grabOffset[0],
-    screenPoint[1] + drag.grabOffset[1],
-  ]);
+  const toView = (p: Point) =>
+    transform.screenToView([
+      p[0] + drag.grabOffset[0],
+      p[1] + drag.grabOffset[1],
+    ]);
+  const target = toView(screenPoint);
   const h = drag.handle;
+  const at =
+    h.kind === "vertex"
+      ? (drag.shape as PolygonShape).points[h.index]
+      : undefined;
+  const lock = at
+    ? nextVertexLock(
+        drag.lock,
+        shift,
+        at,
+        toView(drag.screen),
+        target,
+        viewUnits(DRAG_THRESHOLD_PX, transform.zoom),
+      )
+    : null;
+  const next = { ...drag, screen: screenPoint, lock, active };
+  if (!active) return next;
   const kind: Drag =
     h.kind === "vertex"
       ? { kind: "vertex", index: h.index }
@@ -175,8 +202,9 @@ export function updatePreviewDrag(
     target,
     viewWidth,
     viewUnits(MIN_BOX_PX, transform.zoom),
+    lock,
   );
-  return { ...drag, active, shape };
+  return { ...next, shape };
 }
 
 /**

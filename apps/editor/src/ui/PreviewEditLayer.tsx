@@ -16,6 +16,7 @@ import {
   type PreviewEditTarget,
 } from "../preview/preview-book.js";
 import type { Walkthrough } from "@cellwalker/format";
+import { listenForShift } from "./shift-key.js";
 
 const HANDLE_PX = 8;
 /** Pointer hit radius in screen px (ToolOverlay's 12 px box, a little larger). */
@@ -36,7 +37,8 @@ const pointsAttr = (points: readonly Point[]) =>
  * Edit handles over the preview canvas, in the canvas's CSS-px space. The SVG
  * itself ignores the pointer; only a pointer-down within the hit radius of a
  * handle is taken, so everything else reaches the Reader. A drag commits once
- * on pointer-up through `onCommit`.
+ * on pointer-up through `onCommit`. Holding Shift moves a vertex in one
+ * direction only.
  */
 export function PreviewEditLayer({
   target,
@@ -67,6 +69,29 @@ export function PreviewEditLayer({
       controlRef.current = { dragging: false, cancel: () => {} };
     },
     [controlRef],
+  );
+
+  const latest = useRef({ transform, viewWidth: target.viewWidth });
+  useEffect(() => {
+    latest.current = { transform, viewWidth: target.viewWidth };
+  });
+
+  const update = (screen: Point, shift: boolean) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const { transform, viewWidth } = latest.current;
+    const next = updatePreviewDrag(d, screen, transform, viewWidth, shift);
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  // Shift locks and frees a dragged vertex without the pointer moving.
+  useEffect(
+    () =>
+      listenForShift((down) => {
+        if (dragRef.current) update(dragRef.current.screen, down);
+      }),
+    [],
   );
 
   const finish = () => {
@@ -148,18 +173,7 @@ export function PreviewEditLayer({
                 e.currentTarget.setPointerCapture(e.pointerId);
                 begin(startPreviewDrag(target.shape, hit, local(e)));
               }}
-              onPointerMove={(e) => {
-                const d = dragRef.current;
-                if (!d) return;
-                const next = updatePreviewDrag(
-                  d,
-                  local(e),
-                  transform,
-                  target.viewWidth,
-                );
-                dragRef.current = next;
-                setDrag(next);
-              }}
+              onPointerMove={(e) => update(local(e), e.shiftKey)}
               onPointerUp={(e) => {
                 const d = dragRef.current;
                 if (!d) return;
