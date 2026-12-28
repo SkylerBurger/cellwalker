@@ -12,6 +12,7 @@ import { setUpPageJump } from "./page-jump.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
 import { findSavedStart } from "./saved-start.js";
+import { consumeShareLaunch, takeSharedComic } from "./shared-comic.js";
 import { layoutFor, layoutZones } from "./tap-zone-layouts.js";
 import { setUpTapZoneSettings } from "./tap-zone-settings.js";
 import { loadTapZones, saveTapZones } from "./tap-zone-store.js";
@@ -26,6 +27,7 @@ import {
 import {
   EMPTY_BOOK_MESSAGE,
   PAGE_ERROR_MESSAGE,
+  SHARE_ERROR_MESSAGE,
   fallbackNotice,
   formatPosition,
   fullscreenLabel,
@@ -256,20 +258,27 @@ const open = createBookOpener<Cbz>({
  * Opens a file behind the splash. It stays up until every open in flight has
  * settled and the first page of the book is on screen.
  */
-async function openWithSplash(file: File): Promise<boolean> {
+async function openWithSplash(file: File | Promise<File>): Promise<boolean> {
   pendingOpens++;
   // They would cover the splash: a file can be dropped or launched over them.
   settings.close();
   pageJump.close();
   showLoading();
   try {
-    return await open(file);
+    return await open(await file);
   } finally {
     if (--pendingOpens === 0 && !awaitingPage) hideLoading();
   }
 }
 
 listenForLaunchedFiles((file) => openWithSplash(file));
+const sharedKey = consumeShareLaunch();
+if (sharedKey !== null) {
+  openWithSplash(takeSharedComic(sharedKey)).catch((error: unknown) => {
+    console.error(error);
+    showMessage(SHARE_ERROR_MESSAGE, "error");
+  });
+}
 
 function resize(): void {
   reader.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);

@@ -8,6 +8,12 @@ type Manifest = Partial<ManifestOptions> & {
     accept: Record<string, string[]>;
   }[];
   launch_handler: { client_mode: string };
+  share_target: {
+    action: string;
+    method: "POST";
+    enctype: "multipart/form-data";
+    params: { files: { name: string; accept: string[] }[] };
+  };
 };
 
 const manifest: Manifest = {
@@ -37,6 +43,27 @@ const manifest: Manifest = {
     },
   ],
   launch_handler: { client_mode: "focus-existing" },
+  // Android's Share menu. It matches on the MIME type, and apps do not agree on
+  // the one for a .cbz.
+  share_target: {
+    action: "./share-target",
+    method: "POST",
+    enctype: "multipart/form-data",
+    params: {
+      files: [
+        {
+          name: "comic",
+          accept: [
+            "application/vnd.comicbook+zip",
+            "application/x-cbz",
+            "application/zip",
+            "application/octet-stream",
+            ".cbz",
+          ],
+        },
+      ],
+    },
+  },
 };
 
 export default defineConfig(({ mode }) => ({
@@ -63,6 +90,9 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globPatterns: ["**/*.{html,js,css,svg,png,ico,webmanifest}"],
         navigateFallback: "index.html",
+        // Receives comics from the Share menu (`share_target` above).
+        importScripts: ["share-target.js"],
+        globIgnores: ["share-target.js"],
       },
       devOptions: { enabled: false },
     }),
