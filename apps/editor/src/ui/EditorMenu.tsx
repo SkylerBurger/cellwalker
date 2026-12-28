@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   FileDown,
   FileUp,
   FolderOpen,
@@ -16,7 +17,8 @@ import {
   useEditor,
 } from "../state/app-store.js";
 import { selectCanSaveAs } from "../state/editor-store.js";
-import { Menu, MenuItem, MenuSeparator } from "./Menu.js";
+import { GUIDE_URL } from "./guide-url.js";
+import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu.js";
 import { PreferencesDialog } from "./PreferencesDialog.js";
 import { shortcutKeys } from "./shortcuts.js";
 import { useFilePicker } from "./use-file-picker.js";
@@ -81,6 +83,7 @@ export function EditorMenu() {
           opensDialog
           onSelect={() => editorStore.getState().openHelp()}
         />
+        <MenuLink label="User guide" icon={BookOpen} href={GUIDE_URL} />
       </Menu>
       {book.input}
       {json.input}

@@ -145,6 +145,37 @@ export function MenuItem({
   );
 }
 
+/** A menu item that opens a page in a new tab, so the open book stays. */
+export function MenuLink({
+  label,
+  icon: Icon,
+  href,
+}: {
+  label: string;
+  icon: LucideIcon;
+  href: string;
+}) {
+  return (
+    <a
+      role="menuitem"
+      className="menu-item"
+      tabIndex={-1}
+      href={href}
+      target="_blank"
+      rel="noopener"
+      // Space chooses a menu item, but does nothing on a link.
+      onKeyDown={(event) => {
+        if (event.key !== " ") return;
+        event.preventDefault();
+        event.currentTarget.click();
+      }}
+    >
+      <Icon className="icon" aria-hidden="true" />
+      {label}
+    </a>
+  );
+}
+
 export function MenuSeparator() {
   return <hr className="menu-separator" />;
 }
