@@ -428,6 +428,24 @@ export function PreviewOverlay({
     };
   }, [request]);
 
+  /** Pans for a handle drag. Returns the new transform, or null at the limit. */
+  const panForDrag = (dx: number, dy: number): ViewTransform | null => {
+    const reader = readerRef.current;
+    const resting = reader?.restingTransform();
+    if (!reader || !resting || !editTarget) return null;
+    const viewport = size.current;
+    const camera = cameraOf(resting, viewport);
+    const next = panEditCamera(camera, viewport, editTarget, dx, dy);
+    if (
+      next.center[0] === camera.center[0] &&
+      next.center[1] === camera.center[1]
+    ) {
+      return null;
+    }
+    reader.setCamera(next);
+    return reader.restingTransform();
+  };
+
   // After the effect above, which makes the reader this one drives. While
   // editing, the reader's own input is off, so nothing can change the cell.
   useEffect(() => {
@@ -546,6 +564,8 @@ export function PreviewOverlay({
             adding={adding}
             onSelectVertex={setSelectedVertex}
             onCommit={applyEdit}
+            onPan={panForDrag}
+            onPanEnd={() => readerRef.current?.settleZoom()}
           />
         )}
       </div>

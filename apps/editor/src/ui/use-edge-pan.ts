@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Point, Viewport } from "@cellwalker/geometry";
 import { createEdgePanLoop } from "./edge-pan-loop.js";
-import { modalIsOpen } from "./modal-state.js";
 
 /** A tool's drag or drawing that pans the canvas at its edge. */
 export interface EdgePanSource {
@@ -14,20 +13,22 @@ export interface EdgePanSource {
 }
 
 /**
- * Pans while a source's pointer is at or past the canvas's edge.
+ * Pans while a source's pointer is at or past the canvas's edge, unless
+ * `isBlocked`.
  */
 export function useEdgePan(
   sources: readonly EdgePanSource[],
   getViewport: () => Viewport,
   panBy: (dx: number, dy: number) => boolean,
+  isBlocked: () => boolean = () => false,
 ): void {
-  const latest = useRef({ sources, getViewport, panBy });
+  const latest = useRef({ sources, getViewport, panBy, isBlocked });
   useEffect(() => {
-    latest.current = { sources, getViewport, panBy };
+    latest.current = { sources, getViewport, panBy, isBlocked };
   });
   useEffect(() => {
     const active = () =>
-      modalIsOpen()
+      latest.current.isBlocked()
         ? undefined
         : latest.current.sources.find((s) => s.edgePointer() !== null);
     const loop = createEdgePanLoop({

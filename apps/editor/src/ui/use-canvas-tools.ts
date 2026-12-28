@@ -236,6 +236,7 @@ export function useCanvasTools(input: CanvasToolsInput): CanvasTools {
     [{ edgePointer, follow, delay: 0 }, select.edgePan, polygon.edgePan],
     input.getViewport,
     input.panBy,
+    modalIsOpen,
   );
 
   // Each gesture starts only under its own tool; moves and releases go to
