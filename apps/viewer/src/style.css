@@ -264,7 +264,9 @@ dialog form {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Scrolls from the top when too short to fit, as on a phone held sideways. */
+  justify-content: safe center;
+  overflow: auto;
   gap: 1rem;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
