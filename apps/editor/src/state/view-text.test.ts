@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeDoc, narrow, view, wide } from "../model/test-helpers.js";
 import {
+  addPageHint,
   autoPairApplyLabel,
   confirmBody,
   confirmButtonLabel,
@@ -215,5 +216,20 @@ describe("describeLayout", () => {
       text: "",
       notes: [],
     });
+  });
+});
+
+describe("addPageHint", () => {
+  it("names each step that is still needed", () => {
+    expect(addPageHint(true, true)).toBe("Add a page from the strip");
+    expect(addPageHint(true, false)).toBe(
+      "Turn on Edit pages and add a page from the strip",
+    );
+    expect(addPageHint(false, true)).toBe(
+      "Open the pages panel and add a page",
+    );
+    expect(addPageHint(false, false)).toBe(
+      "Open the pages panel, turn on Edit pages and add a page",
+    );
   });
 });

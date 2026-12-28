@@ -76,8 +76,8 @@ function InsertPageButton() {
 }
 
 /**
- * The top of the pages panel: turns the controls that change the comic's own
- * pages on and off. Everything else in the editor only changes the walkthrough.
+ * The top of the pages panel: turns the page controls on and off. They change
+ * the comic's own pages, or which pages the walkthrough shows.
  */
 export function PageTools() {
   const editing = useEditor((s) => s.editingPages);
@@ -97,8 +97,8 @@ export function PageTools() {
       {editing && (
         <>
           <p id={noteId} className="page-tools-note">
-            These change the comic’s own pages when you save. Drag a grip to
-            move a page, or use its trash button to delete it.
+            Add pages to the walkthrough or leave them out. Moving, inserting
+            and deleting pages changes the comic itself when you save.
           </p>
           <InsertPageButton />
         </>

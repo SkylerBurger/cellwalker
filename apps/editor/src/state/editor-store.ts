@@ -109,8 +109,8 @@ export interface EditorState {
    */
   deletedPages: ReadonlyMap<string, DeletedPage>;
   /**
-   * True while the pages panel shows the controls that change the comic's own
-   * pages (reorder, insert, delete). Off when a book is opened.
+   * True while the pages panel shows the page controls: reorder, insert and
+   * delete, and add to or leave out of the walkthrough. Off when a book is opened.
    */
   editingPages: boolean;
   selectedView: number;
