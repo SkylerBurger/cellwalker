@@ -1449,10 +1449,6 @@ h1 {
   outline: none;
 }
 
-.preview-surface[data-editing] {
-  touch-action: none;
-}
-
 .preview-surface[data-pan="ready"],
 .preview-surface[data-pan="ready"] * {
   cursor: grab !important;

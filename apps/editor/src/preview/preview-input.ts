@@ -2,7 +2,8 @@
 // in for the player's `attachInput`, so nothing here steps, taps or switches
 // modes; it only moves the camera, with the main canvas's controls.
 
-import type { Point } from "@cellwalker/geometry";
+import type { Point, Viewport } from "@cellwalker/geometry";
+import { isZoomed } from "@cellwalker/player";
 import { normalizeWheel, wheelZoomFactor } from "../canvas/camera.js";
 
 /** The wheel has been still this long (ms): the camera is settled. */
@@ -11,6 +12,8 @@ export const WHEEL_SETTLE_MS = 150;
 export const HANDLE_SELECTOR = ".preview-edit-hit";
 
 export interface EditInputTarget {
+  /** The size of the page area, in CSS px. */
+  viewport(): Viewport;
   /** Moves the content by CSS px. */
   panBy(dx: number, dy: number): void;
   /** Zooms by `factor` about a point, in CSS px from the surface's top-left. */
@@ -29,7 +32,9 @@ export interface EditInputTarget {
  * Connects panning and zooming on `surface` to `target`: the wheel pans, Ctrl+
  * wheel or a trackpad pinch zooms, and Space+drag or middle-drag pans, on a
  * handle too. On touch one finger pans, unless it starts on a handle, and two
- * pinch. Returns a function that undoes it.
+ * pinch. While the browser itself is pinch-zoomed, touches and the wheel are
+ * left to it, as when reading, so the author can always get back out. Returns a
+ * function that undoes it.
  *
  * Pointer-downs are caught on the way in and stopped if they pan, so that the
  * handles, below `surface`, never see them.
@@ -39,6 +44,15 @@ export function attachEditInput(
   target: EditInputTarget,
 ): () => void {
   const document = surface.ownerDocument;
+  // Missing in some environments; then the browser counts as unzoomed.
+  const browser = document.defaultView?.visualViewport ?? null;
+  const previousTouchAction = surface.style.touchAction;
+  const updateTouchAction = () => {
+    surface.style.touchAction = isZoomed(browser)
+      ? "pan-x pan-y pinch-zoom"
+      : "none";
+  };
+  updateTouchAction();
   /** The pointers panning or pinching, with their last client positions. */
   const pointers = new Map<number, Point>();
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,6 +79,7 @@ export function attachEditInput(
   const onPointerDown = (event: PointerEvent) => {
     if (target.handleDragging()) return;
     const touch = event.pointerType === "touch";
+    if (touch && isZoomed(browser)) return;
     // A new first pointer means an earlier one was lost.
     if (event.isPrimary && touch) end();
     if (pointers.size === 0) {
@@ -108,10 +123,10 @@ export function attachEditInput(
   };
 
   const onWheel = (event: WheelEvent) => {
+    if (isZoomed(browser)) return;
     event.preventDefault();
     if (target.handleDragging()) return;
-    const { width, height } = surface.getBoundingClientRect();
-    let { dx, dy } = normalizeWheel(event, { width, height });
+    let { dx, dy } = normalizeWheel(event, target.viewport());
     if (event.ctrlKey || event.metaKey) {
       target.zoomAt(local([event.clientX, event.clientY]), wheelZoomFactor(dy));
     } else {
@@ -129,6 +144,7 @@ export function attachEditInput(
     if (event.button === 1) event.preventDefault();
   };
 
+  browser?.addEventListener("resize", updateTouchAction);
   surface.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("pointermove", onPointerMove);
   document.addEventListener("pointerup", onPointerEnd);
@@ -139,6 +155,8 @@ export function attachEditInput(
   return () => {
     clearTimeout(wheelTimer);
     end();
+    browser?.removeEventListener("resize", updateTouchAction);
+    surface.style.touchAction = previousTouchAction;
     surface.removeEventListener("pointerdown", onPointerDown, true);
     document.removeEventListener("pointermove", onPointerMove);
     document.removeEventListener("pointerup", onPointerEnd);

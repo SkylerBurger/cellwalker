@@ -36,35 +36,48 @@ type EditedCell = Pick<PreviewEditTarget, "shape" | "viewWidth">;
 
 /**
  * The limits for editing `target`. Zooming out stops when the whole view fits,
- * with the player's own padding, so no cell's normal framing is out of bounds.
- * Zooming in goes as far as the main canvas does, or as far as reading does if
- * that is further (a small cell).
+ * or the cell if it reaches outside the view, with the player's own padding, so
+ * no cell's normal framing is out of bounds. Zooming in goes as far as the main
+ * canvas does, or as far as reading does if that is further (a small cell). The
+ * zoom `camera` has is always allowed: an edit or a resize can move the limits
+ * past it, and that must not make the picture jump.
  */
 function editLimits(
+  camera: Camera,
   viewport: Viewport,
   target: EditedCell,
 ): { content: Rect; limits: ZoomLimits } {
   const padding = DEFAULT_PADDING * Math.min(viewport.width, viewport.height);
-  const content = { x: 0, y: 0, w: target.viewWidth, h: 1 };
-  const min = fitBounds(content, viewport, padding).zoom;
   const cell = shapeBounds(target.shape, target.viewWidth);
+  const x = Math.min(0, cell.x);
+  const y = Math.min(0, cell.y);
+  const content = {
+    x,
+    y,
+    w: Math.max(target.viewWidth, cell.x + cell.w) - x,
+    h: Math.max(1, cell.y + cell.h) - y,
+  };
+  const whole = fitBounds(content, viewport, padding).zoom;
   const reading = fitBounds(cell, viewport, padding).zoom * MAX_ZOOM_FACTOR;
   return {
     content,
-    limits: { min, max: Math.max(min * MAX_ZOOM_RATIO, reading) },
+    limits: {
+      min: Math.min(whole, camera.zoom),
+      max: Math.max(whole * MAX_ZOOM_RATIO, reading, camera.zoom),
+    },
   };
 }
 
 /**
- * Keeps `camera` within the zoom limits for editing `target`, and where a
- * little of the view is still on screen.
+ * Keeps `camera` where a little of the view, or of a cell reaching outside it,
+ * is still on screen. The zoom does not change.
  */
 export function constrainEditCamera(
   camera: Camera,
   viewport: Viewport,
   target: EditedCell,
 ): Camera {
-  const { content, limits } = editLimits(viewport, target);
+  const { content, limits } = editLimits(camera, viewport, target);
   return constrainCamera(camera, viewport, content, limits);
 }
 
@@ -76,7 +89,7 @@ export function panEditCamera(
   dx: number,
   dy: number,
 ): Camera {
-  const { content, limits } = editLimits(viewport, target);
+  const { content, limits } = editLimits(camera, viewport, target);
   return panCamera(camera, viewport, content, limits, dx, dy);
 }
 
@@ -88,6 +101,6 @@ export function zoomEditCamera(
   factor: number,
   screen: Point,
 ): Camera {
-  const { content, limits } = editLimits(viewport, target);
+  const { content, limits } = editLimits(camera, viewport, target);
   return zoomAtScreenPoint(camera, viewport, content, limits, factor, screen);
 }

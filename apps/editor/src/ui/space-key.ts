@@ -34,9 +34,11 @@ export function listenForSpace(
   getSurface: () => HTMLElement | null,
   onChange: (down: boolean) => void,
 ): () => void {
-  // Noted as focus arrives: a key press makes the focused element match
-  // :focus-visible before its keydown event, even if a click focused it.
-  let focusedByKeyboard = false;
+  // Noted as focus arrives, or now for what already has it: a key press makes
+  // the focused element match :focus-visible before its keydown event, even if
+  // a click focused it.
+  let focusedByKeyboard =
+    document.activeElement?.matches(":focus-visible") ?? false;
   const onFocusIn = (event: FocusEvent) => {
     focusedByKeyboard =
       event.target instanceof Element && event.target.matches(":focus-visible");

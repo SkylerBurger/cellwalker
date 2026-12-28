@@ -17,12 +17,6 @@ const box = (x: number, y: number, w: number, h: number) => ({
   viewWidth: 0.7,
 });
 const cell = box(0.1, 0.1, 0.3, 0.2);
-const constrain = (
-  zoom: number,
-  center: [number, number] = [0.35, 0.5],
-  target = cell,
-) => constrainEditCamera({ center, zoom }, viewport, target);
-
 describe("cameraOf", () => {
   it("recovers the camera behind a transform", () => {
     const camera = { center: [0.3, 0.6] as [number, number], zoom: 700 };
@@ -38,33 +32,64 @@ describe("cameraOf", () => {
   });
 });
 
-describe("constrainEditCamera", () => {
+type Edited = Parameters<typeof constrainEditCamera>[2];
+const fitOf = (target: Edited) => {
+  const { x, y, w, h } = target.shape as Extract<Shape, { type: "rect" }>;
+  return fitBounds({ x, y, w, h }, viewport, PAD);
+};
+/** The zoom after zooming from the cell's framing by a huge factor. */
+const furthest = (target: Edited, factor: number) =>
+  zoomEditCamera(fitOf(target), viewport, target, factor, [500, 250]).zoom;
+
+describe("zoom limits", () => {
   it("stops zooming out when the whole view fits", () => {
     // The page is 1 unit tall, and height is the tight side here.
-    expect(constrain(1).zoom).toBe(500 - 2 * PAD);
-    expect(constrain(600).zoom).toBe(600);
+    expect(furthest(cell, 1e-9)).toBe(500 - 2 * PAD);
   });
 
-  it("leaves a cell's normal framing alone, even for the whole page", () => {
+  it("zooms in as far as the canvas, or as reading if that is further", () => {
+    expect(furthest(box(0, 0, 0.7, 1), 1e9)).toBe(460 * 20);
+    const tiny = box(0.3, 0.3, 0.01, 0.02);
+    expect(furthest(tiny, 1e9)).toBeCloseTo((460 / 0.02) * 5, 6);
+  });
+
+  it("reaches the framing of a cell outside the view", () => {
+    const tall = box(0, -0.5, 0.7, 2);
+    expect(fitOf(tall).zoom).toBe(230);
+    expect(furthest(tall, 1e-9)).toBe(230);
+    expect(panEditCamera(fitOf(tall), viewport, tall, 0, 0)).toEqual(
+      fitOf(tall),
+    );
+  });
+
+  it("keeps a zoom that an edit has put past the limit", () => {
+    const small = box(0.3, 0.3, 0.02, 0.02);
+    const zoom = furthest(small, 1e9);
+    const camera = { center: [0.31, 0.31] as [number, number], zoom };
+    const grown = box(0.3, 0.3, 0.02, 0.024);
+    const at: [number, number] = [500, 250];
+    expect(panEditCamera(camera, viewport, grown, 5, 5).zoom).toBe(zoom);
+    expect(zoomEditCamera(camera, viewport, grown, 2, at).zoom).toBe(zoom);
+    expect(zoomEditCamera(camera, viewport, grown, 0.5, at).zoom).toBe(
+      zoom / 2,
+    );
+  });
+});
+
+describe("constrainEditCamera", () => {
+  const constrain = (zoom: number, center: [number, number]) =>
+    constrainEditCamera({ center, zoom }, viewport, cell);
+
+  it("leaves a cell's normal framing alone, wherever it is", () => {
     for (const target of [
       cell,
       box(0, 0, 0.7, 1),
       box(0.69, 0.98, 0.01, 0.02),
+      box(-3, -3, 1, 1),
     ]) {
-      const { x, y, w, h } = target.shape as Extract<Shape, { type: "rect" }>;
-      const fit = fitBounds({ x, y, w, h }, viewport, PAD);
+      const fit = fitOf(target);
       expect(constrainEditCamera(fit, viewport, target)).toEqual(fit);
     }
-  });
-
-  it("zooms in as far as the canvas, or as reading if that is further", () => {
-    const page = box(0, 0, 0.7, 1);
-    expect(constrain(1e9, [0.35, 0.5], page).zoom).toBe(460 * 20);
-    const tiny = box(0.3, 0.3, 0.01, 0.02);
-    expect(constrain(1e9, [0.3, 0.3], tiny).zoom).toBeCloseTo(
-      (460 / 0.02) * 5,
-      6,
-    );
   });
 
   it("pans past the cell, but keeps some of the page on screen", () => {

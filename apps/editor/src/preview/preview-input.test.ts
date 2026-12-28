@@ -9,6 +9,8 @@ import {
 class FakeNode {
   readonly listeners = new Map<string, Set<(event: never) => void>>();
   ownerDocument!: FakeNode;
+  defaultView: { visualViewport: FakeNode & { scale: number } } | null = null;
+  style = { touchAction: "auto" };
   captured: number[] = [];
   addEventListener(type: string, listener: (event: never) => void) {
     const set = this.listeners.get(type) ?? new Set();
@@ -21,7 +23,8 @@ class FakeNode {
     this.captured.push(id);
   }
   getBoundingClientRect() {
-    return { left: 100, top: 50, width: 800, height: 600 };
+    // No size, like the real surface: its children are positioned.
+    return { left: 100, top: 50, width: 0, height: 0 };
   }
   fire(type: string, props: Record<string, unknown>) {
     const event = {
@@ -43,10 +46,13 @@ function setup() {
   const document = new FakeNode();
   const surface = new FakeNode();
   surface.ownerDocument = document;
+  const browser = Object.assign(new FakeNode(), { scale: 1 });
+  document.defaultView = { visualViewport: browser };
   const calls: string[] = [];
   const state = { space: false, dragging: false };
   const round = (n: number) => +n.toFixed(4) + 0;
   const target: EditInputTarget = {
+    viewport: () => ({ width: 800, height: 600 }),
     panBy: (dx, dy) => calls.push(`pan ${round(dx)} ${round(dy)}`),
     zoomAt: ([x, y], f) => calls.push(`zoom ${x} ${y} ${round(f)}`),
     settle: () => calls.push("settle"),
@@ -75,7 +81,17 @@ function setup() {
       clientY: 250,
       ...props,
     });
-  return { document, surface, calls, state, detach, at, onHandle, wheel };
+  return {
+    document,
+    surface,
+    browser,
+    calls,
+    state,
+    detach,
+    at,
+    onHandle,
+    wheel,
+  };
 }
 
 beforeEach(() => void vi.useFakeTimers());
@@ -96,6 +112,13 @@ describe("attachEditInput wheel", () => {
     const h = setup();
     h.wheel({ deltaY: 30, shiftKey: true });
     expect(h.calls).toEqual(["pan -30 0"]);
+  });
+
+  it("pans and zooms with a wheel that scrolls by the page", () => {
+    const h = setup();
+    h.wheel({ deltaY: 1, deltaMode: 2 });
+    h.wheel({ deltaY: 1, deltaMode: 2, ctrlKey: true });
+    expect(h.calls).toEqual(["pan 0 -600", "zoom 200 200 0.7788"]);
   });
 
   it("zooms at the pointer with Ctrl or Cmd", () => {
@@ -189,6 +212,27 @@ describe("attachEditInput touch", () => {
   });
 });
 
+describe("attachEditInput in a pinch-zoomed browser", () => {
+  it("leaves touches and the wheel to the browser until it is back", () => {
+    const h = setup();
+    expect(h.surface.style.touchAction).toBe("none");
+    h.browser.scale = 2;
+    h.browser.fire("resize", {});
+    expect(h.surface.style.touchAction).toBe("pan-x pan-y pinch-zoom");
+    const touch = { pointerType: "touch" };
+    const down = h.surface.fire("pointerdown", h.at(200, 200, touch));
+    const wheel = h.wheel({ deltaY: 10 });
+    expect(down.preventDefault).not.toHaveBeenCalled();
+    expect(wheel.preventDefault).not.toHaveBeenCalled();
+    expect(h.calls).toEqual([]);
+
+    h.browser.scale = 1;
+    h.browser.fire("resize", {});
+    h.wheel({ deltaY: 10 });
+    expect(h.calls).toEqual(["pan 0 -10"]);
+  });
+});
+
 describe("attachEditInput detaching", () => {
   it("removes every listener and ends a pan", () => {
     const h = setup();
@@ -198,6 +242,8 @@ describe("attachEditInput detaching", () => {
     h.detach();
     expect(h.calls).toEqual(["idle", "settle"]);
     expect(h.surface.count() + h.document.count()).toBe(0);
+    expect(h.browser.count()).toBe(0);
+    expect(h.surface.style.touchAction).toBe("auto");
     vi.advanceTimersByTime(WHEEL_SETTLE_MS);
     expect(h.calls.length).toBe(2);
   });

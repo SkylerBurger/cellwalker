@@ -140,6 +140,15 @@ export function PreviewOverlay({
     dragging: false,
   });
 
+  const startEditing = () => {
+    const reader = readerRef.current;
+    if (!reader || !editTarget) return;
+    // Cancel a mode switch, then a step still waiting for its pages: either
+    // would take the cell away later.
+    void reader.setMode("guided");
+    reader.goTo(editTarget.stepIndex);
+    setEditing(true);
+  };
   const stopEditing = () => {
     setEditing(false);
     readerRef.current?.resetZoom();
@@ -308,6 +317,7 @@ export function PreviewOverlay({
       },
     );
     const detach = attachEditInput(surface, {
+      viewport: () => size.current,
       panBy: (dx, dy) =>
         move((camera, viewport, cell) =>
           panEditCamera(camera, viewport, cell, dx, dy),
@@ -364,7 +374,6 @@ export function PreviewOverlay({
       <div
         ref={surfaceRef}
         className="preview-surface"
-        data-editing={editing || undefined}
         data-pan={panning ? "active" : spaceDown ? "ready" : undefined}
         tabIndex={-1}
       >
@@ -388,9 +397,7 @@ export function PreviewOverlay({
               // The edit reframes the cell; put the camera back where it was.
               const camera = cameraOf(transform, size.current);
               reader.replaceWalkthrough(next, after.stepIndex);
-              reader.setCamera(
-                constrainEditCamera(camera, size.current, after),
-              );
+              reader.setCamera(camera);
               reader.settleZoom();
               setShownDoc(next);
             }}
@@ -422,7 +429,7 @@ export function PreviewOverlay({
           <button
             type="button"
             className="button preview-button"
-            onClick={() => (editing ? stopEditing() : setEditing(true))}
+            onClick={() => (editing ? stopEditing() : startEditing())}
           >
             {chrome.toggleLabel}
           </button>
