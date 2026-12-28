@@ -167,12 +167,10 @@ export function updatePreviewDrag(
       screenPoint[0] - drag.startScreen[0],
       screenPoint[1] - drag.startScreen[1],
     ) >= DRAG_THRESHOLD_PX;
-  const toView = (p: Point) =>
-    transform.screenToView([
-      p[0] + drag.grabOffset[0],
-      p[1] + drag.grabOffset[1],
-    ]);
-  const target = toView(screenPoint);
+  const target = transform.screenToView([
+    screenPoint[0] + drag.grabOffset[0],
+    screenPoint[1] + drag.grabOffset[1],
+  ]);
   const h = drag.handle;
   const at =
     h.kind === "vertex"
@@ -183,9 +181,9 @@ export function updatePreviewDrag(
         drag.lock,
         shift,
         at,
-        toView(drag.screen),
-        target,
-        viewUnits(DRAG_THRESHOLD_PX, transform.zoom),
+        drag.screen,
+        screenPoint,
+        DRAG_THRESHOLD_PX,
       )
     : null;
   const next = { ...drag, screen: screenPoint, lock, active };

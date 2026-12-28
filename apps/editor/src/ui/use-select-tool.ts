@@ -51,8 +51,8 @@ interface Gesture {
   /** The shape as shown now. */
   shape: Shape;
   start: Point;
-  /** The latest pointer position. */
-  pointer: Point;
+  /** The latest pointer position, screen px: panning mid-drag moves the view under it. */
+  screen: Point;
   /** Set while Shift limits a vertex's movement. */
   lock: CornerLock | null;
   startClient: Point;
@@ -97,28 +97,33 @@ function pressTarget(
 /** Records where the pointer and Shift are, and returns the shape to show. */
 function dragTo(
   g: Gesture,
-  pointer: Point,
+  screen: Point,
   shift: boolean,
-  W: number,
-  zoom: number,
+  { cameraRef, getViewport, viewWidth }: CanvasToolsInput,
 ): Shape {
   if (g.drag.kind === "vertex") {
     const at = (g.shape as PolygonShape).points[g.drag.index];
     if (at) {
-      const threshold = viewUnits(DRAG_THRESHOLD_PX, zoom);
-      g.lock = nextVertexLock(g.lock, shift, at, g.pointer, pointer, threshold);
+      g.lock = nextVertexLock(
+        g.lock,
+        shift,
+        at,
+        g.screen,
+        screen,
+        DRAG_THRESHOLD_PX,
+      );
     }
   }
-  g.pointer = pointer;
+  g.screen = screen;
   if (g.active) {
-    const minSize = viewUnits(MIN_BOX_PX, zoom);
+    const camera = cameraRef.current;
     g.shape = dragShape(
       g.drag,
       g.original,
       g.start,
-      pointer,
-      W,
-      minSize,
+      screenToView(camera, getViewport(), screen),
+      viewWidth,
+      viewUnits(MIN_BOX_PX, camera.zoom),
       g.lock,
     );
   }
@@ -139,15 +144,6 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
   useEffect(() => {
     latest.current = input;
   });
-
-  const viewPoint = useCallback((event: PointerEvent<HTMLElement>): Point => {
-    const { cameraRef, getViewport, screenPoint } = latest.current;
-    return screenToView(
-      cameraRef.current,
-      getViewport(),
-      screenPoint(event.clientX, event.clientY),
-    );
-  }, []);
 
   const cancel = useCallback(() => {
     gesture.current = null;
@@ -184,11 +180,10 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
 
   const shapeFor = useCallback(
     (g: Gesture, event: PointerEvent<HTMLElement>) => {
-      const { viewWidth, cameraRef } = latest.current;
-      const { zoom } = cameraRef.current;
-      return dragTo(g, viewPoint(event), event.shiftKey, viewWidth, zoom);
+      const screen = latest.current.screenPoint(event.clientX, event.clientY);
+      return dragTo(g, screen, event.shiftKey, latest.current);
     },
-    [viewPoint],
+    [],
   );
 
   // Shift locks and frees a dragged vertex without the pointer moving.
@@ -197,68 +192,61 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       listenForShift((down) => {
         const g = gesture.current;
         if (!g || g.drag.kind !== "vertex") return;
-        const { viewWidth, cameraRef } = latest.current;
-        const { zoom } = cameraRef.current;
-        const shape = dragTo(g, g.pointer, down, viewWidth, zoom);
+        const shape = dragTo(g, g.screen, down, latest.current);
         if (g.active) setPreview({ cell: g.cell, shape });
       }),
     [],
   );
 
-  const onPointerDown = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      const state = editorStore.getState();
-      if (state.tool !== "select" || event.button !== 0 || gesture.current) {
-        return;
-      }
-      const view = state.selectedView;
-      const selected = state.selectedCell;
-      const hit = pressTarget(
-        event,
-        selected === null ? undefined : cellShape(view, selected),
-      );
-      let cell: number;
-      let drag: Drag;
-      if (hit && "drag" in hit && selected !== null) {
-        cell = selected;
-        drag = hit.drag;
-      } else if (hit && "cell" in hit) {
-        cell = hit.cell;
-        drag = { kind: "move" };
-        state.selectCell(cell);
-      } else {
-        state.selectCell(null);
-        return;
-      }
-      const original = cellShape(view, cell);
-      if (!original) return;
-      if (
-        drag.kind === "move" &&
-        !["rect", "polygon"].includes(original.type)
-      ) {
-        return; // `full` and unknown shapes can be selected, not moved.
-      }
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      const start = viewPoint(event);
-      gesture.current = {
-        id: event.pointerId,
-        drag,
-        cell,
-        view,
-        original,
-        shape: original,
-        start,
-        pointer: start,
-        lock: null,
-        startClient: [event.clientX, event.clientY],
-        active: false,
-        wasSelected: drag.kind === "move" && cell === selected,
-      };
-      setGestureActive(true);
-    },
-    [viewPoint],
-  );
+  const onPointerDown = useCallback((event: PointerEvent<HTMLElement>) => {
+    const state = editorStore.getState();
+    if (state.tool !== "select" || event.button !== 0 || gesture.current) {
+      return;
+    }
+    const view = state.selectedView;
+    const selected = state.selectedCell;
+    const hit = pressTarget(
+      event,
+      selected === null ? undefined : cellShape(view, selected),
+    );
+    let cell: number;
+    let drag: Drag;
+    if (hit && "drag" in hit && selected !== null) {
+      cell = selected;
+      drag = hit.drag;
+    } else if (hit && "cell" in hit) {
+      cell = hit.cell;
+      drag = { kind: "move" };
+      state.selectCell(cell);
+    } else {
+      state.selectCell(null);
+      return;
+    }
+    const original = cellShape(view, cell);
+    if (!original) return;
+    if (drag.kind === "move" && !["rect", "polygon"].includes(original.type)) {
+      return; // `full` and unknown shapes can be selected, not moved.
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const { cameraRef, getViewport, screenPoint } = latest.current;
+    const screen = screenPoint(event.clientX, event.clientY);
+    gesture.current = {
+      id: event.pointerId,
+      drag,
+      cell,
+      view,
+      original,
+      shape: original,
+      start: screenToView(cameraRef.current, getViewport(), screen),
+      screen,
+      lock: null,
+      startClient: [event.clientX, event.clientY],
+      active: false,
+      wasSelected: drag.kind === "move" && cell === selected,
+    };
+    setGestureActive(true);
+  }, []);
 
   const onPointerMove = useCallback(
     (event: PointerEvent<HTMLElement>) => {

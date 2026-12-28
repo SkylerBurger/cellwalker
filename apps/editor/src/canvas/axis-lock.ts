@@ -15,8 +15,9 @@ export interface CornerLock {
   /** Where the corner was when Shift went down. */
   readonly at: Point;
   /**
-   * Where the pointer was at that moment. It can be away from the corner, for
-   * example outside the view, so movement is measured from here.
+   * Where the pointer was at that moment, to measure its movement from. It can
+   * be away from the corner, for example outside the view. The tools give it in
+   * screen px, as panning moves the view under a still pointer.
    */
   readonly pointer: Point;
   /** The direction that may still move; null until a movement picks it. */
@@ -30,7 +31,8 @@ export const lockCorner = (at: Point, pointer: Point = at): CornerLock => ({
 });
 
 /**
- * The lock after the pointer moves to `p`. The first movement of at least
+ * The lock after the pointer moves to `p`, in the same units as
+ * `lock.pointer`, as is `threshold`. The first movement of at least
  * `threshold` picks the direction, which then stays for as long as the lock.
  */
 export function moveLock(
@@ -48,6 +50,7 @@ export function moveLock(
 /**
  * The lock of a vertex drag after the pointer went from `from` to `to`, with
  * Shift up or down. A new lock holds the vertex at `at`, where it is shown.
+ * `from`, `to` and `threshold` are in screen px, `at` in view units.
  */
 export function nextVertexLock(
   lock: CornerLock | null,
