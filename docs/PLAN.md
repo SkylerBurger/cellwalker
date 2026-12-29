@@ -36,6 +36,7 @@ cellwalker/
     ├── desktop-spike.md        # Whether to ship desktop apps (CW-118)
     ├── editor-ui-spike.md      # The editor layout to build next (CW-75)
     ├── mobile-spike.md         # What it takes to ship on phones (CW-18)
+    ├── library-spike.md        # A library of the reader's comics (CW-143)
     ├── share-target-spike.md   # Opening comics from Android's Share menu (CW-130)
     └── walkthrough-format.md   # The spec
 ```
@@ -112,18 +113,18 @@ This is the editor as it works today: tools in a rail beside the canvas, rare ac
 
 ## Milestones
 
-| #     | Milestone          | Outcome                                                                          |
-| ----- | ------------------ | -------------------------------------------------------------------------------- |
-| M0    | Foundation         | Monorepo, CI, lint/test, format spec v0.1 written                                |
-| M1    | Format & CBZ I/O   | Load pages from a CBZ; read/validate/write `walkthrough.json`                    |
-| M2    | Player             | Camera + mask-morph playback working in a demo page                              |
-| M3    | Editor MVP         | Draw box/polygon cells, order them, preview, save into CBZ                       |
-| M4    | Viewer MVP         | Light PWA that opens a CBZ and plays its walkthrough (or falls back to pages)    |
-| M5    | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, installable editor |
-| M6    | Go Public          | Hosted viewer and editor, sample comic, README, public repo                      |
-| M7    | More Platforms     | Android app release, iOS, tablet support                                         |
-| M8    | Further Polish     | Better shape editing, leaving pages out, user guide                              |
-| Later | Nice to have       | Auto-detect cell suggestions (CV), library/bookshelf, reading progress, CBR/EPUB |
+| #     | Milestone          | Outcome                                                                                                                 |
+| ----- | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| M0    | Foundation         | Monorepo, CI, lint/test, format spec v0.1 written                                                                       |
+| M1    | Format & CBZ I/O   | Load pages from a CBZ; read/validate/write `walkthrough.json`                                                           |
+| M2    | Player             | Camera + mask-morph playback working in a demo page                                                                     |
+| M3    | Editor MVP         | Draw box/polygon cells, order them, preview, save into CBZ                                                              |
+| M4    | Viewer MVP         | Light PWA that opens a CBZ and plays its walkthrough (or falls back to pages)                                           |
+| M5    | Polish & Platforms | Spreads/cross-page polish, undo/redo, Capacitor mobile build, installable editor                                        |
+| M6    | Go Public          | Hosted viewer and editor, sample comic, README, public repo                                                             |
+| M7    | More Platforms     | Android app release, iOS, tablet support                                                                                |
+| M8    | Further Polish     | Better shape editing, leaving pages out, user guide                                                                     |
+| Later | Nice to have       | Auto-detect cell suggestions (CV), library/bookshelf ([library-spike.md](library-spike.md)), reading progress, CBR/EPUB |
 
 ## Open Questions
 
