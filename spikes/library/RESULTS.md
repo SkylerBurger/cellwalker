@@ -21,6 +21,7 @@ Saved covers: 2.05 MB for 300.
 | Windows desktop, Chrome 159  | Tab       | Choosing constant permission, then closing the browser                        | granted |
 | Windows desktop, Chrome 159  | Installed | Closing and opening the app; constant permission was already given in the tab | granted |
 | Pixel 7 Pro, Chrome Beta 161 | Installed | Installing                                                                    | prompt  |
+| Pixel 7 Pro, Chrome Beta 161 | Installed | Reopening the app, each time                                                  | prompt  |
 
 ## Separate and combined reads
 
