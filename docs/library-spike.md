@@ -119,16 +119,16 @@ on their own, but this test does not show it separately.
 
 ## What to build
 
-1. **Combine reads in `cbz`:** use the ZIP directory from the first read, and read a
+1. **Combine reads in `cbz`** ([#154](https://github.com/SkylerBurger/cellwalker/issues/154)): use the ZIP directory from the first read, and read a
    stored page together with its header. The spike only did this in a wrapper on the
    test page.
-2. **The library:** pick a folder, list the comics, open one. Loaded on demand, with
+2. **The library** ([#155](https://github.com/SkylerBurger/cellwalker/issues/155)): pick a folder, list the comics, open one. Loaded on demand, with
    the fallback for browsers without `showDirectoryPicker`.
-3. **Saved library and rescans:** show saved comics at once, ask for access where it
+3. **Saved library and rescans** ([#156](https://github.com/SkylerBurger/cellwalker/issues/156)): show saved comics at once, ask for access where it
    is needed, and look for changes in the background. Save during the scan, so that
    closing the viewer halfway loses little. Comics that cannot be read are listed, not
    hidden.
-4. **Reading progress** on each comic.
+4. **Reading progress** on each comic ([#157](https://github.com/SkylerBurger/cellwalker/issues/157)).
 
 ## Not tested
 
