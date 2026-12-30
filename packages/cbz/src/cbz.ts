@@ -1,5 +1,4 @@
 import {
-  BlobReader,
   ERR_ENCRYPTED,
   ERR_UNSUPPORTED_COMPRESSION,
   ERR_UNSUPPORTED_ENCRYPTION,
@@ -16,6 +15,7 @@ import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";
 import { crc32 } from "./crc32.js";
 import { locateStoredData } from "./stored.js";
+import { TailReader } from "./tail-reader.js";
 import type { PageSize } from "./image-size.js";
 import { comparePagePaths, isPagePath, mimeTypeFor } from "./pages.js";
 
@@ -159,9 +159,8 @@ export async function openArchive(
   if (!Number.isFinite(maxPageBytes) || maxPageBytes < 0) {
     throw new RangeError("maxPageBytes must be a finite number >= 0");
   }
-  const reader = new ZipReader(new BlobReader(blob), {
-    useWebWorkers: false,
-  });
+  const source = new TailReader(blob);
+  const reader = new ZipReader(source, { useWebWorkers: false });
 
   let entries: Entry[];
   try {
@@ -169,6 +168,8 @@ export async function openArchive(
   } catch (cause) {
     await reader.close().catch(() => undefined);
     throw new CbzError("invalid-zip", "Not a valid ZIP/CBZ file", { cause });
+  } finally {
+    source.release();
   }
 
   // Page path -> entry. If two entries share a path, the last wins.
