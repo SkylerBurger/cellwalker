@@ -38,6 +38,8 @@ export interface Preferences {
    * 0 (see-through) to 1 (solid).
    */
   previewMaskOpacity: number;
+  /** Whether a magnifier shows while a polygon vertex is placed or moved. */
+  magnifier: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -52,6 +54,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   panels: { pages: true, side: true },
   panelWidths: { pages: null, side: null },
   previewMaskOpacity: 1,
+  magnifier: true,
 };
 
 export const PREFERENCES_KEY = "cellwalker-editor:preferences";
@@ -134,6 +137,10 @@ export function parsePreferences(text: string | null): Preferences {
       asRecord(json).previewMaskOpacity,
       DEFAULT_PREFERENCES.previewMaskOpacity,
     ),
+    magnifier: asBoolean(
+      asRecord(json).magnifier,
+      DEFAULT_PREFERENCES.magnifier,
+    ),
   };
 }
 
@@ -150,6 +157,8 @@ export interface PreferencesActions {
   updatePanelWidths(changes: Partial<PanelWidths>): void;
   /** Changes the mask opacity used while editing in Preview and saves. */
   updatePreviewMaskOpacity(opacity: number): void;
+  /** Turns the magnifier on or off and saves. */
+  updateMagnifier(magnifier: boolean): void;
 }
 
 export type PreferencesStore = StoreApi<Preferences & PreferencesActions>;
@@ -168,13 +177,21 @@ export function createPreferencesStore(
   return createStore<Preferences & PreferencesActions>()((set, get) => {
     /** Writes every preference: they share one key. */
     function save() {
-      const { theme, badges, panels, panelWidths, previewMaskOpacity } = get();
+      const {
+        theme,
+        badges,
+        panels,
+        panelWidths,
+        previewMaskOpacity,
+        magnifier,
+      } = get();
       const all: Preferences = {
         theme,
         badges,
         panels,
         panelWidths,
         previewMaskOpacity,
+        magnifier,
       };
       try {
         storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
@@ -203,6 +220,10 @@ export function createPreferencesStore(
       },
       updatePreviewMaskOpacity(previewMaskOpacity) {
         set({ previewMaskOpacity });
+        save();
+      },
+      updateMagnifier(magnifier) {
+        set({ magnifier });
         save();
       },
     };

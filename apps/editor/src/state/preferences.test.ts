@@ -103,6 +103,7 @@ describe("parsePreferences", () => {
       panels: DEFAULT_PREFERENCES.panels,
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
       previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
+      magnifier: DEFAULT_PREFERENCES.magnifier,
     });
   });
 
@@ -119,6 +120,7 @@ describe("parsePreferences", () => {
       panels: { pages: true, side: true },
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
       previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
+      magnifier: DEFAULT_PREFERENCES.magnifier,
     });
   });
 
@@ -146,6 +148,19 @@ describe("parsePreferences", () => {
     expect(parsePreferences(text)).toMatchObject({
       badges: chosen,
       previewMaskOpacity: expected,
+    });
+  });
+
+  it.each([
+    [false, false],
+    [true, true],
+    ["no", true],
+    [undefined, true],
+  ])("reads the magnifier setting %j as %s", (value, expected) => {
+    const text = JSON.stringify({ badges: chosen, magnifier: value });
+    expect(parsePreferences(text)).toMatchObject({
+      badges: chosen,
+      magnifier: expected,
     });
   });
 });
@@ -180,8 +195,10 @@ describe("createPreferencesStore", () => {
       updatePanels,
       updatePanelWidths,
       updatePreviewMaskOpacity,
+      updateMagnifier,
     } = createPreferencesStore(storage).getState();
     updatePreviewMaskOpacity(0.37);
+    updateMagnifier(false);
     updateTheme("dark");
     updatePanels({ pages: false });
     updateBadges(chosen);
@@ -195,6 +212,7 @@ describe("createPreferencesStore", () => {
       panels: { pages: false, side: false },
       panelWidths: { pages: 20, side: null },
       previewMaskOpacity: 0.37,
+      magnifier: false,
     });
   });
 

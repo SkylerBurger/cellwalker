@@ -23,6 +23,8 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
   const updateTheme = usePreferences((s) => s.updateTheme);
   const badges = usePreferences((s) => s.badges);
   const updateBadges = usePreferences((s) => s.updateBadges);
+  const magnifier = usePreferences((s) => s.magnifier);
+  const updateMagnifier = usePreferences((s) => s.updateMagnifier);
   const themeName = useId();
   const sizeName = useId();
   const noteId = useId();
@@ -102,6 +104,17 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
             High contrast uses its own black and white colors.
           </p>
         )}
+      </fieldset>
+      <fieldset className="preference-group">
+        <legend>Drawing polygons</legend>
+        <label className="setting">
+          <input
+            type="checkbox"
+            checked={magnifier}
+            onChange={(e) => updateMagnifier(e.currentTarget.checked)}
+          />
+          <span>Show magnifier</span>
+        </label>
       </fieldset>
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>

@@ -158,6 +158,7 @@ export function PreviewOverlay({
   const [transform, setTransform] = useState<ViewTransform | null>(null);
 
   const maskOpacity = usePreferences((s) => s.previewMaskOpacity);
+  const magnifier = usePreferences((s) => s.magnifier);
   const maskPercent = Math.round(maskOpacity * 100);
 
   // Set once Preview is closing, so a native close that follows is ignored.
@@ -176,7 +177,7 @@ export function PreviewOverlay({
   const lensScene = useLensScene(
     request,
     shownDoc,
-    editing && editTarget?.shape.type === "polygon"
+    magnifier && editing && editTarget?.shape.type === "polygon"
       ? editTarget.viewIndex
       : null,
   );

@@ -93,6 +93,7 @@ function CanvasStage({
   walkthrough: Walkthrough;
   viewIndex: number;
 }) {
+  const magnifier = usePreferences((s) => s.magnifier);
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
@@ -377,7 +378,7 @@ function CanvasStage({
   };
   const aimed = aim();
   const lens =
-    aimed && fit
+    magnifier && aimed && fit
       ? lensAt({
           ...aimed,
           viewport,
