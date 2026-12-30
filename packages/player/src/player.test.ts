@@ -35,7 +35,7 @@ function makeWalkthrough(
   shift = 0,
 ): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: cellCounts.map((_, i) => ({
       file: `p${i}.jpg`,

@@ -228,7 +228,7 @@ export type View = z.infer<typeof ViewSchema>;
 
 export const WalkthroughSchema = z
   .looseObject({
-    format: z.literal("cellwalker-walkthrough"),
+    format: z.literal("comic-walkthrough"),
     version: z
       .string()
       .check(
@@ -242,7 +242,7 @@ export const WalkthroughSchema = z
   })
   .check(
     z.meta({
-      title: "cellwalker walkthrough",
+      title: "Comic walkthrough",
       description:
         "walkthrough.json: guides a comic reader through a CBZ one cell at a time.",
     }),

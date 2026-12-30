@@ -9,7 +9,7 @@ const full = { type: "full" };
 /** Builds a walkthrough through the real parser, so inputs are realistic. */
 function make(doc: Record<string, unknown>): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },

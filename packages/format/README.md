@@ -11,7 +11,7 @@ package is under AGPL-3.0-only, like the rest of cellwalker.
 import { FORMAT_VERSION, FORMAT_ID } from "@panelwalker/format";
 
 FORMAT_VERSION; // "0.1"
-FORMAT_ID; // "cellwalker-walkthrough"
+FORMAT_ID; // "comic-walkthrough"
 ```
 
 ## Parsing
@@ -47,31 +47,31 @@ Each issue is `{ severity, code, path, message }`:
 were dropped or skipped (a bad cell, an invalid setting, a BOM). The viewer
 plays what was returned. An editor should treat any `error` as blocking a save.
 
-| Code                                                 | Meaning                                                        |
-| ---------------------------------------------------- | -------------------------------------------------------------- |
-| **Fatal (`ok: false`)**                              |                                                                |
-| `invalid_json`                                       | The text is not valid JSON.                                    |
-| `not_object`                                         | The top-level value is not a JSON object.                      |
-| `wrong_format`                                       | `format` is not `"cellwalker-walkthrough"`.                    |
-| `missing_field`                                      | `version`, `pages` or `views` is missing.                      |
-| `invalid_type`                                       | `version` is not a string, or `pages`/`views` is not an array. |
-| `invalid_version`                                    | `version` is not `"<major>.<minor>"`.                          |
-| `unsupported_version`                                | The major version is newer than supported.                     |
-| `invalid_document`                                   | Internal safety net: the cleaned result failed the schema.     |
-| **Error, item dropped or ignored (`ok` stays true)** |                                                                |
-| `bom`                                                | The text starts with a byte-order mark (still parsed).         |
-| `page_skipped`                                       | An invalid page was dropped.                                   |
-| `view_skipped`                                       | An invalid view, or one using an unlisted page, was dropped.   |
-| `cell_skipped`                                       | An invalid cell was dropped.                                   |
-| `setting_dropped`                                    | An invalid setting was ignored, as if absent.                  |
-| `hash_dropped`                                       | An invalid page `sha256` was ignored.                          |
-| `id_dropped`                                         | A non-string `id` was ignored.                                 |
-| `bounds_dropped`                                     | Invalid `bounds` on a known shape were ignored.                |
-| **Warning (everything kept)**                        |                                                                |
-| `duplicate_file`                                     | Two pages list the same file.                                  |
-| `duplicate_id`                                       | A view or cell id is already used (one namespace).             |
-| `repeated_first_point`                               | A polygon's last point repeats its first.                      |
-| `unreferenced_page`                                  | No view uses the page.                                         |
+| Code                                                 | Meaning                                                                                                                |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Fatal (`ok: false`)**                              |                                                                                                                        |
+| `invalid_json`                                       | The text is not valid JSON.                                                                                            |
+| `not_object`                                         | The top-level value is not a JSON object.                                                                              |
+| `wrong_format`                                       | `format` is not `"comic-walkthrough"` or the legacy `"cellwalker-walkthrough"`, which is returned as the current name. |
+| `missing_field`                                      | `version`, `pages` or `views` is missing.                                                                              |
+| `invalid_type`                                       | `version` is not a string, or `pages`/`views` is not an array.                                                         |
+| `invalid_version`                                    | `version` is not `"<major>.<minor>"`.                                                                                  |
+| `unsupported_version`                                | The major version is newer than supported.                                                                             |
+| `invalid_document`                                   | Internal safety net: the cleaned result failed the schema.                                                             |
+| **Error, item dropped or ignored (`ok` stays true)** |                                                                                                                        |
+| `bom`                                                | The text starts with a byte-order mark (still parsed).                                                                 |
+| `page_skipped`                                       | An invalid page was dropped.                                                                                           |
+| `view_skipped`                                       | An invalid view, or one using an unlisted page, was dropped.                                                           |
+| `cell_skipped`                                       | An invalid cell was dropped.                                                                                           |
+| `setting_dropped`                                    | An invalid setting was ignored, as if absent.                                                                          |
+| `hash_dropped`                                       | An invalid page `sha256` was ignored.                                                                                  |
+| `id_dropped`                                         | A non-string `id` was ignored.                                                                                         |
+| `bounds_dropped`                                     | Invalid `bounds` on a known shape were ignored.                                                                        |
+| **Warning (everything kept)**                        |                                                                                                                        |
+| `duplicate_file`                                     | Two pages list the same file.                                                                                          |
+| `duplicate_id`                                       | A view or cell id is already used (one namespace).                                                                     |
+| `repeated_first_point`                               | A polygon's last point repeats its first.                                                                              |
+| `unreferenced_page`                                  | No view uses the page.                                                                                                 |
 
 `invalid_document` should never occur. It only fires if the cleaning passes
 disagree with `WalkthroughSchema`.
@@ -114,7 +114,7 @@ Output rules:
 
 ```json
 {
-  "format": "cellwalker-walkthrough",
+  "format": "comic-walkthrough",
   "version": "0.1",
   "pages": [
     {
@@ -156,7 +156,7 @@ use it to check a document before saving.
 ## JSON Schema file
 
 `schema/walkthrough-0.1.schema.json` is generated from the Zod schema (draft
-2020-12, `$id` `urn:cellwalker:walkthrough:0.1`). It is exported as:
+2020-12, `$id` `urn:comic-walkthrough:0.1`). It is exported as:
 
 ```ts
 import schema from "@panelwalker/format/schema.json" with { type: "json" };

@@ -1,5 +1,5 @@
 import type * as z from "zod/mini";
-import { FORMAT_ID, FORMAT_VERSION } from "./constants.js";
+import { FORMAT_ID, FORMAT_VERSION, LEGACY_FORMAT_ID } from "./constants.js";
 import {
   BoundsSchema,
   FullShapeSchema,
@@ -199,7 +199,7 @@ function parseVersion(
 }
 
 function checkEnvelope(doc: Obj, out: Collector): boolean {
-  if (doc.format !== FORMAT_ID) {
+  if (doc.format !== FORMAT_ID && doc.format !== LEGACY_FORMAT_ID) {
     out.add(
       "error",
       "wrong_format",
@@ -639,7 +639,12 @@ export function parseWalkthrough(input: string | unknown): ParseResult {
     );
   }
 
-  const cleaned = { ...doc, pages: pages.map((p) => p.data), views };
+  const cleaned = {
+    ...doc,
+    format: FORMAT_ID, // a file with the legacy name gets the current one
+    pages: pages.map((p) => p.data),
+    views,
+  };
   const checked = WalkthroughSchema.safeParse(cleaned);
   if (!checked.success) {
     // Unreachable unless the passes above disagree with the schema.

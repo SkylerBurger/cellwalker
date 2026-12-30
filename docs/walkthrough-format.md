@@ -1,4 +1,4 @@
-# cellwalker Walkthrough Format — v0.1
+# Comic Walkthrough Format — v0.1
 
 **Status:** Draft · **Format version:** `0.1`
 
@@ -67,7 +67,7 @@ A walkthrough **MAY** instead be stored next to the archive, for collections tha
 
 ```jsonc
 {
-  "format": "cellwalker-walkthrough",   // required
+  "format": "comic-walkthrough",        // required
   "version": "0.1",                     // required
   "readingDirection": "ltr",            // optional, default "ltr"
   "defaults": { … },                    // optional
@@ -78,12 +78,16 @@ A walkthrough **MAY** instead be stored next to the archive, for collections tha
 
 | Field              | Type   | Required | Description                                                                                                                                                                         |
 | ------------------ | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`           | string | yes      | Always `"cellwalker-walkthrough"`. Readers **MUST** reject a file with any other value.                                                                                             |
+| `format`           | string | yes      | Always `"comic-walkthrough"`. Readers **MUST** reject a file with any other value, except the [legacy name](#31-legacy-format-name).                                                |
 | `version`          | string | yes      | Format version, `"<major>.<minor>"`. See [§10 Versioning](#10-versioning).                                                                                                          |
 | `readingDirection` | string | no       | `"ltr"` (left to right, the default) or `"rtl"` (right to left, e.g. manga). Affects how spreads are laid out ([§5.2](#52-coordinate-system)) and which way navigation gestures go. |
 | `defaults`         | object | no       | Book-wide settings. See [§8 Settings and Overrides](#8-settings-and-overrides).                                                                                                     |
 | `pages`            | array  | yes      | Fingerprints of the page images the walkthrough refers to. See [§4](#4-pages).                                                                                                      |
 | `views`            | array  | yes      | The views in reading order. See [§5](#5-views).                                                                                                                                     |
+
+### 3.1 Legacy format name
+
+Some files have `"format": "cellwalker-walkthrough"`. Apart from that name they are the same format, so readers **SHOULD** accept it and treat the file like any other. Editors **MUST** write `"comic-walkthrough"`, also when re-saving a file that has the legacy name. The JSON Schema describes files as they are to be written, so it rejects the legacy name.
 
 ---
 
@@ -368,7 +372,7 @@ A cover with no cells, then one large artwork page: two close-ups, a full-page r
 
 ```json
 {
-  "format": "cellwalker-walkthrough",
+  "format": "comic-walkthrough",
   "version": "0.1",
   "readingDirection": "ltr",
   "defaults": {
@@ -409,7 +413,7 @@ A manga page, then a two-page spread. The spread's first cell crosses the gutter
 
 ```json
 {
-  "format": "cellwalker-walkthrough",
+  "format": "comic-walkthrough",
   "version": "0.1",
   "readingDirection": "rtl",
   "defaults": {

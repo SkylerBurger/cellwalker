@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@panelwalker/format";
+import { FORMAT_ID, type Walkthrough } from "@panelwalker/format";
 import type { BlankPage, DeletedPage } from "../model/index.js";
 
 /** Unsaved work for one book. */
@@ -86,7 +86,14 @@ export async function openDraftStore(
       const found = await request<Draft | undefined>(
         tx.objectStore(STORE_NAME).get(fingerprint),
       );
-      return found ?? undefined;
+      if (!found) return undefined;
+      // Drafts skip the parser, so one from before the format was renamed still
+      // has the legacy name, which cannot be saved.
+      const walkthrough: Walkthrough = {
+        ...found.walkthrough,
+        format: FORMAT_ID,
+      };
+      return { ...found, walkthrough };
     },
     async put(fingerprint, draft) {
       const tx = db.transaction(STORE_NAME, "readwrite");

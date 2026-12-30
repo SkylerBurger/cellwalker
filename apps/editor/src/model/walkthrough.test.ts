@@ -20,7 +20,7 @@ describe("createWalkthrough", () => {
   it("lists every page and makes one empty single view per page", () => {
     const pages = [narrow("a.jpg"), square("b.jpg"), narrow("c.jpg")];
     const doc = createWalkthrough(deepFreeze(pages));
-    expect(doc.format).toBe("cellwalker-walkthrough");
+    expect(doc.format).toBe("comic-walkthrough");
     expect(doc.version).toBe(FORMAT_VERSION);
     expect(doc.pages).toEqual(pages);
     expect(doc.views).toEqual([

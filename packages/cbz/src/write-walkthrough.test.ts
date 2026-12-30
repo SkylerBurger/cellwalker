@@ -21,7 +21,7 @@ const sha = (c: string) => c.repeat(64);
 
 function walkthrough(sha256?: string): Walkthrough {
   return {
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "001.jpg", width: 100, height: 200, ...(sha256 && { sha256 }) },

@@ -72,7 +72,7 @@ const scrambled = (): Walkthrough =>
     },
     readingDirection: "rtl",
     version: "0.1",
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
   }) as unknown as Walkthrough;
 
 describe("serializeWalkthrough", () => {
@@ -108,10 +108,10 @@ describe("serializeWalkthrough", () => {
       pages: [{ "x-p": 0, height: 2, width: 1, file: "a.jpg" }],
       "x-top": "t",
       version: "0.1",
-      format: "cellwalker-walkthrough",
+      format: "comic-walkthrough",
     } as unknown as Walkthrough;
     expect(serializeWalkthrough(small)).toBe(`{
-  "format": "cellwalker-walkthrough",
+  "format": "comic-walkthrough",
   "version": "0.1",
   "pages": [
     {

@@ -1,4 +1,9 @@
 import { IDBFactory } from "fake-indexeddb";
+import {
+  LEGACY_FORMAT_ID,
+  serializeWalkthrough,
+  type Walkthrough,
+} from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import { createWalkthrough } from "../model/index.js";
 import { openDraftStore, type Draft } from "./draft-store.js";
@@ -32,6 +37,19 @@ describe("openDraftStore", () => {
     const factory = new IDBFactory();
     await (await openDraftStore(factory)).put("a", draft());
     expect(await (await openDraftStore(factory)).get("a")).toEqual(draft());
+  });
+
+  it("gives a draft with the legacy format name the current one", async () => {
+    const store = await openDraftStore(new IDBFactory());
+    const old = draft();
+    const format = LEGACY_FORMAT_ID as string as Walkthrough["format"];
+    await store.put("a", {
+      ...old,
+      walkthrough: { ...old.walkthrough, format },
+    });
+    const found = await store.get("a");
+    expect(found).toEqual(old);
+    expect(() => serializeWalkthrough(found!.walkthrough)).not.toThrow();
   });
 
   it("is a no-op store without IndexedDB", async () => {

@@ -13,7 +13,7 @@ const rect = (w: number, h: number) => ({
 function make(views: Record<string, unknown>[]): Step[] {
   const files = ["a", "b", "c", "d", "e", "wide"].map((n) => `${n}.jpg`);
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: files.map((file) => ({
       file,

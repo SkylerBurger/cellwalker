@@ -4,7 +4,7 @@ import type { CbzError } from "./cbz.js";
 import { makeCbz } from "./test/make-cbz.js";
 
 const valid = {
-  format: "cellwalker-walkthrough",
+  format: "comic-walkthrough",
   version: "0.1",
   pages: [
     {

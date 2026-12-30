@@ -87,7 +87,7 @@ describe("WalkthroughSchema", () => {
 describe("messages", () => {
   test("say what is wrong", () => {
     const result = WalkthroughSchema.safeParse({
-      format: "cellwalker-walkthrough",
+      format: "comic-walkthrough",
       version: "0.1",
       defaults: { transitionMs: -5 },
       pages: "none",

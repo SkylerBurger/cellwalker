@@ -16,7 +16,7 @@ const triangle = {
 
 function make(views: Record<string, unknown>[], top = {}): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },

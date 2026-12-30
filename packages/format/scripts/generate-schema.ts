@@ -30,7 +30,7 @@ const { $schema, ...rest } = z.toJSONSchema(WalkthroughSchema, {
 // to resolve. It is stable and carries the format version.
 const jsonSchema = {
   $schema,
-  $id: `urn:cellwalker:walkthrough:${FORMAT_VERSION}`,
+  $id: `urn:comic-walkthrough:${FORMAT_VERSION}`,
   ...rest,
 };
 

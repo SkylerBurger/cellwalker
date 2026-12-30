@@ -28,7 +28,7 @@ const concave = [
 /** Real steps: view 0 has four cells, view 1 and view 2 one each. */
 function makeSteps(overrides: { transitionMs?: number } = {}): Step[] {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },
