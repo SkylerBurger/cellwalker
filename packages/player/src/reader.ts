@@ -147,7 +147,8 @@ export interface ReaderOptions extends Pick<
   /**
    * How fast guided mode moves between steps, as a multiple of the
    * walkthrough's own pace: 2 takes half the time. Page turns and mode
-   * switches keep theirs. Default: 1. Can be changed later with
+   * switches keep theirs, but reversing a guided-to-page switch is a move back
+   * to the step, at this pace. Default: 1. Can be changed later with
    * `Reader.speed`.
    */
   speed?: number;

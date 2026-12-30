@@ -882,6 +882,24 @@ describe("padding", () => {
     );
   });
 
+  it("reaches a move that was running when the canvas was hidden", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(100);
+    h.player.resize(0, 0, 1);
+    h.player.padding = 0;
+    // The move's time runs out meanwhile: the next frame is its last.
+    h.advance(1000);
+    const count = h.frames.length;
+    h.player.resize(400, 800, 1);
+    expectClose(
+      h.frames[count],
+      stepFrame(h.player.steps[2]!, viewport, { padding: 0 }),
+    );
+  });
+
   it("rejects a value that leaves no room, and keeps the old one", async () => {
     const h = harness();
     await start(h);

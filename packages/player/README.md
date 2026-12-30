@@ -122,7 +122,7 @@ The `modeSwitchMs` option sets the duration in ms (default 400). `0`, a negative
 Three `Reader` options can also be read and set at any time, for a reader's preferences. They apply to the open book and to books opened later, and never change the walkthrough or the reader's place.
 
 - `animate` (default `true`): with `false`, every move between steps or pages, mode switch and zoom reset is an instant cut, whatever `speed` and `modeSwitchMs` say. Applies from the next move. The package does not read `prefers-reduced-motion`; a host that honours it should set `animate` to `false` when it matches.
-- `speed` (default `1`): multiplies the walkthrough's pace between guided steps, so `2` takes half of each `transitionMs`. Page turns and mode switches keep their own time. Applies from the next move. Throws `RangeError` unless it is positive and finite.
+- `speed` (default `1`): multiplies the walkthrough's pace between guided steps, so `2` takes half of each `transitionMs`. Page turns and mode switches keep their own time, except that reversing a guided-to-page switch is a move back to the step, at the step's pace. Applies from the next move. Throws `RangeError` unless it is positive and finite.
 - `padding` (default `0.04`): the margin around the fitted box in both modes, as a fraction of the viewport's shorter side. Applies at once: a running move goes on to the new fit, and a zoom is dropped, as on a resize. Throws `RangeError` unless it is from 0 to below 0.5.
 
 ### Moving

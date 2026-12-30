@@ -300,7 +300,12 @@ export class Player {
       if (this.motion) {
         this.motion = {
           ...this.motion,
-          transition: resizeTransition(this.motion.transition, this.viewport),
+          // The padding may have changed while there was no viewport.
+          transition: resizeTransition(
+            this.motion.transition,
+            this.viewport,
+            this.padding,
+          ),
         };
       }
       this.planDirty = true;
