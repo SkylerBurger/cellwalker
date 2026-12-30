@@ -10,6 +10,8 @@ import type { ImageLookup, Renderer } from "./renderer.js";
 import type { PixelSize } from "./page-sizer.js";
 import { buildSteps, resizePageStep, type Step } from "./steps.js";
 import {
+  checkPadding,
+  DEFAULT_PADDING,
   frameAt,
   isDone,
   resizeTransition,
@@ -147,7 +149,7 @@ export class Player {
   private readonly cache: PageCache;
   private readonly clock: Clock;
   private readonly onEvent: ((event: PlayerEvent) => void) | undefined;
-  private readonly motionOptions: MotionOptions;
+  private motionOptions: MotionOptions;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
   /** Pages whose real size has not arrived. */
@@ -296,6 +298,36 @@ export class Player {
       this.viewport = null;
       this.cancelFrame();
     }
+    this.commit();
+  }
+
+  /**
+   * Camera padding, as in `MotionOptions`. A new value applies at once: the
+   * step stays, a running transition goes on to the new fit, and the reader's
+   * zoom is dropped, as on a resize. Setting the same value does nothing.
+   * @throws RangeError if it is not from 0 to below 0.5.
+   */
+  get padding(): number {
+    return this.motionOptions.padding ?? DEFAULT_PADDING;
+  }
+
+  set padding(value: number) {
+    if (checkPadding(value) === this.padding || this.destroyed) return;
+    this.dropZoom();
+    this.motionOptions = { ...this.motionOptions, padding: value };
+    if (this.motion && this.viewport) {
+      this.motion = {
+        ...this.motion,
+        transition: resizeTransition(
+          this.motion.transition,
+          this.viewport,
+          value,
+        ),
+      };
+    }
+    // The pages are drawn at another size, so they may need more detail.
+    this.planDirty = true;
+    this.needsDraw = true;
     this.commit();
   }
 

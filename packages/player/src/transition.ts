@@ -96,6 +96,12 @@ export interface Transition {
   readonly toMask: readonly Point[];
 }
 
+/** @throws RangeError if `padding` is not a fraction from 0 to below 0.5. */
+export function checkPadding(padding: number): number {
+  if (padding >= 0 && padding < 0.5) return padding;
+  throw new RangeError("padding must be from 0 to below 0.5");
+}
+
 function clamp01(x: number): number {
   return Number.isNaN(x) ? 0 : Math.min(Math.max(x, 0), 1);
 }
@@ -285,14 +291,15 @@ export function frameAt(transition: Transition, elapsedMs: number): Frame {
 }
 
 /**
- * Adapts a transition to a new viewport size, keeping its duration and
- * progress. The target camera is refitted, and so is the starting camera if it
+ * Adapts a transition to a new viewport size or padding, keeping its duration
+ * and progress. The target camera is refitted, and so is the starting camera if it
  * came from a settled step. A starting camera captured mid-flight keeps its
  * center and scales its zoom with the viewport. The mask alignment is reused.
  */
 export function resizeTransition(
   transition: Transition,
   viewport: Viewport,
+  padding = transition.padding,
 ): Transition {
   const t = transition;
   const scale = Math.min(
@@ -302,9 +309,10 @@ export function resizeTransition(
   return {
     ...t,
     viewport: { width: viewport.width, height: viewport.height },
+    padding,
     fromCamera: t.fromStep
-      ? stepCamera(t.fromStep, viewport, t.padding)
+      ? stepCamera(t.fromStep, viewport, padding)
       : { center: t.fromCamera.center, zoom: t.fromCamera.zoom * scale },
-    toCamera: stepCamera(t.target, viewport, t.padding),
+    toCamera: stepCamera(t.target, viewport, padding),
   };
 }

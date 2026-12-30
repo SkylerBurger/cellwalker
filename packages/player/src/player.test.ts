@@ -800,6 +800,98 @@ describe("resize", () => {
   });
 });
 
+describe("padding", () => {
+  const viewport = { width: 400, height: 800 };
+
+  it("refits the resting step at once, with no step event", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const steps = h.steps().length;
+    expect(h.player.padding).toBe(0.04);
+    h.player.padding = 0;
+    expect(h.player.padding).toBe(0);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[0]!, viewport, { padding: 0 }),
+    );
+    // The cell is 0.3 x 0.2 page heights: its width reaches both edges.
+    expect(h.last().camera.zoom * 0.3).toBeCloseTo(400);
+    expect(h.player.index).toBe(0);
+    expect(h.steps()).toHaveLength(steps);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.events.at(-1)).toEqual({ type: "camera-settled" });
+  });
+
+  it("lets a running move go on to the new fit", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(100);
+    h.player.padding = 0;
+    expect(h.scheduled.size).toBe(1);
+    h.advance(299);
+    expect(h.scheduled.size).toBe(1);
+    h.advance(1);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.player.index).toBe(2);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[2]!, viewport, { padding: 0 }),
+    );
+  });
+
+  it("drops the zoom, but only if the value is new", async () => {
+    const h = harness();
+    await start(h);
+    h.player.zoomAt(100, 100, 2);
+    h.player.padding = 0.04;
+    expect(h.player.zoom).toBeCloseTo(2);
+    h.player.padding = 0;
+    expect(h.player.zoom).toBe(1);
+    expect(h.events).toContainEqual({ type: "zoom", factor: 1 });
+  });
+
+  it("decodes the page again when it is drawn larger", async () => {
+    const h = harness({ auto: true, padding: 0.4 });
+    await start(h);
+    await flush();
+    const heights = () =>
+      h.decodes.filter((d) => d.file === "p0.jpg").map((d) => d.height);
+    const before = heights().length;
+    const largest = Math.max(...heights());
+    h.player.padding = 0;
+    await flush();
+    expect(heights().length).toBeGreaterThan(before);
+    expect(heights().at(-1)).toBeGreaterThan(largest);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("can be set before the first size and while hidden", async () => {
+    const h = harness({ auto: true });
+    h.player.padding = 0.1;
+    await start(h);
+    await flush();
+    h.player.resize(0, 0, 1);
+    h.player.padding = 0;
+    h.player.resize(400, 800, 1);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[0]!, viewport, { padding: 0 }),
+    );
+  });
+
+  it("rejects a value that leaves no room, and keeps the old one", async () => {
+    const h = harness();
+    await start(h);
+    for (const bad of [-0.1, 0.5, NaN, Infinity]) {
+      expect(() => (h.player.padding = bad)).toThrow(RangeError);
+    }
+    expect(h.player.padding).toBe(0.04);
+  });
+});
+
 describe("events and reentrancy", () => {
   it("lets a callback call next from the step event", async () => {
     const seen: number[] = [];

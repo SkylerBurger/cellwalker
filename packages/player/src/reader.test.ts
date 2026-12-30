@@ -2241,6 +2241,51 @@ describe("camera and replaceWalkthrough", () => {
   });
 });
 
+describe("padding", () => {
+  /** Whole pages of 1000 x 2000 exactly fill this size without a margin. */
+  const size = [400, 800, 1] as const;
+
+  it("changes the open book in both modes, keeping the place", async () => {
+    const b = makeBook({
+      walkthrough: () =>
+        Promise.resolve(parse(walkthroughJson(["a.jpg", "b.jpg", "c.jpg"]))),
+    });
+    const h = makeReader();
+    h.reader.resize(...size);
+    await h.reader.load(b.book, { start: { mode: "guided", index: 1 } });
+    await settle();
+    h.reader.padding = 0;
+    expect(h.reader.mode).toBe("guided");
+    expect(h.reader.index).toBe(1);
+    // The cell is 0.3 page heights wide.
+    expect(h.reader.restingTransform()!.zoom * 0.3).toBeCloseTo(400);
+    await h.reader.setMode("page");
+    await settle();
+    expect(h.reader.index).toBe(1);
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(800);
+    h.reader.padding = 0.04;
+    expect(h.reader.index).toBe(1);
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(736);
+  });
+
+  it("is kept for a book opened later", async () => {
+    const h = makeReader();
+    expect(h.reader.padding).toBe(0.04);
+    h.reader.padding = 0;
+    expect(h.reader.padding).toBe(0);
+    h.reader.resize(...size);
+    await h.reader.load(makeBook().book);
+    await settle();
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(800);
+  });
+
+  it("rejects a bad value with no book open", () => {
+    const h = makeReader();
+    expect(() => (h.reader.padding = 0.5)).toThrow(RangeError);
+    expect(h.reader.padding).toBe(0.04);
+  });
+});
+
 describe("animated mode switch", () => {
   /** A clock that runs frames when the test says. */
   function manualClock() {

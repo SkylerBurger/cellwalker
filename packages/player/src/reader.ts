@@ -28,6 +28,7 @@ import {
 } from "./player.js";
 import type { Renderer } from "./renderer.js";
 import { buildSteps, type Step } from "./steps.js";
+import { checkPadding, DEFAULT_PADDING } from "./transition.js";
 
 /**
  * What `Reader.load` needs from a book. A `Cbz` satisfies it by shape; the
@@ -336,6 +337,20 @@ export class Reader {
 
   set modeSwitchMs(value: number) {
     this.modeSwitchMsValue = switchMs(value);
+  }
+
+  /**
+   * Camera padding in both modes, as in `Player.padding`: a new value applies
+   * at once, keeps the reader's place, and is used for books opened later.
+   * @throws RangeError if it is not from 0 to below 0.5.
+   */
+  get padding(): number {
+    return this.playerOptions.padding ?? DEFAULT_PADDING;
+  }
+
+  set padding(value: number) {
+    this.playerOptions.padding = checkPadding(value);
+    if (this.player) this.player.padding = value;
   }
 
   /** The mode of the open book; null when there is none. */
