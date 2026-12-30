@@ -177,9 +177,7 @@ export function PreviewOverlay({
   const lensScene = useLensScene(
     request,
     shownDoc,
-    magnifier && editing && editTarget?.shape.type === "polygon"
-      ? editTarget.viewIndex
-      : null,
+    magnifier && editing && editTarget ? editTarget.viewIndex : null,
   );
   const alt = useAltHover(
     () => editing && editTarget?.shape.type === "polygon",
