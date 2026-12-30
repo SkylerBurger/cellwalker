@@ -22,7 +22,7 @@ Besides the file picker and drag and drop, a book can come from:
 - **Share menu**: once the app is installed from Chrome on Android, share a `.cbz` to it from another app (`share_target` plus `public/share-target.js` in the service worker). See [the spike](../../docs/share-target-spike.md).
 - **Sample comic**: the "Try a sample comic" button on the start screen, or a link to the viewer ending in `?sample`. It downloads `public/sample.cbz`, which is not cached for offline use. Its source and copyright status are in `public/sample-credits.txt`.
 
-While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With reduced motion it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode.
+While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With motion off (see [Reading settings](#reading-settings)) it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode.
 
 ## Fullscreen
 
@@ -37,6 +37,16 @@ The viewer remembers the mode and step for each book in `localStorage`, keyed by
 Dark is the default. The choice is saved in `localStorage` in that browser. It colors the app only: the comic's pages and the background around cells look the same in every theme.
 
 A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/theme.ts` does the same when the choice changes, and a test checks that the two match. In `style.css`, use `light-dark()` for new colors, or a variable if sepia needs a color of its own.
+
+## Reading settings
+
+Motion, speed between cells, and margins apply to every book and are saved together in `localStorage` in that browser (`src/reading-settings.ts`). A missing or damaged field gets its default. `main.ts` passes them to the player as `reader.animate`, `reader.speed` and `reader.padding`, which can change while a book is open.
+
+- **Motion** is System by default: off if the device prefers reduced motion. The player does not read that setting itself. The loading spinner is CSS and follows the device only.
+- **Speed** multiplies the walkthrough's own `transitionMs` in guided mode. Without motion it has no effect, so its control is disabled, with a note.
+- **Margins** off sets the padding to 0 in both modes.
+
+The speeds are listed in `index.html` and in `SPEEDS`; a test checks that the two match.
 
 ## Tap zones
 
