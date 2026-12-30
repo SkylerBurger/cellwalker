@@ -60,7 +60,7 @@ way.
 Until the worker answers, Android's launch splash is all there is to see. Most of
 that time is `request.formData()`, which reports no progress. Answering first and
 counting megabytes on the viewer's own splash works in a test, and is left for
-[#132](https://github.com/SkylerBurger/cellwalker/issues/132).
+[#132](https://github.com/SkylerBurger/panelwalker/issues/132).
 
 ### Storage: two copies, then one, then none
 
