@@ -1,10 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { PageReader } from "../book/page-source.js";
 import {
   createPageImages,
   type PageImages,
   type PageImageState,
 } from "../canvas/page-images.js";
+
+/** What the images are read from. */
+interface PageImageReader {
+  readPage(path: string): Promise<Blob>;
+}
 
 type Snapshot = ReadonlyMap<string, PageImageState>;
 const EMPTY: Snapshot = new Map();
@@ -26,7 +30,7 @@ function createHost() {
   };
 
   return {
-    attach(reader: PageReader) {
+    attach(reader: PageImageReader) {
       const images = createPageImages({
         readPage: (path) => reader.readPage(path),
         createObjectURL: (blob) => URL.createObjectURL(blob),
@@ -60,7 +64,7 @@ function createHost() {
  * rebuilt when the reader changes and disposed on unmount.
  */
 export function usePageImages(
-  reader: PageReader,
+  reader: PageImageReader,
   current: readonly string[],
   near: readonly string[],
 ): Snapshot {

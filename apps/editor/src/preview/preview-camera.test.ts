@@ -5,6 +5,7 @@ import { MIN_VISIBLE_PX } from "../canvas/camera.js";
 import {
   cameraOf,
   constrainEditCamera,
+  editFitZoom,
   panEditCamera,
   zoomEditCamera,
 } from "./preview-camera.js";
@@ -40,6 +41,17 @@ const fitOf = (target: Edited) => {
 /** The zoom after zooming from the cell's framing by a huge factor. */
 const furthest = (target: Edited, factor: number) =>
   zoomEditCamera(fitOf(target), viewport, target, factor, [500, 250]).zoom;
+
+describe("editFitZoom", () => {
+  it("fits the whole view, not the cell", () => {
+    expect(editFitZoom(viewport, cell)).toBe(500 - 2 * PAD);
+  });
+
+  it("includes a cell that reaches outside the view", () => {
+    const tall = box(0.1, 0, 0.3, 2);
+    expect(editFitZoom(viewport, tall)).toBe((500 - 2 * PAD) / 2);
+  });
+});
 
 describe("zoom limits", () => {
   it("stops zooming out when the whole view fits", () => {

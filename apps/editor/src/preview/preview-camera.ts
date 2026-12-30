@@ -34,6 +34,26 @@ export function cameraOf(transform: ViewTransform, viewport: Viewport): Camera {
 
 type EditedCell = Pick<PreviewEditTarget, "shape" | "viewWidth">;
 
+/** The view, and the cell where it reaches outside it, with the padding. */
+function wholeView(viewport: Viewport, target: EditedCell) {
+  const padding = DEFAULT_PADDING * Math.min(viewport.width, viewport.height);
+  const cell = shapeBounds(target.shape, target.viewWidth);
+  const x = Math.min(0, cell.x);
+  const y = Math.min(0, cell.y);
+  const content: Rect = {
+    x,
+    y,
+    w: Math.max(target.viewWidth, cell.x + cell.w) - x,
+    h: Math.max(1, cell.y + cell.h) - y,
+  };
+  const zoom = fitBounds(content, viewport, padding).zoom;
+  return { padding, cell, content, zoom };
+}
+
+/** The zoom that fits the whole view, whatever cell Preview has framed. */
+export const editFitZoom = (viewport: Viewport, target: EditedCell): number =>
+  wholeView(viewport, target).zoom;
+
 /**
  * The limits for editing `target`. Zooming out stops when the whole view fits,
  * or the cell if it reaches outside the view, with the player's own padding, so
@@ -47,17 +67,7 @@ function editLimits(
   viewport: Viewport,
   target: EditedCell,
 ): { content: Rect; limits: ZoomLimits } {
-  const padding = DEFAULT_PADDING * Math.min(viewport.width, viewport.height);
-  const cell = shapeBounds(target.shape, target.viewWidth);
-  const x = Math.min(0, cell.x);
-  const y = Math.min(0, cell.y);
-  const content = {
-    x,
-    y,
-    w: Math.max(target.viewWidth, cell.x + cell.w) - x,
-    h: Math.max(1, cell.y + cell.h) - y,
-  };
-  const whole = fitBounds(content, viewport, padding).zoom;
+  const { padding, cell, content, zoom: whole } = wholeView(viewport, target);
   const reading = fitBounds(cell, viewport, padding).zoom * MAX_ZOOM_FACTOR;
   return {
     content,
