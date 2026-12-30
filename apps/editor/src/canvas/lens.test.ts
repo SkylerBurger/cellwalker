@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@cellwalker/geometry";
+import { zoomLimits } from "./camera.js";
 import { LENS_GAP_PX, LENS_PX, lensAt, type LensInput } from "./lens.js";
 
 const viewport = { width: 800, height: 600 };
@@ -11,7 +12,7 @@ const input: LensInput = {
   fitZoom: 500,
   zoomRatio: 8,
 };
-const lensZoom = 4000;
+const maxZoom = zoomLimits(500).max;
 
 /** The lens's center for a pointer, or a failure if there is no lens. */
 function centerAt(pointer: Point, size = viewport): Point {
@@ -21,11 +22,22 @@ function centerAt(pointer: Point, size = viewport): Point {
 }
 
 describe("what the lens shows", () => {
-  it("shows the landing point at the lens's zoom", () => {
+  it("shows the landing point, magnified", () => {
     expect(lensAt(input)?.camera).toEqual({
       center: [0.7, 0.4],
-      zoom: lensZoom,
+      zoom: 4000,
     });
+  });
+
+  it("magnifies what the canvas shows at any zoom", () => {
+    for (const zoom of [125, 500, 1200]) {
+      expect(lensAt({ ...input, zoom })?.camera.zoom).toBe(zoom * 8);
+    }
+  });
+
+  it("does not go past the canvas's maximum zoom", () => {
+    const zoom = maxZoom / 4;
+    expect(lensAt({ ...input, zoom })?.camera.zoom).toBe(maxZoom);
   });
 });
 
@@ -85,10 +97,10 @@ describe("when there is no lens", () => {
     },
   );
 
-  it("hides once the canvas has its zoom, or a rounding error short of it", () => {
-    expect(lensAt({ ...input, zoom: lensZoom })).toBeNull();
-    expect(lensAt({ ...input, zoom: lensZoom - 1e-9 })).toBeNull();
-    expect(lensAt({ ...input, zoom: lensZoom * 0.99 })).not.toBeNull();
+  it("hides at the maximum zoom, or a rounding error short of it", () => {
+    expect(lensAt({ ...input, zoom: maxZoom })).toBeNull();
+    expect(lensAt({ ...input, zoom: maxZoom - 1e-9 })).toBeNull();
+    expect(lensAt({ ...input, zoom: maxZoom * 0.99 })).not.toBeNull();
   });
 
   it("hides on a canvas smaller than the lens", () => {

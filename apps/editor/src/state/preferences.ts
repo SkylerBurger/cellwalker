@@ -23,7 +23,7 @@ export interface BadgePreferences {
 /** The magnifier shown while a polygon vertex is placed or moved. */
 export interface MagnifierPreferences {
   visible: boolean;
-  /** Its zoom, as a multiple of the zoom that fits the view. */
+  /** How much it magnifies what the canvas shows. */
   zoom: number;
 }
 

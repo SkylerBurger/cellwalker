@@ -8,15 +8,16 @@ import {
   type Point,
   type Viewport,
 } from "@cellwalker/geometry";
-import { MAX_ZOOM_RATIO } from "./camera.js";
+import { MAX_ZOOM_RATIO, zoomLimits } from "./camera.js";
 
 /** The lens's diameter, screen px. */
 export const LENS_PX = 140;
 /** From the pointer to the nearest point of the lens, screen px. */
 export const LENS_GAP_PX = 24;
 /**
- * The lens's zoom, as a multiple of the fit zoom: the author picks it in
- * Preferences. The higher it is, the more the picture moves with the pointer.
+ * How much the lens magnifies what the canvas shows: the author picks it in
+ * Preferences. It is also how many px the picture moves for each px the pointer
+ * does, so aiming feels the same at every zoom.
  */
 export const LENS_ZOOM_RATIO = { min: 2, max: MAX_ZOOM_RATIO, default: 10 };
 
@@ -40,7 +41,7 @@ export interface LensInput {
   zoom: number;
   /** The zoom that fits the view. */
   fitZoom: number;
-  /** The lens's zoom, as a multiple of `fitZoom`. */
+  /** The lens's zoom, as a multiple of `zoom`. */
   zoomRatio: number;
 }
 
@@ -61,8 +62,8 @@ function start(at: number, side: 1 | -1, extent: number): number {
 
 /**
  * The magnifier for a pointer, or null when there is none: the pointer is off
- * the canvas, the canvas is already zoomed in as far as the lens, or it is
- * smaller than the lens. It sits up and to the right of the pointer where there is room.
+ * the canvas, the canvas is already at its maximum zoom, or it is smaller than
+ * the lens. The lens doesn't go past that maximum either. It sits up and to the right of the pointer where there is room.
  */
 export function lensAt({
   pointer: [x, y],
@@ -74,12 +75,12 @@ export function lensAt({
 }: LensInput): Lens | null {
   if (x < 0 || y < 0 || x > width || y > height) return null;
   if (width < LENS_PX || height < LENS_PX) return null;
-  const lensZoom = fitZoom * zoomRatio;
+  const { max } = zoomLimits(fitZoom);
   // Zooming in by steps can stop a rounding error short of it.
-  if (zoom >= lensZoom * (1 - 1e-6)) return null;
+  if (zoom >= max * (1 - 1e-6)) return null;
   return {
     left: start(x, 1, width),
     top: start(y, -1, height),
-    camera: { center: landing, zoom: lensZoom },
+    camera: { center: landing, zoom: Math.min(zoom * zoomRatio, max) },
   };
 }
