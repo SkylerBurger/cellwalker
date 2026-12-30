@@ -1,6 +1,6 @@
 import type { PageJump } from "../model/index.js";
 
-const APP_TITLE = "cellwalker editor";
+const APP_TITLE = "panelwalker editor";
 
 const count = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;

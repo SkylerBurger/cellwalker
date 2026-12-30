@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "build:site": "pnpm --filter @panelwalker/viewer --filter @panelwalker/editor build:site && cp -R site/. dist/site/",
-    "preview:site": "pnpm --filter @panelwalker/viewer exec vite preview --base /cellwalker/ --outDir ../../dist/site --port 4180 --strictPort",
+    "preview:site": "pnpm --filter @panelwalker/viewer exec vite preview --base /panelwalker/ --outDir ../../dist/site --port 4180 --strictPort",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

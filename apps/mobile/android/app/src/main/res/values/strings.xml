@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">cellwalker</string>
-    <string name="title_activity_main">cellwalker</string>
-    <string name="package_name">io.github.skylerburger.cellwalker</string>
-    <string name="custom_url_scheme">io.github.skylerburger.cellwalker</string>
+    <string name="app_name">panelwalker</string>
+    <string name="title_activity_main">panelwalker</string>
+    <string name="package_name">io.github.skylerburger.panelwalker</string>
+    <string name="custom_url_scheme">io.github.skylerburger.panelwalker</string>
 </resources>

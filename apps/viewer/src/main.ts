@@ -275,7 +275,7 @@ const open = createBookOpener<Cbz>({
   },
   onLoaded: (_book, file, { fingerprint }) => {
     bookName.textContent = file.name;
-    document.title = `${file.name} - cellwalker`;
+    document.title = `${file.name} - panelwalker`;
     updateToolbar();
     if (fingerprint !== undefined) saver.begin(fingerprint);
   },

@@ -1,4 +1,4 @@
-package io.github.skylerburger.cellwalker;
+package io.github.skylerburger.panelwalker;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

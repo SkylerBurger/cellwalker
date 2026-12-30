@@ -12,8 +12,8 @@ type Manifest = Partial<ManifestOptions> & {
 };
 
 const manifest: Manifest = {
-  name: "cellwalker editor",
-  short_name: "cw editor",
+  name: "panelwalker editor",
+  short_name: "pw editor",
   description: "Add guided walkthroughs to comics",
   display: "standalone",
   // Relative, so the editor can be served from any path.
