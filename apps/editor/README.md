@@ -50,10 +50,10 @@ The theme is saved in the browser with the other preferences, and applies in oth
 
 ## Magnifier
 
-While a polygon vertex is placed or moved, a round magnifier beside the pointer shows where it will land, on the canvas and in Preview's **Edit shape**. **Show magnifier** in Preferences turns it off.
+While a polygon vertex is placed or moved, a round magnifier beside the pointer shows where it will land, on the canvas and in Preview's **Edit shape**. Preferences can turn it off or change its zoom.
 
 - **It shows the landing point, not the pointer.** The two differ while Shift is held, at the edge of the view, and when a move is stopped so the outline doesn't cross itself.
-- **It has a fixed zoom**, 10 times the zoom that fits the view, and hides once the canvas is zoomed in that far. The size, distance and zoom are constants in `src/canvas/lens.ts`.
+- **Its zoom doesn't follow the canvas's.** It is 2 to 20 times the zoom that fits the view, 10 unless changed, and the magnifier hides once the canvas is zoomed in that far. The size, distance and zoom range are constants in `src/canvas/lens.ts`.
 - **It is a second SVG with its own camera**, drawing the same page component as the canvas. Preview's page is drawn by the player, so there the magnifier loads the page images itself, when editing a polygon starts. It shows the artwork without the mask.
 
 ## Editing in Preview

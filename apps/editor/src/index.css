@@ -1669,6 +1669,12 @@ kbd {
   gap: 0.5rem;
 }
 
+/* As wide as "20x", so the slider keeps its place. */
+.preference-value {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Lines the two color inputs up. */
 .preference-color .setting {
   justify-content: space-between;

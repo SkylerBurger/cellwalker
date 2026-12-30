@@ -158,7 +158,7 @@ export function PreviewOverlay({
   const [transform, setTransform] = useState<ViewTransform | null>(null);
 
   const maskOpacity = usePreferences((s) => s.previewMaskOpacity);
-  const magnifier = usePreferences((s) => s.magnifier);
+  const magnifier = usePreferences((s) => s.magnifier.visible);
   const maskPercent = Math.round(maskOpacity * 100);
 
   // Set once Preview is closing, so a native close that follows is ignored.

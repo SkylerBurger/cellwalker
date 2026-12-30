@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { DEFAULT_COLOR_SWATCHES } from "../canvas/badge-style.js";
+import { LENS_ZOOM_RATIO } from "../canvas/lens.js";
 import { usePreferences } from "../state/app-preferences.js";
 import type { BadgeSize, Theme } from "../state/preferences.js";
 import { Modal } from "./Modal.js";
@@ -110,10 +111,30 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
         <label className="setting">
           <input
             type="checkbox"
-            checked={magnifier}
-            onChange={(e) => updateMagnifier(e.currentTarget.checked)}
+            checked={magnifier.visible}
+            onChange={(e) =>
+              updateMagnifier({ visible: e.currentTarget.checked })
+            }
           />
           <span>Show magnifier</span>
+        </label>
+        <label className="setting">
+          <span>Magnifier zoom</span>
+          <input
+            type="range"
+            min={LENS_ZOOM_RATIO.min}
+            max={LENS_ZOOM_RATIO.max}
+            step={1}
+            value={magnifier.zoom}
+            disabled={!magnifier.visible}
+            aria-valuetext={`${magnifier.zoom} times`}
+            onChange={(e) =>
+              updateMagnifier({ zoom: e.currentTarget.valueAsNumber })
+            }
+          />
+          <output className="preference-value" aria-hidden="true">
+            {magnifier.zoom}x
+          </output>
         </label>
       </fieldset>
       <div className="modal-actions">

@@ -8,16 +8,17 @@ import {
   type Point,
   type Viewport,
 } from "@cellwalker/geometry";
+import { MAX_ZOOM_RATIO } from "./camera.js";
 
 /** The lens's diameter, screen px. */
 export const LENS_PX = 140;
 /** From the pointer to the nearest point of the lens, screen px. */
 export const LENS_GAP_PX = 24;
 /**
- * The lens's zoom, as a multiple of the fit zoom. The canvas goes further, but
- * at its maximum the picture moves too much with the pointer to aim by.
+ * The lens's zoom, as a multiple of the fit zoom: the author picks it in
+ * Preferences. The higher it is, the more the picture moves with the pointer.
  */
-export const LENS_ZOOM_RATIO = 10;
+export const LENS_ZOOM_RATIO = { min: 2, max: MAX_ZOOM_RATIO, default: 10 };
 
 /** How far the lens's center is from the pointer along x and along y. */
 const OFFSET_PX = (LENS_PX / 2 + LENS_GAP_PX) / Math.SQRT2;
@@ -39,6 +40,8 @@ export interface LensInput {
   zoom: number;
   /** The zoom that fits the view. */
   fitZoom: number;
+  /** The lens's zoom, as a multiple of `fitZoom`. */
+  zoomRatio: number;
 }
 
 /**
@@ -67,10 +70,11 @@ export function lensAt({
   viewport: { width, height },
   zoom,
   fitZoom,
+  zoomRatio,
 }: LensInput): Lens | null {
   if (x < 0 || y < 0 || x > width || y > height) return null;
   if (width < LENS_PX || height < LENS_PX) return null;
-  const lensZoom = fitZoom * LENS_ZOOM_RATIO;
+  const lensZoom = fitZoom * zoomRatio;
   // Zooming in by steps can stop a rounding error short of it.
   if (zoom >= lensZoom * (1 - 1e-6)) return null;
   return {

@@ -378,12 +378,13 @@ function CanvasStage({
   };
   const aimed = aim();
   const lens =
-    magnifier && aimed && fit
+    magnifier.visible && aimed && fit
       ? lensAt({
           ...aimed,
           viewport,
           zoom: camera.zoom,
           fitZoom: fit.zoom,
+          zoomRatio: magnifier.zoom,
         })
       : null;
 

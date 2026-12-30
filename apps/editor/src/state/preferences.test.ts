@@ -152,12 +152,17 @@ describe("parsePreferences", () => {
   });
 
   it.each([
-    [false, false],
-    [true, true],
-    ["no", true],
-    [undefined, true],
-  ])("reads the magnifier setting %j as %s", (value, expected) => {
-    const text = JSON.stringify({ badges: chosen, magnifier: value });
+    ["good values", { visible: false, zoom: 4 }, { visible: false, zoom: 4 }],
+    ["a zoom too low", { zoom: 1 }, { visible: true, zoom: 2 }],
+    ["a zoom too high", { zoom: 99 }, { visible: true, zoom: 20 }],
+    [
+      "one bad value",
+      { visible: false, zoom: "4" },
+      { visible: false, zoom: 10 },
+    ],
+    ["nothing", undefined, { visible: true, zoom: 10 }],
+  ])("reads the magnifier with %s", (_, magnifier, expected) => {
+    const text = JSON.stringify({ badges: chosen, magnifier });
     expect(parsePreferences(text)).toMatchObject({
       badges: chosen,
       magnifier: expected,
@@ -198,7 +203,8 @@ describe("createPreferencesStore", () => {
       updateMagnifier,
     } = createPreferencesStore(storage).getState();
     updatePreviewMaskOpacity(0.37);
-    updateMagnifier(false);
+    updateMagnifier({ zoom: 5 });
+    updateMagnifier({ visible: false });
     updateTheme("dark");
     updatePanels({ pages: false });
     updateBadges(chosen);
@@ -212,7 +218,7 @@ describe("createPreferencesStore", () => {
       panels: { pages: false, side: false },
       panelWidths: { pages: 20, side: null },
       previewMaskOpacity: 0.37,
-      magnifier: false,
+      magnifier: { visible: false, zoom: 5 },
     });
   });
 

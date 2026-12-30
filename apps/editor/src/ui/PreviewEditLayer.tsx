@@ -21,6 +21,7 @@ import {
 } from "../preview/preview-book.js";
 import type { PolygonShape, Walkthrough } from "@cellwalker/format";
 import { CanvasContent, OutlineShape } from "./CanvasContent.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { listenForShift } from "./shift-key.js";
 import { onlyAlt } from "./use-alt-hover.js";
 import { useEdgePan } from "./use-edge-pan.js";
@@ -58,6 +59,7 @@ function DragLens({
   viewport: Viewport;
   content: LensScene;
 }) {
+  const zoomRatio = usePreferences((s) => s.magnifier.zoom);
   // A plain press on a vertex only selects it, until it moves.
   if (drag.handle.kind !== "vertex") return null;
   if (!drag.active && drag.shape === drag.original) return null;
@@ -70,6 +72,7 @@ function DragLens({
       viewport,
       zoom: transform.zoom,
       fitZoom: editFitZoom(viewport, target),
+      zoomRatio,
     });
   if (!lens) return null;
   const outline = shapeOutline(drag.shape, target.viewWidth);
