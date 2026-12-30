@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import { lockCorner, type CornerLock } from "./axis-lock.js";
 import {
   addSpot,
   dragShape,
   handleCursor,
   rectHandlePoints,
+  rectLanding,
   withVertexAt,
 } from "./select-gesture.js";
+import type { RectHandle } from "./shape-edit.js";
 
 const rect: RectShape = { type: "rect", x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
 const tri: PolygonShape = {
@@ -29,6 +32,45 @@ describe("rectHandlePoints", () => {
     expect(at("n")[0]).toBeCloseTo(0.4);
     expect(at("e")[1]).toBeCloseTo(0.4);
     expect(new Set(hs.map((p) => p.handle)).size).toBe(8);
+  });
+});
+
+describe("rectLanding", () => {
+  const box: RectShape = { type: "rect", x: 0.25, y: 0.25, w: 0.5, h: 0.25 };
+
+  it("is the dragged corner, wherever the pointer is", () => {
+    const at = (h: RectHandle) => rectLanding(box, h, [0.4, 0.9]);
+    expect(at("nw")).toEqual([0.25, 0.25]);
+    expect(at("ne")).toEqual([0.75, 0.25]);
+    expect(at("se")).toEqual([0.75, 0.5]);
+    expect(at("sw")).toEqual([0.25, 0.5]);
+  });
+  it("is the point of a dragged edge level with the pointer", () => {
+    const at = (h: RectHandle) => rectLanding(box, h, [0.4, 0.3]);
+    expect(at("n")).toEqual([0.4, 0.25]);
+    expect(at("s")).toEqual([0.4, 0.5]);
+    expect(at("w")).toEqual([0.25, 0.3]);
+    expect(at("e")).toEqual([0.75, 0.3]);
+  });
+  it("stays within the edge when the pointer is past its end", () => {
+    expect(rectLanding(box, "n", [0, 0.25])).toEqual([0.25, 0.25]);
+    expect(rectLanding(box, "n", [1, 0.25])).toEqual([0.75, 0.25]);
+    expect(rectLanding(box, "e", [0.75, 0])).toEqual([0.75, 0.25]);
+    expect(rectLanding(box, "e", [0.75, 1])).toEqual([0.75, 0.5]);
+  });
+
+  const landing = (handle: RectHandle, to: Point) => {
+    const drag = { kind: "resize", handle } as const;
+    const resized = dragShape(drag, box, to, to, 1, 0.125) as RectShape;
+    return rectLanding(resized, handle, to);
+  };
+  it("stops at the view's edge with the box", () => {
+    expect(landing("se", [1.5, 2])).toEqual([1, 1]);
+    expect(landing("w", [-1, 0.3])).toEqual([0, 0.3]);
+  });
+  it("stops at the smallest box size", () => {
+    expect(landing("se", [0.1, 0.1])).toEqual([0.375, 0.375]);
+    expect(landing("n", [0.4, 0.9])).toEqual([0.4, 0.375]);
   });
 });
 
