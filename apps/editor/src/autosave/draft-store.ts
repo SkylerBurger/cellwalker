@@ -23,7 +23,9 @@ export interface DraftStore {
   delete(fingerprint: string): Promise<void>;
 }
 
-export const DB_NAME = "cellwalker-editor";
+export const DB_NAME = "panelwalker-editor";
+/** The database from when the project was called cellwalker. */
+export const LEGACY_DB_NAME = "cellwalker-editor";
 export const DB_VERSION = 1;
 export const STORE_NAME = "drafts";
 
@@ -64,6 +66,73 @@ function openDb(factory: IDBFactory): Promise<IDBDatabase> {
   });
 }
 
+/** The legacy database, or undefined if this browser has none. */
+function openLegacyDb(factory: IDBFactory): Promise<IDBDatabase | undefined> {
+  return new Promise((resolve, reject) => {
+    const req = factory.open(LEGACY_DB_NAME);
+    let missing = false;
+    req.onupgradeneeded = () => {
+      // Only a database that does not exist yet is upgraded here: do not create it.
+      missing = true;
+      req.transaction!.abort();
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      if (missing) resolve(undefined);
+      else reject(req.error ?? new Error("IndexedDB error"));
+    };
+  });
+}
+
+/**
+ * Moves the drafts of the legacy database into `db`. If both have a draft for a
+ * book, the newer one stays. A legacy draft is only removed once its copy is
+ * committed. The empty database is left behind: if a tab with the old editor is
+ * open, deleting it would wait for that tab and then take its new drafts along.
+ */
+async function moveLegacyDrafts(
+  factory: IDBFactory,
+  db: IDBDatabase,
+): Promise<void> {
+  const legacy = await openLegacyDb(factory);
+  if (!legacy) return;
+  try {
+    if (!legacy.objectStoreNames.contains(STORE_NAME)) return;
+    const from = legacy.transaction(STORE_NAME).objectStore(STORE_NAME);
+    const [keys, drafts] = await Promise.all([
+      request(from.getAllKeys()),
+      request<Draft[]>(from.getAll()),
+    ]);
+    if (keys.length === 0) return;
+
+    const copy = db.transaction(STORE_NAME, "readwrite");
+    const to = copy.objectStore(STORE_NAME);
+    keys.forEach((key, i) => {
+      const draft = drafts[i]!;
+      const existing = to.get(key) as IDBRequest<Draft | undefined>;
+      existing.onsuccess = () => {
+        if (!existing.result || existing.result.savedAt < draft.savedAt) {
+          to.put(draft, key);
+        }
+      };
+    });
+    await committed(copy);
+
+    const removal = legacy.transaction(STORE_NAME, "readwrite");
+    const old = removal.objectStore(STORE_NAME);
+    keys.forEach((key, i) => {
+      const current = old.get(key) as IDBRequest<Draft | undefined>;
+      current.onsuccess = () => {
+        // An old tab may have saved a newer draft since: that one moves next time.
+        if (current.result?.savedAt === drafts[i]!.savedAt) old.delete(key);
+      };
+    });
+    await committed(removal);
+  } finally {
+    legacy.close();
+  }
+}
+
 /**
  * Opens the draft database. Never rejects: if IndexedDB is missing or fails to
  * open, resolves a store with `available: false` that does nothing.
@@ -77,6 +146,11 @@ export async function openDraftStore(
     db = await openDb(factory);
   } catch {
     return unavailableDraftStore;
+  }
+  try {
+    await moveLegacyDrafts(factory, db);
+  } catch {
+    // The legacy drafts are still there, and are tried again next time.
   }
 
   return {
