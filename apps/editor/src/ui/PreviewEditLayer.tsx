@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { Point } from "@cellwalker/geometry";
+import type { Point, Viewport } from "@cellwalker/geometry";
 import type { ViewTransform } from "@cellwalker/player";
+import { lensAt } from "../canvas/lens.js";
+import { shapeOutline } from "../canvas/outline.js";
 import type { EditResult } from "../model/index.js";
+import { maxEditZoom } from "../preview/preview-camera.js";
 import {
   commitPreviewDrag,
   hitPreviewHandle,
@@ -16,10 +19,14 @@ import {
   dragIsForTarget,
   type PreviewEditTarget,
 } from "../preview/preview-book.js";
-import type { Walkthrough } from "@cellwalker/format";
+import type { PolygonShape, Walkthrough } from "@cellwalker/format";
+import { CanvasContent, OutlineShape } from "./CanvasContent.js";
+import { usePreferences } from "../state/app-preferences.js";
 import { listenForShift } from "./shift-key.js";
 import { onlyAlt } from "./use-alt-hover.js";
 import { useEdgePan } from "./use-edge-pan.js";
+import type { LensScene } from "./use-lens-scene.js";
+import { VertexLens } from "./VertexLens.js";
 
 const HANDLE_PX = 8;
 /** Pointer hit radius in screen px (ToolOverlay's 12 px box, a little larger). */
@@ -36,6 +43,58 @@ export interface PreviewEditControl {
 const pointsAttr = (points: readonly Point[]) =>
   points.map(([x, y]) => `${x},${y}`).join(" ");
 
+const NO_SHAPES: readonly [] = [];
+
+/** The magnifier for a dragged or just added vertex, or nothing. */
+function DragLens({
+  drag,
+  target,
+  transform,
+  viewport,
+  content: { scene, states },
+}: {
+  drag: PreviewDrag;
+  target: PreviewEditTarget;
+  transform: ViewTransform;
+  viewport: Viewport;
+  content: LensScene;
+}) {
+  const zoomRatio = usePreferences((s) => s.magnifier.zoom);
+  // A plain press on a vertex only selects it, until it moves.
+  if (drag.handle.kind !== "vertex") return null;
+  if (!drag.active && drag.shape === drag.original) return null;
+  const landing = (drag.shape as PolygonShape).points[drag.handle.index];
+  const lens =
+    landing &&
+    lensAt({
+      pointer: drag.screen,
+      landing,
+      viewport,
+      zoom: transform.zoom,
+      maxZoom: maxEditZoom(transform.zoom, viewport, target),
+      zoomRatio,
+    });
+  if (!lens) return null;
+  const outline = shapeOutline(drag.shape, target.viewWidth);
+  return (
+    <VertexLens lens={lens}>
+      <CanvasContent
+        scene={scene}
+        states={states}
+        shapes={NO_SHAPES}
+        selectedCell={null}
+        hiddenCell={null}
+      />
+      {outline && (
+        <g className="cell-outline">
+          <OutlineShape outline={outline} className="cell-halo" />
+          <OutlineShape outline={outline} className="cell-line" />
+        </g>
+      )}
+    </VertexLens>
+  );
+}
+
 /**
  * Edit handles over the preview canvas, in the canvas's CSS-px space. The SVG
  * itself ignores the pointer; presses are taken from `surfaceRef`, which holds
@@ -44,6 +103,7 @@ const pointsAttr = (points: readonly Point[]) =>
  * shows where. A drag commits once on pointer-up through `onCommit`, with the
  * vertex to select. Holding Shift moves a vertex in one direction only. At the
  * layer's edge a drag pans through `onPan`, and `onPanEnd` follows the last pan.
+ * A magnifier beside the pointer shows where a dragged vertex lands.
  */
 export function PreviewEditLayer({
   target,
@@ -53,6 +113,7 @@ export function PreviewEditLayer({
   surfaceRef,
   selectedVertex,
   adding,
+  lensScene,
   onSelectVertex,
   onCommit,
   onPan,
@@ -66,6 +127,8 @@ export function PreviewEditLayer({
   selectedVertex: number | null;
   /** Where a press would add a vertex now, screen px, or null. */
   adding: Point | null;
+  /** What the magnifier shows, or null for no magnifier. */
+  lensScene: LensScene | null;
   onSelectVertex(index: number | null): void;
   onCommit(result: EditResult, vertex: number | null): void;
   /** Pans by screen px. Returns the new transform, or null at the pan limit. */
@@ -82,6 +145,8 @@ export function PreviewEditLayer({
     cellIndex: target.cellIndex,
   });
   const [drag, setDrag] = useState<PreviewDrag | null>(null);
+  /** The layer's size, for the magnifier: measured when a drag begins. */
+  const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
 
   // Leaving (toggled off, cell changed) abandons any drag.
   useEffect(
@@ -115,6 +180,11 @@ export function PreviewEditLayer({
     [],
   );
 
+  const layerSize = (): Viewport => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
+  };
+
   /** The drag has panned. */
   const pannedRef = useRef(false);
   useEdgePan(
@@ -132,10 +202,7 @@ export function PreviewEditLayer({
         delay: 0,
       },
     ],
-    () => {
-      const rect = svgRef.current?.getBoundingClientRect();
-      return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
-    },
+    layerSize,
     (dx, dy) => {
       const next = onPan(dx, dy);
       if (!next) return false;
@@ -160,6 +227,7 @@ export function PreviewEditLayer({
       cellIndex: target.cellIndex,
     };
     controlRef.current = { dragging: true, cancel: finish };
+    setViewport(layerSize());
     setDrag(d);
   };
 
@@ -229,74 +297,91 @@ export function PreviewEditLayer({
     drag?.handle.kind === "vertex" ? drag.handle.index : selectedVertex;
 
   return (
-    <svg
-      ref={svgRef}
-      className="preview-edit-layer"
-      data-testid="preview-edit-layer"
-      onPointerMove={(e) => {
-        if (isDragPointer(e)) update(local(e), e.shiftKey);
-      }}
-      onPointerUp={(e) => {
-        if (isDragPointer(e)) release();
-      }}
-      onPointerCancel={(e) => {
-        if (isDragPointer(e)) finish();
-      }}
-      onLostPointerCapture={(e) => {
-        if (isDragPointer(e)) finish();
-      }}
-    >
-      {outline && (
-        <>
-          <polygon className="preview-edit-halo" points={pointsAttr(outline)} />
-          <polygon className="preview-edit-line" points={pointsAttr(outline)} />
-        </>
-      )}
-      {adding && !drag && (
-        <circle
-          className="preview-edit-handle is-adding"
-          cx={adding[0]}
-          cy={adding[1]}
-          r={HANDLE_PX / 2}
-        />
-      )}
-      {handles.map((h) => {
-        const round = h.kind === "vertex";
-        const key = h.kind === "vertex" ? `v${h.index}` : h.handle;
-        const [x, y] = h.screen;
-        return (
-          <g key={key}>
-            {round ? (
+    <>
+      <svg
+        ref={svgRef}
+        className="preview-edit-layer"
+        data-testid="preview-edit-layer"
+        onPointerMove={(e) => {
+          if (isDragPointer(e)) update(local(e), e.shiftKey);
+        }}
+        onPointerUp={(e) => {
+          if (isDragPointer(e)) release();
+        }}
+        onPointerCancel={(e) => {
+          if (isDragPointer(e)) finish();
+        }}
+        onLostPointerCapture={(e) => {
+          if (isDragPointer(e)) finish();
+        }}
+      >
+        {outline && (
+          <>
+            <polygon
+              className="preview-edit-halo"
+              points={pointsAttr(outline)}
+            />
+            <polygon
+              className="preview-edit-line"
+              points={pointsAttr(outline)}
+            />
+          </>
+        )}
+        {adding && !drag && (
+          <circle
+            className="preview-edit-handle is-adding"
+            cx={adding[0]}
+            cy={adding[1]}
+            r={HANDLE_PX / 2}
+          />
+        )}
+        {handles.map((h) => {
+          const round = h.kind === "vertex";
+          const key = h.kind === "vertex" ? `v${h.index}` : h.handle;
+          const [x, y] = h.screen;
+          return (
+            <g key={key}>
+              {round ? (
+                <circle
+                  className={`preview-edit-handle${
+                    h.kind === "vertex" && h.index === selected
+                      ? " is-selected"
+                      : ""
+                  }`}
+                  cx={x}
+                  cy={y}
+                  r={HANDLE_PX / 2}
+                />
+              ) : (
+                <rect
+                  className="preview-edit-handle"
+                  x={x - HANDLE_PX / 2}
+                  y={y - HANDLE_PX / 2}
+                  width={HANDLE_PX}
+                  height={HANDLE_PX}
+                />
+              )}
               <circle
-                className={`preview-edit-handle${
-                  h.kind === "vertex" && h.index === selected
-                    ? " is-selected"
-                    : ""
-                }`}
+                className="preview-edit-hit"
                 cx={x}
                 cy={y}
-                r={HANDLE_PX / 2}
+                r={HIT_RADIUS_PX}
+                data-handle={h.kind === "vertex" ? undefined : h.handle}
+                data-vertex={h.kind === "vertex" ? h.index : undefined}
               />
-            ) : (
-              <rect
-                className="preview-edit-handle"
-                x={x - HANDLE_PX / 2}
-                y={y - HANDLE_PX / 2}
-                width={HANDLE_PX}
-                height={HANDLE_PX}
-              />
-            )}
-            <circle
-              className="preview-edit-hit"
-              cx={x}
-              cy={y}
-              r={HIT_RADIUS_PX}
-              data-handle={h.kind === "vertex" ? undefined : h.handle}
-              data-vertex={h.kind === "vertex" ? h.index : undefined}
-            />
-          </g>
-        );
-      })}
-    </svg>
+            </g>
+          );
+        })}
+      </svg>
+      {drag && lensScene && (
+        <DragLens
+          drag={drag}
+          target={target}
+          transform={transform}
+          viewport={viewport}
+          content={lensScene}
+        />
+      )}
+    </>
   );
 }

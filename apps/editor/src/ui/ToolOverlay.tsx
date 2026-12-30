@@ -1,19 +1,15 @@
 import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
 import type { Point } from "@cellwalker/geometry";
 import { shapeOutline } from "../canvas/outline.js";
-import { rubberBand, CLOSE_PX } from "../canvas/polygon-draft.js";
-import { viewUnits } from "../canvas/tools.js";
+import type { RubberBand } from "../canvas/polygon-draft.js";
 import { handleCursor, rectHandlePoints } from "../canvas/select-gesture.js";
-import type { LineLock } from "../canvas/axis-lock.js";
 import type { Tool } from "../state/editor-store.js";
 import { OutlineShape } from "./CanvasContent.js";
 
 export interface PolygonPreview {
   points: readonly Point[];
-  /** The pointer. */
-  hover: Point;
-  /** The direction Shift limits the next point to, or null. */
-  lock: LineLock | null;
+  /** The line from the last point to where the next one would land. */
+  band: RubberBand | null;
 }
 
 /** Handle sizes in screen pixels. */
@@ -116,24 +112,14 @@ const DOT_PX = 3;
 const FIRST_DOT_PX = 5;
 
 /** The polygon being drawn: placed segments, vertex dots and the rubber band. */
-function PolygonDraft({
+export function PolygonDraft({
   draft,
   zoom,
-  viewWidth,
 }: {
   draft: PolygonPreview;
   zoom: number;
-  viewWidth: number;
 }) {
-  const { points, hover, lock } = draft;
-  const band = rubberBand(
-    points,
-    hover,
-    viewWidth,
-    viewUnits(CLOSE_PX, zoom),
-    viewUnits(1, zoom),
-    lock,
-  );
+  const { points, band } = draft;
   const last = points[points.length - 1];
   const first = points[0];
   if (!last || !first) return null;
@@ -178,6 +164,25 @@ function PolygonDraft({
   );
 }
 
+/** The outline of a shape while it is being dragged. */
+export function DraggedOutline({
+  shape,
+  viewWidth,
+}: {
+  shape: Shape;
+  viewWidth: number;
+}) {
+  const outline = shapeOutline(shape, viewWidth);
+  return (
+    outline && (
+      <g className="cell-outline is-selected">
+        <OutlineShape outline={outline} className="cell-halo" />
+        <OutlineShape outline={outline} className="cell-line" />
+      </g>
+    )
+  );
+}
+
 /**
  * Tool state in view coordinates, drawn inside the camera transform: the box
  * draft, and in the select tool the handles of the selected cell (and its
@@ -210,7 +215,6 @@ export function ToolOverlay({
   polygon: PolygonPreview | null;
 }) {
   const shape = tool === "select" ? (preview ?? selected) : null;
-  const outline = preview ? shapeOutline(preview, viewWidth) : null;
   return (
     <>
       {draft && (
@@ -223,15 +227,8 @@ export function ToolOverlay({
           vectorEffect="non-scaling-stroke"
         />
       )}
-      {outline && (
-        <g className="cell-outline is-selected">
-          <OutlineShape outline={outline} className="cell-halo" />
-          <OutlineShape outline={outline} className="cell-line" />
-        </g>
-      )}
-      {polygon && (
-        <PolygonDraft draft={polygon} zoom={zoom} viewWidth={viewWidth} />
-      )}
+      {preview && <DraggedOutline shape={preview} viewWidth={viewWidth} />}
+      {polygon && <PolygonDraft draft={polygon} zoom={zoom} />}
       {adding && (
         <circle
           className="tool-handle is-adding"

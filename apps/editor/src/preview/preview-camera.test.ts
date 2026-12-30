@@ -5,6 +5,7 @@ import { MIN_VISIBLE_PX } from "../canvas/camera.js";
 import {
   cameraOf,
   constrainEditCamera,
+  maxEditZoom,
   panEditCamera,
   zoomEditCamera,
 } from "./preview-camera.js";
@@ -73,6 +74,20 @@ describe("zoom limits", () => {
     expect(zoomEditCamera(camera, viewport, grown, 0.5, at).zoom).toBe(
       zoom / 2,
     );
+  });
+});
+
+describe("maxEditZoom", () => {
+  it.each([
+    ["an ordinary cell", cell],
+    ["a small cell", box(0.1, 0.1, 0.05, 0.05)],
+    ["a tiny cell", box(0.1, 0.1, 0.01, 0.01)],
+  ])("is where zooming in stops for %s", (_, target) => {
+    const { zoom } = fitOf(target);
+    const max = maxEditZoom(zoom, viewport, target);
+    expect(max).toBeCloseTo(furthest(target, 1e9), 6);
+    // So there is always room for the magnifier at the cell's own framing.
+    expect(max).toBeGreaterThan(zoom * 2);
   });
 });
 

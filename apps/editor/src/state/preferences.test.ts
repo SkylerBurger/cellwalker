@@ -103,6 +103,7 @@ describe("parsePreferences", () => {
       panels: DEFAULT_PREFERENCES.panels,
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
       previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
+      magnifier: DEFAULT_PREFERENCES.magnifier,
     });
   });
 
@@ -119,6 +120,7 @@ describe("parsePreferences", () => {
       panels: { pages: true, side: true },
       panelWidths: DEFAULT_PREFERENCES.panelWidths,
       previewMaskOpacity: DEFAULT_PREFERENCES.previewMaskOpacity,
+      magnifier: DEFAULT_PREFERENCES.magnifier,
     });
   });
 
@@ -146,6 +148,24 @@ describe("parsePreferences", () => {
     expect(parsePreferences(text)).toMatchObject({
       badges: chosen,
       previewMaskOpacity: expected,
+    });
+  });
+
+  it.each([
+    ["good values", { visible: false, zoom: 4 }, { visible: false, zoom: 4 }],
+    ["a zoom too low", { zoom: 1 }, { visible: true, zoom: 2 }],
+    ["a zoom too high", { zoom: 99 }, { visible: true, zoom: 20 }],
+    [
+      "one bad value",
+      { visible: false, zoom: "4" },
+      { visible: false, zoom: 10 },
+    ],
+    ["nothing", undefined, { visible: true, zoom: 10 }],
+  ])("reads the magnifier with %s", (_, magnifier, expected) => {
+    const text = JSON.stringify({ badges: chosen, magnifier });
+    expect(parsePreferences(text)).toMatchObject({
+      badges: chosen,
+      magnifier: expected,
     });
   });
 });
@@ -180,8 +200,11 @@ describe("createPreferencesStore", () => {
       updatePanels,
       updatePanelWidths,
       updatePreviewMaskOpacity,
+      updateMagnifier,
     } = createPreferencesStore(storage).getState();
     updatePreviewMaskOpacity(0.37);
+    updateMagnifier({ zoom: 5 });
+    updateMagnifier({ visible: false });
     updateTheme("dark");
     updatePanels({ pages: false });
     updateBadges(chosen);
@@ -195,6 +218,7 @@ describe("createPreferencesStore", () => {
       panels: { pages: false, side: false },
       panelWidths: { pages: 20, side: null },
       previewMaskOpacity: 0.37,
+      magnifier: { visible: false, zoom: 5 },
     });
   });
 

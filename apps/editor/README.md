@@ -48,6 +48,14 @@ The player resolves each setting from the most specific level that has a value: 
 
 The theme is saved in the browser with the other preferences, and applies in other open tabs too. A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
 
+## Magnifier
+
+While a polygon vertex is placed or moved, a round magnifier beside the pointer shows where it will land, on the canvas and in Preview's **Edit shape**. Preferences can turn it off or change its zoom.
+
+- **It shows the landing point, not the pointer.** The two differ while Shift is held, at the edge of the view, and when a move is stopped so the outline doesn't cross itself.
+- **It magnifies what the canvas shows now**, 2 to 20 times, or 10 unless changed. The picture then moves as much with the pointer at every zoom. It stops at the maximum zoom of the canvas, or of Preview, and hides once that is reached. The size, distance and zoom range are constants in `src/canvas/lens.ts`.
+- **It is a second SVG with its own camera**, drawing the same page component as the canvas. Preview's page is drawn by the player, so there the magnifier loads the page images itself, when editing a polygon starts. It shows the artwork without the mask.
+
 ## Editing in Preview
 
 **Edit shape** follows the canvas's rules for shapes: the same clamping, minimum size and no-flip rules for boxes, and the same limits on polygon vertices.

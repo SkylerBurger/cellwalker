@@ -68,6 +68,13 @@ function editLimits(
   };
 }
 
+/** How far Preview can zoom in while editing `target`, from `zoom`. */
+export const maxEditZoom = (
+  zoom: number,
+  viewport: Viewport,
+  target: EditedCell,
+): number => editLimits({ center: [0, 0], zoom }, viewport, target).limits.max;
+
 /**
  * Keeps `camera` where a little of the view, or of a cell reaching outside it,
  * is still on screen. The zoom does not change.

@@ -55,6 +55,7 @@ import {
 import { listenForSpace } from "./space-key.js";
 import { Toast } from "./Toast.js";
 import { useAltHover } from "./use-alt-hover.js";
+import { useLensScene } from "./use-lens-scene.js";
 
 /** Null without a 2D context: the reader then fails to load and says why. */
 function createRenderer(canvas: HTMLCanvasElement): CanvasRenderer | null {
@@ -157,6 +158,7 @@ export function PreviewOverlay({
   const [transform, setTransform] = useState<ViewTransform | null>(null);
 
   const maskOpacity = usePreferences((s) => s.previewMaskOpacity);
+  const magnifier = usePreferences((s) => s.magnifier.visible);
   const maskPercent = Math.round(maskOpacity * 100);
 
   // Set once Preview is closing, so a native close that follows is ignored.
@@ -171,6 +173,14 @@ export function PreviewOverlay({
     : null;
   const editable = editTarget !== null;
   const target = editing && transform ? editTarget : null;
+  // Loaded when editing starts, so the magnifier is ready for the first drag.
+  const lensScene = useLensScene(
+    request,
+    shownDoc,
+    magnifier && editing && editTarget?.shape.type === "polygon"
+      ? editTarget.viewIndex
+      : null,
+  );
   const alt = useAltHover(
     () => editing && editTarget?.shape.type === "polygon",
     () => editControl.current.dragging,
@@ -562,6 +572,7 @@ export function PreviewOverlay({
             surfaceRef={surfaceRef}
             selectedVertex={selectedVertex}
             adding={adding}
+            lensScene={lensScene}
             onSelectVertex={setSelectedVertex}
             onCommit={applyEdit}
             onPan={panForDrag}

@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { LENS_ZOOM_RATIO } from "../canvas/lens.js";
 import { clampWidth, PANEL_WIDTH_LIMITS } from "./panel-width.js";
 
 // Choices that belong to the user, not the book, so they stay out of the
@@ -17,6 +18,13 @@ export interface BadgePreferences {
   normalColor: string | null;
   /** As `normalColor`, for the selected cell's badge. */
   selectedColor: string | null;
+}
+
+/** The magnifier shown while a polygon vertex is placed or moved. */
+export interface MagnifierPreferences {
+  visible: boolean;
+  /** How much it magnifies what the canvas shows. */
+  zoom: number;
 }
 
 /** Whether each panel beside the canvas is open. */
@@ -38,6 +46,7 @@ export interface Preferences {
    * 0 (see-through) to 1 (solid).
    */
   previewMaskOpacity: number;
+  magnifier: MagnifierPreferences;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -52,6 +61,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   panels: { pages: true, side: true },
   panelWidths: { pages: null, side: null },
   previewMaskOpacity: 1,
+  magnifier: { visible: true, zoom: LENS_ZOOM_RATIO.default },
 };
 
 export const PREFERENCES_KEY = "cellwalker-editor:preferences";
@@ -96,6 +106,13 @@ function asOpacity(value: unknown, fallback: number): number {
     : fallback;
 }
 
+function asLensZoom(value: unknown): number {
+  const { min, max, default: fallback } = LENS_ZOOM_RATIO;
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : fallback;
+}
+
 /**
  * Reads the stored string. Never throws: each field is checked on its own, so
  * one bad value does not lose the others.
@@ -112,6 +129,7 @@ export function parsePreferences(text: string | null): Preferences {
   const badges = asRecord(asRecord(json).badges);
   const panels = asRecord(asRecord(json).panels);
   const widths = asRecord(asRecord(json).panelWidths);
+  const magnifier = asRecord(asRecord(json).magnifier);
   const defaults = DEFAULT_PREFERENCES.badges;
   return {
     theme: asTheme(asRecord(json).theme),
@@ -134,6 +152,13 @@ export function parsePreferences(text: string | null): Preferences {
       asRecord(json).previewMaskOpacity,
       DEFAULT_PREFERENCES.previewMaskOpacity,
     ),
+    magnifier: {
+      visible: asBoolean(
+        magnifier.visible,
+        DEFAULT_PREFERENCES.magnifier.visible,
+      ),
+      zoom: asLensZoom(magnifier.zoom),
+    },
   };
 }
 
@@ -150,6 +175,8 @@ export interface PreferencesActions {
   updatePanelWidths(changes: Partial<PanelWidths>): void;
   /** Changes the mask opacity used while editing in Preview and saves. */
   updatePreviewMaskOpacity(opacity: number): void;
+  /** Merges the given magnifier preferences and saves. */
+  updateMagnifier(changes: Partial<MagnifierPreferences>): void;
 }
 
 export type PreferencesStore = StoreApi<Preferences & PreferencesActions>;
@@ -168,13 +195,21 @@ export function createPreferencesStore(
   return createStore<Preferences & PreferencesActions>()((set, get) => {
     /** Writes every preference: they share one key. */
     function save() {
-      const { theme, badges, panels, panelWidths, previewMaskOpacity } = get();
+      const {
+        theme,
+        badges,
+        panels,
+        panelWidths,
+        previewMaskOpacity,
+        magnifier,
+      } = get();
       const all: Preferences = {
         theme,
         badges,
         panels,
         panelWidths,
         previewMaskOpacity,
+        magnifier,
       };
       try {
         storage?.setItem(PREFERENCES_KEY, JSON.stringify(all));
@@ -203,6 +238,10 @@ export function createPreferencesStore(
       },
       updatePreviewMaskOpacity(previewMaskOpacity) {
         set({ previewMaskOpacity });
+        save();
+      },
+      updateMagnifier(changes) {
+        set({ magnifier: { ...get().magnifier, ...changes } });
         save();
       },
     };

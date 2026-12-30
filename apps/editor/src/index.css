@@ -753,6 +753,40 @@ h1 {
   stroke-width: 1;
 }
 
+/* The magnifier beside the pointer while a vertex is placed or moved. */
+.vertex-lens {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 6%, var(--surface));
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3px rgb(0 0 0 / 60%),
+    0 4px 14px rgb(0 0 0 / 45%);
+}
+
+.vertex-lens,
+.vertex-lens * {
+  pointer-events: none;
+}
+
+.vertex-lens svg {
+  display: block;
+}
+
+.vertex-lens-ring-halo,
+.vertex-lens-ring {
+  fill: none;
+  stroke: rgb(0 0 0 / 70%);
+  stroke-width: 4;
+}
+
+.vertex-lens-ring {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
 .tool-rail {
   flex: none;
   /* Keeps the visually hidden text inside the rail's own scroll area. */
@@ -1633,6 +1667,12 @@ kbd {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* As wide as "20x", so the slider keeps its place. */
+.preference-value {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Lines the two color inputs up. */

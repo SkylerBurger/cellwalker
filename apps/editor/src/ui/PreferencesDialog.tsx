@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { DEFAULT_COLOR_SWATCHES } from "../canvas/badge-style.js";
+import { LENS_ZOOM_RATIO } from "../canvas/lens.js";
 import { usePreferences } from "../state/app-preferences.js";
 import type { BadgeSize, Theme } from "../state/preferences.js";
 import { Modal } from "./Modal.js";
@@ -23,6 +24,8 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
   const updateTheme = usePreferences((s) => s.updateTheme);
   const badges = usePreferences((s) => s.badges);
   const updateBadges = usePreferences((s) => s.updateBadges);
+  const magnifier = usePreferences((s) => s.magnifier);
+  const updateMagnifier = usePreferences((s) => s.updateMagnifier);
   const themeName = useId();
   const sizeName = useId();
   const noteId = useId();
@@ -102,6 +105,37 @@ export function PreferencesDialog({ onClose }: { onClose(): void }) {
             High contrast uses its own black and white colors.
           </p>
         )}
+      </fieldset>
+      <fieldset className="preference-group">
+        <legend>Drawing polygons</legend>
+        <label className="setting">
+          <input
+            type="checkbox"
+            checked={magnifier.visible}
+            onChange={(e) =>
+              updateMagnifier({ visible: e.currentTarget.checked })
+            }
+          />
+          <span>Show magnifier</span>
+        </label>
+        <label className="setting">
+          <span>Magnifier zoom</span>
+          <input
+            type="range"
+            min={LENS_ZOOM_RATIO.min}
+            max={LENS_ZOOM_RATIO.max}
+            step={1}
+            value={magnifier.zoom}
+            disabled={!magnifier.visible}
+            aria-valuetext={`${magnifier.zoom} times`}
+            onChange={(e) =>
+              updateMagnifier({ zoom: e.currentTarget.valueAsNumber })
+            }
+          />
+          <output className="preference-value" aria-hidden="true">
+            {magnifier.zoom}x
+          </output>
+        </label>
       </fieldset>
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>
