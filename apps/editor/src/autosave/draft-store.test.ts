@@ -1,10 +1,10 @@
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import {
   LEGACY_FORMAT_ID,
   serializeWalkthrough,
   type Walkthrough,
 } from "@panelwalker/format";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createWalkthrough } from "../model/index.js";
 import {
   DB_NAME,
@@ -84,6 +84,30 @@ describe("legacy drafts", () => {
     await openDraftStore(factory);
     await putLegacy(oldTab, { a: draft(2) });
     expect(await (await openDraftStore(factory)).get("a")).toEqual(draft(2));
+  });
+
+  it("are moved even if one of them does not fit, which stays", async () => {
+    const factory = new IDBFactory();
+    const legacy = await openLegacy(factory);
+    const big = { ...draft(2), fileName: "big.cbz" };
+    await putLegacy(legacy, { a: draft(1), b: big, c: draft(3) });
+    const put = IDBObjectStore.prototype.put;
+    const full = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (this: IDBObjectStore, value, key) {
+        const result = put.call(this, value, key);
+        // What a browser does when the storage is full.
+        if ((value as Draft).fileName === "big.cbz") this.transaction.abort();
+        return result;
+      });
+    const store = await openDraftStore(factory);
+    full.mockRestore();
+    expect(await store.get("a")).toEqual(draft(1));
+    expect(await store.get("b")).toBeUndefined();
+    expect(await store.get("c")).toEqual(draft(3));
+    expect(await legacyKeys(legacy)).toEqual(["b"]);
+
+    expect(await (await openDraftStore(factory)).get("b")).toEqual(big);
   });
 
   it("do not leave a legacy database where there was none", async () => {

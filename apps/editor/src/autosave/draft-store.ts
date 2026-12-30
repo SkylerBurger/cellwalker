@@ -85,10 +85,45 @@ function openLegacyDb(factory: IDBFactory): Promise<IDBDatabase | undefined> {
 }
 
 /**
- * Moves the drafts of the legacy database into `db`. If both have a draft for a
- * book, the newer one stays. A legacy draft is only removed once its copy is
- * committed. The empty database is left behind: if a tab with the old editor is
- * open, deleting it would wait for that tab and then take its new drafts along.
+ * Moves one draft from `legacy` to `db`. If both have one, the newer one stays.
+ * The legacy draft is only removed once its copy is committed.
+ */
+async function moveDraft(
+  legacy: IDBDatabase,
+  db: IDBDatabase,
+  key: IDBValidKey,
+): Promise<void> {
+  const draft = await request<Draft | undefined>(
+    legacy.transaction(STORE_NAME).objectStore(STORE_NAME).get(key),
+  );
+  if (!draft) return;
+
+  const copy = db.transaction(STORE_NAME, "readwrite");
+  const to = copy.objectStore(STORE_NAME);
+  const existing: IDBRequest<Draft | undefined> = to.get(key);
+  existing.onsuccess = () => {
+    if (!existing.result || existing.result.savedAt < draft.savedAt) {
+      to.put(draft, key);
+    }
+  };
+  await committed(copy);
+
+  const removal = legacy.transaction(STORE_NAME, "readwrite");
+  const from = removal.objectStore(STORE_NAME);
+  const current: IDBRequest<Draft | undefined> = from.get(key);
+  current.onsuccess = () => {
+    // An old tab may have saved a newer draft since: that one moves next time.
+    if (current.result?.savedAt === draft.savedAt) from.delete(key);
+  };
+  await committed(removal);
+}
+
+/**
+ * Moves the drafts of the legacy database into `db`, one at a time: they can
+ * hold page images, so there may be no room for a second copy of them all, and
+ * one that fails must not keep the others back. The empty database is left
+ * behind: if a tab with the old editor is open, deleting it would wait for that
+ * tab and then take its new drafts along.
  */
 async function moveLegacyDrafts(
   factory: IDBFactory,
@@ -98,36 +133,16 @@ async function moveLegacyDrafts(
   if (!legacy) return;
   try {
     if (!legacy.objectStoreNames.contains(STORE_NAME)) return;
-    const from = legacy.transaction(STORE_NAME).objectStore(STORE_NAME);
-    const [keys, drafts] = await Promise.all([
-      request(from.getAllKeys()),
-      request<Draft[]>(from.getAll()),
-    ]);
-    if (keys.length === 0) return;
-
-    const copy = db.transaction(STORE_NAME, "readwrite");
-    const to = copy.objectStore(STORE_NAME);
-    keys.forEach((key, i) => {
-      const draft = drafts[i]!;
-      const existing = to.get(key) as IDBRequest<Draft | undefined>;
-      existing.onsuccess = () => {
-        if (!existing.result || existing.result.savedAt < draft.savedAt) {
-          to.put(draft, key);
-        }
-      };
-    });
-    await committed(copy);
-
-    const removal = legacy.transaction(STORE_NAME, "readwrite");
-    const old = removal.objectStore(STORE_NAME);
-    keys.forEach((key, i) => {
-      const current = old.get(key) as IDBRequest<Draft | undefined>;
-      current.onsuccess = () => {
-        // An old tab may have saved a newer draft since: that one moves next time.
-        if (current.result?.savedAt === drafts[i]!.savedAt) old.delete(key);
-      };
-    });
-    await committed(removal);
+    const keys = await request(
+      legacy.transaction(STORE_NAME).objectStore(STORE_NAME).getAllKeys(),
+    );
+    for (const key of keys) {
+      try {
+        await moveDraft(legacy, db, key);
+      } catch {
+        // This draft is still in the legacy database, and is tried again next time.
+      }
+    }
   } finally {
     legacy.close();
   }

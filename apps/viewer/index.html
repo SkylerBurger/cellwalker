@@ -29,11 +29,22 @@
       // Renames what was stored when the project was called cellwalker. It is
       // done here because this script runs before anything reads the storage.
       try {
+        const savedAt = (text) => {
+          try {
+            return JSON.parse(text).savedAt ?? 0;
+          } catch {
+            return 0;
+          }
+        };
         for (const key of Object.keys(localStorage)) {
           if (!key.startsWith("cellwalker-viewer:")) continue;
           const renamed = key.replace("cellwalker", "panelwalker");
-          if (localStorage.getItem(renamed) === null) {
-            localStorage.setItem(renamed, localStorage.getItem(key));
+          const old = localStorage.getItem(key);
+          const current = localStorage.getItem(renamed);
+          // The old app may still be in use, so the later reading position wins.
+          // Nothing else has a time: what is there under the new name stays.
+          if (current === null || savedAt(old) > savedAt(current)) {
+            localStorage.setItem(renamed, old);
           }
           localStorage.removeItem(key);
         }

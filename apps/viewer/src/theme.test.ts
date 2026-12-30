@@ -152,6 +152,25 @@ describe("index.html", () => {
     });
   });
 
+  it("keeps the later of two reading positions", () => {
+    const at = (savedAt: number) =>
+      JSON.stringify({ mode: "guided", index: savedAt, savedAt });
+    const storage = realStorage({
+      "cellwalker-viewer:pos:a": at(2),
+      "panelwalker-viewer:pos:a": at(1),
+      "cellwalker-viewer:pos:b": at(1),
+      "panelwalker-viewer:pos:b": at(2),
+      "cellwalker-viewer:pos:c": "damaged",
+      "panelwalker-viewer:pos:c": at(1),
+    });
+    run(storage);
+    expect({ ...storage }).toEqual({
+      "panelwalker-viewer:pos:a": at(2),
+      "panelwalker-viewer:pos:b": at(2),
+      "panelwalker-viewer:pos:c": at(1),
+    });
+  });
+
   it("stays dark when nothing usable is stored", () => {
     expect(run(fakeStorage())).toEqual(expected.dark);
     expect(run(fakeStorage("blue"))).toEqual(expected.dark);
