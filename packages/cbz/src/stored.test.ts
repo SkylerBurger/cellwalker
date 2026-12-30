@@ -22,10 +22,12 @@ function localHeader(opts: {
   uncompressed?: number;
   nameLen?: number;
   extraLen?: number;
+  /** The extra field's bytes, in place of `extraLen` zeros. */
+  extra?: Uint8Array;
 }): Uint8Array<ArrayBuffer> {
   const { method = 0, flags = 0, signature = 0x04034b50 } = opts;
   const nameLen = opts.nameLen ?? 1;
-  const extraLen = opts.extraLen ?? 0;
+  const extraLen = opts.extra?.length ?? opts.extraLen ?? 0;
   const out = new Uint8Array(30 + nameLen + extraLen);
   const v = new DataView(out.buffer);
   v.setUint32(0, signature, true);
@@ -36,6 +38,7 @@ function localHeader(opts: {
   v.setUint32(22, opts.uncompressed ?? 0, true);
   v.setUint16(26, nameLen, true);
   v.setUint16(28, extraLen, true);
+  if (opts.extra) out.set(opts.extra, 30 + nameLen);
   return out;
 }
 
@@ -251,12 +254,76 @@ describe("locateStoredData", () => {
       ).toBeDefined();
     });
 
-    test("ZIP64 local sizes always fall back", async () => {
-      expect(
-        await run({ compressed: 0xffffffff, uncompressed: 0xffffffff }),
-      ).toBeUndefined();
-      expect(await run({ compressed: 0xffffffff })).toBeUndefined();
-      expect(await run({ uncompressed: 0xffffffff })).toBeUndefined();
+    describe("ZIP64 local sizes", () => {
+      const MAX = 0xffffffff;
+      const both = { crc, compressed: MAX, uncompressed: MAX };
+
+      /** An extra field record of 8-byte values. */
+      function record(id: number, ...values: (number | bigint)[]) {
+        const out = new Uint8Array(4 + values.length * 8);
+        const v = new DataView(out.buffer);
+        v.setUint16(0, id, true);
+        v.setUint16(2, values.length * 8, true);
+        values.forEach((n, i) => v.setBigUint64(4 + i * 8, BigInt(n), true));
+        return out;
+      }
+      const join = (...parts: Uint8Array[]) =>
+        new Uint8Array(parts.flatMap((part) => [...part]));
+
+      test("are read from the extra field", async () => {
+        const extra = record(1, 50, 50);
+        const r = await run({ ...both, extra });
+        expect(r).toEqual({ dataStart: 31 + extra.length, head: data });
+      });
+
+      test("are found among other records", async () => {
+        const extra = join(record(0x7777, 9), record(1, 50, 50), record(0x55));
+        expect((await run({ ...both, extra }))?.head).toEqual(data);
+      });
+
+      test("only the size that needs it is taken from the record", async () => {
+        const extra = record(1, 50);
+        expect(
+          await run({ crc, compressed: 50, uncompressed: MAX, extra }),
+        ).toBeDefined();
+        expect(
+          await run({ crc, compressed: MAX, uncompressed: 50, extra }),
+        ).toBeDefined();
+      });
+
+      test.each<[string, Uint8Array | undefined]>([
+        ["no extra field", undefined],
+        ["no ZIP64 record", record(0x7777, 50, 50)],
+        ["a record too short for both sizes", record(1, 50)],
+        [
+          "a short record followed by another",
+          join(record(1, 50), record(0x7777, 50)),
+        ],
+        ["two ZIP64 records", join(record(1, 50, 50), record(1, 50, 50))],
+        ["a different uncompressed size", record(1, 51, 50)],
+        ["a different compressed size", record(1, 50, 49)],
+        ["a size past 2^53", record(1, 50, 2n ** 63n + 50n)],
+        ["stray bytes after the record", join(record(1, 50, 50), bytes(2))],
+        ["a record running past the field", record(1, 50, 50).slice(0, 18)],
+      ])("fall back with %s", async (_name, extra) => {
+        expect(
+          await run({ ...both, ...(extra ? { extra } : {}) }),
+        ).toBeUndefined();
+      });
+
+      test("fall back when the CRC differs", async () => {
+        expect(
+          await run({ ...both, crc: 1, extra: record(1, 50, 50) }),
+        ).toBeUndefined();
+      });
+
+      test("fall back when the extra field is not in the first read", async () => {
+        const extra = join(
+          record(0x7777, ...Array<number>(600).fill(0)),
+          record(1, 50, 50),
+        );
+        expect(await run({ ...both, extra })).toBeUndefined();
+      });
     });
   });
 });
