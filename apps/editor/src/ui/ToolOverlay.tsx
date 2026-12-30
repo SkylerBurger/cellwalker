@@ -164,6 +164,20 @@ export function PolygonDraft({
   );
 }
 
+/** The box being drawn. */
+export function BoxOutline({ rect: { x, y, w, h } }: { rect: RectShape }) {
+  return (
+    <rect
+      className="tool-draft"
+      x={x}
+      y={y}
+      width={w}
+      height={h}
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+}
+
 /** The outline of a shape while it is being dragged. */
 export function DraggedOutline({
   shape,
@@ -217,16 +231,7 @@ export function ToolOverlay({
   const shape = tool === "select" ? (preview ?? selected) : null;
   return (
     <>
-      {draft && (
-        <rect
-          className="tool-draft"
-          x={draft.x}
-          y={draft.y}
-          width={draft.w}
-          height={draft.h}
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
+      {draft && <BoxOutline rect={draft} />}
       {preview && <DraggedOutline shape={preview} viewWidth={viewWidth} />}
       {polygon && <PolygonDraft draft={polygon} zoom={zoom} />}
       {adding && (

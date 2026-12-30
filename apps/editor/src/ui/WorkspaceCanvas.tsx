@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import type { PolygonShape, Walkthrough } from "@panelwalker/format";
+import type { PolygonShape, RectShape, Walkthrough } from "@panelwalker/format";
 import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
 import {
@@ -31,7 +31,7 @@ import {
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { lensAt } from "../canvas/lens.js";
 import { CLOSE_PX, rubberBand } from "../canvas/polygon-draft.js";
-import { addSpot } from "../canvas/select-gesture.js";
+import { addSpot, rectLanding } from "../canvas/select-gesture.js";
 import { clampPoint } from "../canvas/shape-edit.js";
 import { polygonBackspaceAction, viewUnits } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
@@ -46,7 +46,12 @@ import { modalIsOpen } from "./modal-state.js";
 import { listenForSpace } from "./space-key.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
-import { DraggedOutline, PolygonDraft, ToolOverlay } from "./ToolOverlay.js";
+import {
+  BoxOutline,
+  DraggedOutline,
+  PolygonDraft,
+  ToolOverlay,
+} from "./ToolOverlay.js";
 import { ToolRail } from "./ToolRail.js";
 import { VertexLens } from "./VertexLens.js";
 import { CANVAS_ID } from "./canvas-focus.js";
@@ -358,17 +363,27 @@ function CanvasStage({
     ),
   };
 
-  // The vertex being placed or moved: the pointer, and where it will land.
+  // The vertex, box corner or box edge being placed or moved: the pointer, and
+  // where it will land.
   const dragged = tools.preview;
   const aim = (): { pointer: Point; landing: Point } | null => {
     if (panning || spaceDown) return null;
     if (dragged) {
-      const landing =
-        dragged.vertex !== null &&
-        (dragged.shape as PolygonShape).points[dragged.vertex];
-      return landing ? { pointer: dragged.pointer, landing } : null;
+      const { shape, vertex, handle, pointer } = dragged;
+      if (handle) {
+        const at = screenToView(camera, viewport, pointer);
+        return {
+          pointer,
+          landing: rectLanding(shape as RectShape, handle, at),
+        };
+      }
+      const landing = vertex !== null && (shape as PolygonShape).points[vertex];
+      return landing ? { pointer, landing } : null;
     }
-    if (tool !== "polygon" || !hover) return null;
+    if (tools.draft) {
+      return { pointer: tools.draft.pointer, landing: tools.draft.corner };
+    }
+    if (tool === "select" || !hover) return null;
     if (polygon && tools.polygon) {
       const { pointer } = tools.polygon;
       return polygon.band && { pointer, landing: polygon.band.to };
@@ -409,7 +424,7 @@ function CanvasStage({
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     setHover(
-      tool === "polygon" ? screenPoint(event.clientX, event.clientY) : null,
+      tool !== "select" ? screenPoint(event.clientX, event.clientY) : null,
     );
     const d = drag.current;
     if (!d) return tools.onPointerMove(event);
@@ -547,7 +562,7 @@ function CanvasStage({
                 tool={tool}
                 zoom={camera.zoom}
                 viewWidth={sceneWidth}
-                draft={tools.draft}
+                draft={tools.draft?.rect ?? null}
                 selected={selectedShape}
                 vertex={tools.preview ? tools.preview.vertex : selectedVertex}
                 adding={adding?.point ?? null}
@@ -569,6 +584,7 @@ function CanvasStage({
             {dragged && (
               <DraggedOutline shape={dragged.shape} viewWidth={sceneWidth} />
             )}
+            {tools.draft && <BoxOutline rect={tools.draft.rect} />}
             {polygon && (
               <PolygonDraft draft={polygon} zoom={lens.camera.zoom} />
             )}
