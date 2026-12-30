@@ -14,8 +14,7 @@ import { insertBlankPage } from "./blank-page-actions.js";
 import { deletePageFromBook } from "./delete-page-actions.js";
 import { createEditorStore } from "./editor-store.js";
 import { beginStripDrag, dropStripItem } from "./strip-actions.js";
-
-const settle = () => new Promise((r) => setTimeout(r, 5));
+import { draftStored } from "./test-drafts.js";
 
 /** Pages 1, 2 and 3 are 101, 102 and 103 wide, so a page is known by its width. */
 const comic = (names = ["1.png", "2.png", "3.png"]) =>
@@ -210,7 +209,7 @@ describe("saving after a page was deleted", () => {
     expect(t.get().past).toHaveLength(1);
     expect(t.get().future).toHaveLength(1);
     t.get().redo();
-    await settle();
+    await draftStored(t.store, stored);
 
     // Work done since is found when the saved file is opened again.
     const later = await setup({
@@ -408,7 +407,7 @@ describe("drafts of a book with a deleted page", () => {
     t.remove("1a.png");
     await t.save();
     t.get().undo();
-    await settle();
+    await draftStored(t.store, stored);
 
     const later = await setup({
       file: t.written.at(-1)!,
@@ -429,7 +428,7 @@ describe("drafts of a book with a deleted page", () => {
     const stored = new Map<string, Draft>();
     const first = await setup({ drafts: memoryDrafts(stored) });
     first.addCell();
-    await settle();
+    await draftStored(first.store, stored);
     const t = await setup({ drafts: memoryDrafts(stored) });
     vi.spyOn(t.get().book!.cbz, "readPage").mockRejectedValue(
       new CbzError("corrupt-page", "damaged"),
@@ -468,7 +467,7 @@ describe("drafts of a book with a deleted page", () => {
     t.remove("2.png");
     await t.save();
     t.addCell();
-    await settle();
+    await draftStored(t.store, stored);
     expect(stored.size).toBe(1);
     expect([...stored.values()][0]!.deletedPages).toBeUndefined();
   });
@@ -477,12 +476,14 @@ describe("drafts of a book with a deleted page", () => {
     const stored = new Map<string, Draft>();
     const first = await setup({ drafts: memoryDrafts(stored) });
     first.addCell();
-    await settle();
+    await draftStored(first.store, stored);
     const t = await setup({ drafts: memoryDrafts(stored) });
     expect(t.get().pendingDraft).not.toBeNull();
     t.remove("2.png");
     await t.save();
-    await settle();
+    await vi.waitFor(() =>
+      expect([...stored.keys()]).toEqual([t.get().fingerprint]),
+    );
 
     // Decided only after the saved file is opened again.
     const later = await setup({

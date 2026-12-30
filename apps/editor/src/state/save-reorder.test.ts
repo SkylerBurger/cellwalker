@@ -8,8 +8,7 @@ import { viewIdentity } from "../model/index.js";
 import { rect } from "../model/test-helpers.js";
 import { createEditorStore } from "./editor-store.js";
 import { beginStripDrag, dropStripItem } from "./strip-actions.js";
-
-const settle = () => new Promise((r) => setTimeout(r, 5));
+import { draftStored } from "./test-drafts.js";
 
 /** Pages 1, 2 and 3 are 101, 102 and 103 wide, so a page is known by its width. */
 const comic = () =>
@@ -95,6 +94,30 @@ async function contents(blob: Blob) {
   return result;
 }
 
+/** Moving its second page first gives the pages the names 1.png and 2.jpg. */
+const twoPages = () =>
+  makeZip([
+    { path: "1.jpg", data: pngHeader(101, 200) },
+    { path: "2.png", data: pngHeader(102, 200) },
+  ]);
+
+/** A stored draft with a page, 2.jpg, that no archive has. */
+async function draftWithMissingFile(): Promise<Draft> {
+  const t = await setup();
+  const doc = t.get().walkthrough!;
+  t.get().applyEdit({
+    walkthrough: {
+      ...doc,
+      pages: [...doc.pages, { file: "2.jpg", width: 1, height: 1 }],
+      views: [...doc.views, { pages: ["2.jpg"], cells: [rect(0, 0, 9, 9)] }],
+    },
+    removedCells: 0,
+    droppedSettings: 0,
+  });
+  await draftStored(t.store, t.drafts);
+  return t.drafts.get(t.get().fingerprint!)!;
+}
+
 describe("saving a new page order", () => {
   it("saves the pages, views and cells in the new order", async () => {
     const t = await setup();
@@ -176,7 +199,7 @@ describe("saving a new page order", () => {
     t.addCell();
     release();
     await saving;
-    await settle();
+    await draftStored(t.store, t.drafts);
     expect(t.get().edited).toBe(true);
     // The selection followed the first page, which is now second.
     expect(t.files()).toEqual(["1.png", "2.png", "3.png"]);
@@ -188,23 +211,22 @@ describe("saving a new page order", () => {
   it("leaves no draft behind", async () => {
     const t = await setup();
     t.move("view:0:3.png", 0);
-    await settle();
-    expect(t.drafts.size).toBe(1);
+    await draftStored(t.store, t.drafts);
     await t.get().save();
-    await settle();
-    expect(t.drafts.size).toBe(0);
+    await vi.waitFor(() => expect(t.drafts.size).toBe(0));
   });
 
   it("moves an undecided draft to the saved copy", async () => {
     const first = await setup();
     first.addCell();
-    await settle();
+    await draftStored(first.store, first.drafts);
     const t = await setup({ drafts: first.drafts });
     expect(t.get().pendingDraft).not.toBeNull();
     t.move("view:0:3.png", 0);
     await t.get().save();
-    await settle();
-    expect([...t.drafts.keys()]).toEqual([t.get().fingerprint]);
+    await vi.waitFor(() =>
+      expect([...t.drafts.keys()]).toEqual([t.get().fingerprint]),
+    );
 
     // The draft still has the pages in their first order.
     t.get().restoreDraft();
@@ -256,21 +278,7 @@ describe("saving a new page order", () => {
   });
 
   it("gives no page the name of a missing file in an undecided draft", async () => {
-    const first = await setup();
-    const doc = first.get().walkthrough!;
-    // Moving 1.jpg to second place below would reuse this name.
-    first.get().applyEdit({
-      walkthrough: {
-        ...doc,
-        pages: [...doc.pages, { file: "2.jpg", width: 1, height: 1 }],
-        views: [...doc.views, { pages: ["2.jpg"], cells: [rect(0, 0, 9, 9)] }],
-      },
-      removedCells: 0,
-      droppedSettings: 0,
-    });
-    await settle();
-    const [draft] = first.drafts.values();
-
+    const draft = await draftWithMissingFile();
     const store = createEditorStore({
       loadBook: (file) => loadBook(file, "book.cbz"),
       download: () => {},
@@ -281,13 +289,10 @@ describe("saving a new page order", () => {
         delete: () => Promise.resolve(),
       },
     });
-    await store.getState().open(
-      makeZip([
-        { path: "1.jpg", data: pngHeader(101, 200) },
-        { path: "2.png", data: pngHeader(102, 200) },
-      ]) as File,
+    await store.getState().open(twoPages() as File);
+    await vi.waitFor(() =>
+      expect(store.getState().pendingDraft).not.toBeNull(),
     );
-    await settle();
     dropStripItem(store, beginStripDrag(store, "view:0:2.png")!, 0);
     await store.getState().save();
     const s = store.getState();
@@ -295,6 +300,51 @@ describe("saving a new page order", () => {
     expect(s.pendingDraft!.walkthrough.pages.map((p) => p.file)).toContain(
       "2.jpg",
     );
+  });
+
+  it("keeps the old book if a draft found during the save has a new name", async () => {
+    const draft = await draftWithMissingFile();
+    let find = () => {};
+    const found = new Promise<void>((r) => (find = r));
+    const written: Blob[] = [];
+    const store = createEditorStore({
+      loadBook: async (file) => ({
+        ...(await loadBook(file, "book.cbz")),
+        privateCopy: true,
+      }),
+      saveWindow: {
+        // The pages have their new names by now, chosen without the draft.
+        pick: async () => {
+          find();
+          await vi.waitFor(() =>
+            expect(store.getState().pendingDraft).not.toBeNull(),
+          );
+          return {
+            kind: "picked",
+            target: { name: "saved.cbz" } as SaveTarget,
+          };
+        },
+        write: (_, blob) => Promise.resolve(void written.push(blob)),
+      },
+      drafts: {
+        available: true,
+        get: () => found.then(() => draft),
+        put: () => Promise.resolve(),
+        delete: () => Promise.resolve(),
+      },
+    });
+    await store.getState().open(twoPages() as File);
+    const { book } = store.getState();
+    dropStripItem(store, beginStripDrag(store, "view:0:2.png")!, 0);
+    await store.getState().save();
+    expect(await contents(written[0]!)).toMatchObject({
+      names: ["1.png", "2.jpg"],
+      pages: [102, 101],
+    });
+    const s = store.getState();
+    expect(s).toMatchObject({ edited: false, saving: false, error: null });
+    expect(s.book).toBe(book);
+    expect(s.pendingDraft).toBe(draft);
   });
 
   it("warns when an import was exported before the pages moved", async () => {
@@ -305,8 +355,10 @@ describe("saving a new page order", () => {
     });
     await t.get().exportJson();
     const old = await t.written[0]!.text();
+    const hashPage = vi.spyOn(t.get().book!.cbz, "hashPage");
     t.get().importJson(old);
-    await settle();
+    // The warning would come once every page is compared.
+    await vi.waitFor(() => expect(hashPage).toHaveResolvedTimes(3));
     expect(t.get().notices).toEqual([]);
 
     t.move("view:0:3.png", 0);

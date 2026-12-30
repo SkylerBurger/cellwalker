@@ -7,8 +7,8 @@ import { rect } from "../model/test-helpers.js";
 import { insertBlankPage, type BlankPageChoice } from "./blank-page-actions.js";
 import { createEditorStore } from "./editor-store.js";
 import { beginStripDrag, dropStripItem } from "./strip-actions.js";
+import { draftStored } from "./test-drafts.js";
 
-const settle = () => new Promise((r) => setTimeout(r, 5));
 const AFTER = { color: "white", side: "after", size: "single" } as const;
 
 /** Pages 1, 2 and 3 are 101, 102 and 103 wide, so a page is known by its width. */
@@ -103,9 +103,9 @@ describe("saving a blank page", () => {
   it("goes on with the saved copy, which has the page", async () => {
     const t = await setup();
     t.insert({ color: "black" });
-    await settle();
+    await draftStored(t.store, t.drafts);
     await t.get().save();
-    await settle();
+    await vi.waitFor(() => expect(t.drafts.size).toBe(0));
     const s = t.get();
     expect(s).toMatchObject({ edited: false, pageOrder: null, error: null });
     expect(s.book!.pages.map((p) => p.path)).toContain("1a.png");
@@ -141,7 +141,7 @@ describe("saving a blank page", () => {
     t.insert();
     await t.get().save();
     t.get().undo();
-    await settle();
+    await draftStored(t.store, t.drafts);
     expect(t.drafts.size).toBe(1);
 
     const later = await setup({ file: t.written[0], drafts: t.drafts });
@@ -227,12 +227,14 @@ describe("saving a blank page", () => {
   it("leaves the page out of an undecided draft from before", async () => {
     const first = await setup();
     first.addCell();
-    await settle();
+    await draftStored(first.store, first.drafts);
     const t = await setup({ drafts: first.drafts });
     expect(t.get().pendingDraft).not.toBeNull();
     t.insert();
     await t.get().save();
-    await settle();
+    await vi.waitFor(() =>
+      expect([...t.drafts.keys()]).toEqual([t.get().fingerprint]),
+    );
     t.get().restoreDraft();
     await t.get().save();
     expect(await contents(t.written[1]!)).toMatchObject({
@@ -245,7 +247,7 @@ describe("saving a blank page", () => {
     const first = await setup();
     first.move("view:0:3.png", 0);
     first.insert({ color: "black" });
-    await settle();
+    await draftStored(first.store, first.drafts);
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
     const t = await setup({
@@ -276,7 +278,7 @@ describe("saving a blank page", () => {
   it("does not use a name again after a draft is restored", async () => {
     const first = await setup();
     first.addCell();
-    await settle();
+    await draftStored(first.store, first.drafts);
     const t = await setup({ drafts: first.drafts });
     t.insert();
     t.get().restoreDraft();
