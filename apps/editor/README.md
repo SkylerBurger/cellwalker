@@ -50,11 +50,12 @@ The theme is saved in the browser with the other preferences, and applies in oth
 
 ## Magnifier
 
-While a polygon vertex is placed or moved, a round magnifier beside the pointer shows where it will land, on the canvas and in Preview's **Edit shape**. Preferences can turn it off or change its zoom.
+While a polygon vertex is placed or moved, or a box is drawn or resized, a round magnifier beside the pointer shows where the point will land, on the canvas and in Preview's **Edit shape**. With the Box and Polygon tools it shows before the first press too. Preferences can turn it off or change its zoom.
 
-- **It shows the landing point, not the pointer.** The two differ while Shift is held, at the edge of the view, and when a move is stopped so the outline doesn't cross itself.
+- **It shows the landing point, not the pointer.** The two differ while Shift is held, at the edge of the view, when a move is stopped so the outline doesn't cross itself, and when a box is at its smallest size.
+- **For a box it shows the dragged corner.** When an edge is dragged, it shows the point of that edge level with the pointer, so moving along the edge checks it against the artwork. Moving a whole box has no single point to show, so there is no magnifier.
 - **It magnifies what the canvas shows now**, 2 to 20 times, or 10 unless changed. The picture then moves as much with the pointer at every zoom. It stops at the maximum zoom of the canvas, or of Preview, and hides once that is reached. The size, distance and zoom range are constants in `src/canvas/lens.ts`.
-- **It is a second SVG with its own camera**, drawing the same page component as the canvas. Preview's page is drawn by the player, so there the magnifier loads the page images itself, when editing a polygon starts. It shows the artwork without the mask.
+- **It is a second SVG with its own camera**, drawing the same page component as the canvas. Preview's page is drawn by the player, so there the magnifier loads the page images itself, when editing a shape starts. It shows the artwork without the mask.
 
 ## Editing in Preview
 

@@ -20,7 +20,7 @@ export interface BadgePreferences {
   selectedColor: string | null;
 }
 
-/** The magnifier shown while a polygon vertex is placed or moved. */
+/** The magnifier shown while a polygon vertex or a box is placed or changed. */
 export interface MagnifierPreferences {
   visible: boolean;
   /** How much it magnifies what the canvas shows. */
