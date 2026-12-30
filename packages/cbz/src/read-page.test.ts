@@ -249,6 +249,22 @@ describe("readPage stored fast path", () => {
     await cbz.close();
   });
 
+  test("a page with ZIP64 sizes takes one read too", async () => {
+    const data = randomBytes(100000);
+    const archive = await makeCbz([{ path: "a.png", data, zip64: true }], {
+      compress: false,
+    });
+    const header = new DataView(await archive.slice(0, 30).arrayBuffer());
+    expect(header.getUint32(18, true)).toBe(0xffffffff);
+    expect(header.getUint32(22, true)).toBe(0xffffffff);
+    const spy = new SpyBlob([archive]);
+    const cbz = await openCbz(spy);
+    const rangesBefore = spy.ranges.length;
+    expect(await bytesOf(await cbz.readPage("a.png"))).toEqual(data);
+    expect(spy.ranges).toHaveLength(rangesBefore + 1);
+    await cbz.close();
+  });
+
   test("a long name does not need a second read", async () => {
     const path = `${"é".repeat(400)}.png`;
     const data = randomBytes(3000);

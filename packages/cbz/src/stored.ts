@@ -32,6 +32,51 @@ const LOCAL_HEADER_SIZE = 30;
  */
 const FLAG_AMBIGUITY_MASK = 0x1 | 0x8 | 0x40 | 0x800;
 const FLAG_DATA_DESCRIPTOR = 0x8;
+/** A header size with this value is in the ZIP64 extra field instead. */
+const IN_ZIP64 = 0xffffffff;
+const ZIP64_EXTRA_ID = 0x0001;
+
+interface LocalSizes {
+  compressed: number;
+  uncompressed: number;
+}
+
+/**
+ * A local header's sizes, taking those set to `IN_ZIP64` from the ZIP64 record
+ * of the extra field at `start` to `end`. Some tools write one for small files
+ * too. Undefined, or a RangeError past the end of `view`, unless the field is
+ * well formed and has exactly one such record that holds every size needed.
+ */
+function zip64Sizes(
+  view: DataView,
+  start: number,
+  end: number,
+  sizes: LocalSizes,
+): LocalSizes | undefined {
+  let record: { next: number; end: number } | undefined;
+  let at = start;
+  while (at < end) {
+    const dataStart = at + 4;
+    const dataEnd = dataStart + view.getUint16(at + 2, true);
+    if (view.getUint16(at, true) === ZIP64_EXTRA_ID) {
+      if (record) return undefined;
+      record = { next: dataStart, end: dataEnd };
+    }
+    at = dataEnd;
+  }
+  if (at !== end || !record) return undefined;
+  let { compressed, uncompressed } = sizes;
+  // The record lists only the sizes it stands in for, uncompressed first.
+  if (uncompressed === IN_ZIP64) {
+    uncompressed = Number(view.getBigUint64(record.next, true));
+    record.next += 8;
+  }
+  if (compressed === IN_ZIP64) {
+    compressed = Number(view.getBigUint64(record.next, true));
+    record.next += 8;
+  }
+  return record.next <= record.end ? { compressed, uncompressed } : undefined;
+}
 
 /**
  * Locate the data of a stored (method 0) entry by reading its local file
@@ -72,27 +117,27 @@ export async function locateStoredData(
       return undefined;
     }
     const localCrc = view.getUint32(14, true);
-    const localCompressed = view.getUint32(18, true);
-    const localUncompressed = view.getUint32(22, true);
-    // ZIP64 local header: leave it to zip.js.
-    if (localCompressed === 0xffffffff || localUncompressed === 0xffffffff) {
-      return undefined;
+    const extraStart = LOCAL_HEADER_SIZE + view.getUint16(26, true);
+    const extraEnd = extraStart + view.getUint16(28, true);
+    let local: LocalSizes | undefined = {
+      compressed: view.getUint32(18, true),
+      uncompressed: view.getUint32(22, true),
+    };
+    if (local.compressed === IN_ZIP64 || local.uncompressed === IN_ZIP64) {
+      local = zip64Sizes(view, extraStart, extraEnd, local);
+      if (local === undefined) return undefined;
     }
     if (
       !(localFlags & FLAG_DATA_DESCRIPTOR) &&
-      (localCrc !== 0 || localCompressed !== 0 || localUncompressed !== 0) &&
+      (localCrc !== 0 || local.compressed !== 0 || local.uncompressed !== 0) &&
       (entry.signature === undefined ||
         localCrc !== entry.signature >>> 0 ||
-        localCompressed !== compressedSize ||
-        localUncompressed !== entry.uncompressedSize)
+        local.compressed !== compressedSize ||
+        local.uncompressed !== entry.uncompressedSize)
     ) {
       return undefined;
     }
-    const dataStart =
-      offset +
-      LOCAL_HEADER_SIZE +
-      view.getUint16(26, true) +
-      view.getUint16(28, true);
+    const dataStart = offset + extraEnd;
     if (dataStart + compressedSize > blob.size) return undefined;
 
     const headLength = Math.min(prefetch, compressedSize);
