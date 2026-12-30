@@ -54,7 +54,7 @@ it goes to reading files.
 ### Fewer reads, not smaller ones
 
 On the phone, a read of 64 KB or less took about as long as one of 650 KB. Opening a
-comic and reading its cover takes four reads today, and two are avoidable:
+comic and reading its cover took four reads at the time, and two were avoidable:
 
 - The first read fetches the last 64 KB of the file, which nearly always holds the
   whole ZIP directory. The directory is then read again.
@@ -70,6 +70,26 @@ reads first and last to even out file caching:
 
 With combined reads, 8 files at once took 18.9 s and 16 took 21.5 s, one run each, so
 more than 4 gains little.
+
+### After the change to `cbz`
+
+[#154](https://github.com/SkylerBurger/cellwalker/issues/154) then built this into the
+`cbz` package. The old and new code were timed on one page, on the Pixel in Chrome 159
+with 4 files at once, in the order old, new, new, old. Averages of the two runs each,
+for a sample of 100 files:
+
+| Step                 | Old code   | New code   | Change   |
+| -------------------- | ---------- | ---------- | -------- |
+| Read ZIP directories | 17.9 s     | 7.8 s      | -56%     |
+| Read cover pages     | 17.1 s     | 9.9 s      | -42%     |
+| **Both reads**       | **35.1 s** | **17.8 s** | **-49%** |
+| **Whole scan**       | **43.5 s** | **26.1 s** | **-40%** |
+
+- Every sound comic was opened with one read. Stored covers took one read, and the 23
+  compressed covers still took two.
+- Two of the 100 files were among the broken ones, and failed with both versions.
+- The sample was not the same as in the spike's comparison above, and the old code was
+  slower this time, so compare within a table and not between them.
 
 ### Access lasts on the desktop, not on Android
 
@@ -121,7 +141,7 @@ on their own, but this test does not show it separately.
 
 1. **Combine reads in `cbz`** ([#154](https://github.com/SkylerBurger/cellwalker/issues/154)): use the ZIP directory from the first read, and read a
    stored page together with its header. The spike only did this in a wrapper on the
-   test page.
+   test page. Done since; see [the results](#after-the-change-to-cbz).
 2. **The library** ([#155](https://github.com/SkylerBurger/cellwalker/issues/155)): pick a folder, list the comics, open one. Loaded on demand, with
    the fallback for browsers without `showDirectoryPicker`.
 3. **Saved library and rescans** ([#156](https://github.com/SkylerBurger/cellwalker/issues/156)): show saved comics at once, ask for access where it
