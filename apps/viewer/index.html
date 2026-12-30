@@ -26,10 +26,25 @@
       }
     </style>
     <script>
+      // Renames what was stored when the project was called cellwalker. It is
+      // done here because this script runs before anything reads the storage.
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith("cellwalker-viewer:")) continue;
+          const renamed = key.replace("cellwalker", "panelwalker");
+          if (localStorage.getItem(renamed) === null) {
+            localStorage.setItem(renamed, localStorage.getItem(key));
+          }
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // Storage is blocked or full: the rest is tried again next time.
+      }
+
       // Sets the stored theme before the first paint, so the page does not flash
       // in the other one. src/theme.ts does the same for later changes.
       try {
-        const theme = localStorage.getItem("cellwalker-viewer:theme");
+        const theme = localStorage.getItem("panelwalker-viewer:theme");
         if (["system", "light", "sepia"].includes(theme)) {
           document.documentElement.dataset.theme = theme;
           const looks = ["light", "sepia", "dark"];

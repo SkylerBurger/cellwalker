@@ -99,6 +99,19 @@ describe("styleSystemBars", () => {
   });
 });
 
+/** Like localStorage, whose stored keys are its enumerable properties. */
+function realStorage(items: Record<string, string>): Storage {
+  const methods = {
+    getItem: (key: string) => items[key] ?? null,
+    setItem: (key: string, value: string) => void (items[key] = value),
+    removeItem: (key: string) => void delete items[key],
+  };
+  for (const [name, value] of Object.entries(methods)) {
+    Object.defineProperty(items, name, { value });
+  }
+  return items as unknown as Storage;
+}
+
 describe("index.html", () => {
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
 
@@ -120,6 +133,23 @@ describe("index.html", () => {
 
   it.each(themes)("shows a stored %s as applyTheme does", (theme) => {
     expect(run(fakeStorage(theme))).toEqual(expected[theme]);
+  });
+
+  it("renames what the viewer stored as cellwalker", () => {
+    const storage = realStorage({
+      "cellwalker-viewer:theme": "sepia",
+      "cellwalker-viewer:reading": "old",
+      "panelwalker-viewer:reading": "new",
+      "cellwalker-viewer:pos:cellwalker": "position",
+      "cellwalker-editor:preferences": "not the viewer's",
+    });
+    expect(run(storage)).toEqual(expected.sepia);
+    expect({ ...storage }).toEqual({
+      [THEME_KEY]: "sepia",
+      "panelwalker-viewer:reading": "new",
+      "panelwalker-viewer:pos:cellwalker": "position",
+      "cellwalker-editor:preferences": "not the viewer's",
+    });
   });
 
   it("stays dark when nothing usable is stored", () => {
