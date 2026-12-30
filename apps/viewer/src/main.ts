@@ -12,6 +12,11 @@ import { createBookOpener } from "./open-book.js";
 import { setUpPageJump } from "./page-jump.js";
 import { createPositionSaver } from "./position-saver.js";
 import { browserStorage, createPositionStore } from "./position-store.js";
+import {
+  loadReading,
+  saveReading,
+  type ReadingSettings,
+} from "./reading-settings.js";
 import { fetchSampleComic } from "./sample-comic.js";
 import { findSavedStart } from "./saved-start.js";
 import { takeSharedComic } from "./shared-comic.js";
@@ -118,7 +123,7 @@ function uncover(): void {
  * way a page turn goes: to the left, or to the right in a right-to-left book.
  */
 function slideSplashOff(): CoverSlide | null {
-  if (reducedMotion.matches) return null;
+  if (!reader.animate) return null;
   const x = reader.readingDirection === "rtl" ? "100%" : "-100%";
   return loadingState.animate(
     { transform: ["none", `translateX(${x})`] },
@@ -220,14 +225,37 @@ const saver = createPositionSaver((fp, pos) => store.put(fp, pos));
 
 const reader = new Reader({ canvas, onEvent });
 
-/** Mode switches animate unless the user prefers reduced motion (0 = a cut). */
-const modeSwitchDefaultMs = reader.modeSwitchMs;
+let reading = loadReading(storage);
+const motionPicker = el<HTMLSelectElement>("motion");
+const speedPicker = el<HTMLSelectElement>("speed");
+const marginsBox = el<HTMLInputElement>("margins");
+motionPicker.value = reading.motion;
+speedPicker.value = String(reading.speed);
+marginsBox.checked = reading.margins;
+
+const defaultPadding = reader.padding;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const applyReducedMotion = (): void => {
-  reader.modeSwitchMs = reducedMotion.matches ? 0 : modeSwitchDefaultMs;
-};
-applyReducedMotion();
-reducedMotion.addEventListener("change", applyReducedMotion);
+function applyReading(): void {
+  const { motion, speed, margins } = reading;
+  const animate =
+    motion === "system" ? !reducedMotion.matches : motion === "on";
+  reader.animate = animate;
+  reader.speed = speed;
+  reader.padding = margins ? defaultPadding : 0;
+  speedPicker.disabled = !animate;
+  el("speed-note").hidden = animate;
+}
+applyReading();
+reducedMotion.addEventListener("change", applyReading);
+el("reading").addEventListener("change", () => {
+  reading = {
+    motion: motionPicker.value as ReadingSettings["motion"],
+    speed: Number(speedPicker.value),
+    margins: marginsBox.checked,
+  };
+  applyReading();
+  saveReading(storage, reading);
+});
 
 const open = createBookOpener<Cbz>({
   openCbz: (file) => openCbz(file),

@@ -800,6 +800,116 @@ describe("resize", () => {
   });
 });
 
+describe("padding", () => {
+  const viewport = { width: 400, height: 800 };
+
+  it("refits the resting step at once, with no step event", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    const steps = h.steps().length;
+    expect(h.player.padding).toBe(0.04);
+    h.player.padding = 0;
+    expect(h.player.padding).toBe(0);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[0]!, viewport, { padding: 0 }),
+    );
+    // The cell is 0.3 x 0.2 page heights: its width reaches both edges.
+    expect(h.last().camera.zoom * 0.3).toBeCloseTo(400);
+    expect(h.player.index).toBe(0);
+    expect(h.steps()).toHaveLength(steps);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.events.at(-1)).toEqual({ type: "camera-settled" });
+  });
+
+  it("lets a running move go on to the new fit", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(100);
+    h.player.padding = 0;
+    expect(h.scheduled.size).toBe(1);
+    h.advance(299);
+    expect(h.scheduled.size).toBe(1);
+    h.advance(1);
+    expect(h.scheduled.size).toBe(0);
+    expect(h.player.index).toBe(2);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[2]!, viewport, { padding: 0 }),
+    );
+  });
+
+  it("drops the zoom, but only if the value is new", async () => {
+    const h = harness();
+    await start(h);
+    h.player.zoomAt(100, 100, 2);
+    h.player.padding = 0.04;
+    expect(h.player.zoom).toBeCloseTo(2);
+    h.player.padding = 0;
+    expect(h.player.zoom).toBe(1);
+    expect(h.events).toContainEqual({ type: "zoom", factor: 1 });
+  });
+
+  it("decodes the page again when it is drawn larger", async () => {
+    const h = harness({ auto: true, padding: 0.4 });
+    await start(h);
+    await flush();
+    const heights = () =>
+      h.decodes.filter((d) => d.file === "p0.jpg").map((d) => d.height);
+    const before = heights().length;
+    const largest = Math.max(...heights());
+    h.player.padding = 0;
+    await flush();
+    expect(heights().length).toBeGreaterThan(before);
+    expect(heights().at(-1)).toBeGreaterThan(largest);
+    expect(h.violations).toEqual([]);
+  });
+
+  it("can be set before the first size and while hidden", async () => {
+    const h = harness({ auto: true });
+    h.player.padding = 0.1;
+    await start(h);
+    await flush();
+    h.player.resize(0, 0, 1);
+    h.player.padding = 0;
+    h.player.resize(400, 800, 1);
+    expectClose(
+      h.last(),
+      stepFrame(h.player.steps[0]!, viewport, { padding: 0 }),
+    );
+  });
+
+  it("reaches a move that was running when the canvas was hidden", async () => {
+    const h = harness({ auto: true });
+    await start(h);
+    await flush();
+    h.player.goTo(2);
+    h.advance(100);
+    h.player.resize(0, 0, 1);
+    h.player.padding = 0;
+    // The move's time runs out meanwhile: the next frame is its last.
+    h.advance(1000);
+    const count = h.frames.length;
+    h.player.resize(400, 800, 1);
+    expectClose(
+      h.frames[count],
+      stepFrame(h.player.steps[2]!, viewport, { padding: 0 }),
+    );
+  });
+
+  it("rejects a value that leaves no room, and keeps the old one", async () => {
+    const h = harness();
+    await start(h);
+    for (const bad of [-0.1, 0.5, NaN, Infinity]) {
+      expect(() => (h.player.padding = bad)).toThrow(RangeError);
+    }
+    expect(h.player.padding).toBe(0.04);
+  });
+});
+
 describe("events and reentrancy", () => {
   it("lets a callback call next from the step event", async () => {
     const seen: number[] = [];
@@ -902,6 +1012,43 @@ describe("transitionMs 0", () => {
     expect(h.clockStats.requested).toBe(0);
     expect(h.player.index).toBe(5);
     expect(h.last().layers).toHaveLength(1);
+  });
+});
+
+describe("durationScale", () => {
+  /** How long the move to the next step takes, to 10 ms. */
+  function timeNext(h: Harness): number {
+    h.player.next();
+    let ms = 0;
+    for (; h.scheduled.size > 0 && ms < 5000; ms += 10) h.advance(10);
+    return ms;
+  }
+
+  it("scales the walkthrough's own time, from the next move", async () => {
+    const h = harness({ auto: true, transitionMs: 600 });
+    await start(h);
+    await flush();
+    expect(timeNext(h)).toBe(600);
+    h.player.durationScale = 0.5;
+    expect(timeNext(h)).toBe(300);
+    await flush();
+    h.player.next();
+    h.advance(100);
+    h.player.durationScale = 2;
+    h.advance(200);
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("cuts at 0, and leaves an authored cut alone", async () => {
+    const still = harness({ auto: true, durationScale: 0 });
+    await start(still);
+    await flush();
+    expect(timeNext(still)).toBe(0);
+    expect(still.player.index).toBe(1);
+    const cut = harness({ auto: true, transitionMs: 0, durationScale: 2 });
+    await start(cut);
+    await flush();
+    expect(timeNext(cut)).toBe(0);
   });
 });
 

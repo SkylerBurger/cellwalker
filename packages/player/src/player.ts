@@ -10,6 +10,8 @@ import type { ImageLookup, Renderer } from "./renderer.js";
 import type { PixelSize } from "./page-sizer.js";
 import { buildSteps, resizePageStep, type Step } from "./steps.js";
 import {
+  checkPadding,
+  DEFAULT_PADDING,
   frameAt,
   isDone,
   resizeTransition,
@@ -89,6 +91,11 @@ export interface PlayerOptions {
   easing?: Easing;
   /** Camera padding, as in `MotionOptions`. */
   padding?: number;
+  /**
+   * Multiplies the `transitionMs` of every step; see `Player.durationScale`.
+   * Default 1.
+   */
+  durationScale?: number;
   /** Views to keep decoded on each side, as in `PlanPagesOptions`. */
   neighbours?: number;
   /** Cap on the pixels of one decoded page, as in `PlanPagesOptions`. */
@@ -147,7 +154,13 @@ export class Player {
   private readonly cache: PageCache;
   private readonly clock: Clock;
   private readonly onEvent: ((event: PlayerEvent) => void) | undefined;
-  private readonly motionOptions: MotionOptions;
+  private motionOptions: MotionOptions;
+  /**
+   * Multiplies the `transitionMs` of every step, from the next move on. 0 cuts
+   * every move between steps, and an `enterFrom` that has not started. The
+   * durations given to `exitTo` and `resetZoom` are used as they are.
+   */
+  durationScale: number;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
   /** Pages whose real size has not arrived. */
@@ -226,6 +239,7 @@ export class Player {
     const entry = options.enterFrom;
     this.enterFrom = entry && entry.durationMs > 0 ? entry : null;
     this.motionOptions = { easing: options.easing, padding: options.padding };
+    this.durationScale = options.durationScale ?? 1;
     this.planOptions = {
       neighbours: options.neighbours,
       maxPixels: options.maxPixels,
@@ -286,7 +300,12 @@ export class Player {
       if (this.motion) {
         this.motion = {
           ...this.motion,
-          transition: resizeTransition(this.motion.transition, this.viewport),
+          // The padding may have changed while there was no viewport.
+          transition: resizeTransition(
+            this.motion.transition,
+            this.viewport,
+            this.padding,
+          ),
         };
       }
       this.planDirty = true;
@@ -296,6 +315,36 @@ export class Player {
       this.viewport = null;
       this.cancelFrame();
     }
+    this.commit();
+  }
+
+  /**
+   * Camera padding, as in `MotionOptions`. A new value applies at once: the
+   * step stays, a running transition goes on to the new fit, and the reader's
+   * zoom is dropped, as on a resize. Setting the same value does nothing.
+   * @throws RangeError if it is not from 0 to below 0.5.
+   */
+  get padding(): number {
+    return this.motionOptions.padding ?? DEFAULT_PADDING;
+  }
+
+  set padding(value: number) {
+    if (checkPadding(value) === this.padding || this.destroyed) return;
+    this.dropZoom();
+    this.motionOptions = { ...this.motionOptions, padding: value };
+    if (this.motion && this.viewport) {
+      this.motion = {
+        ...this.motion,
+        transition: resizeTransition(
+          this.motion.transition,
+          this.viewport,
+          value,
+        ),
+      };
+    }
+    // The pages are drawn at another size, so they may need more detail.
+    this.planDirty = true;
+    this.needsDraw = true;
     this.commit();
   }
 
@@ -849,7 +898,9 @@ export class Player {
       const transition = startTransition(from, step, viewport, {
         ...this.motionOptions,
         fromCamera,
-        durationMs: entry?.durationMs,
+        durationMs:
+          this.durationScale &&
+          (entry?.durationMs ?? step.transitionMs * this.durationScale),
       });
       this.dropZoom();
       if (isDone(transition, 0)) {

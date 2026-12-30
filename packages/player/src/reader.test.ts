@@ -2241,6 +2241,51 @@ describe("camera and replaceWalkthrough", () => {
   });
 });
 
+describe("padding", () => {
+  /** Whole pages of 1000 x 2000 exactly fill this size without a margin. */
+  const size = [400, 800, 1] as const;
+
+  it("changes the open book in both modes, keeping the place", async () => {
+    const b = makeBook({
+      walkthrough: () =>
+        Promise.resolve(parse(walkthroughJson(["a.jpg", "b.jpg", "c.jpg"]))),
+    });
+    const h = makeReader();
+    h.reader.resize(...size);
+    await h.reader.load(b.book, { start: { mode: "guided", index: 1 } });
+    await settle();
+    h.reader.padding = 0;
+    expect(h.reader.mode).toBe("guided");
+    expect(h.reader.index).toBe(1);
+    // The cell is 0.3 page heights wide.
+    expect(h.reader.restingTransform()!.zoom * 0.3).toBeCloseTo(400);
+    await h.reader.setMode("page");
+    await settle();
+    expect(h.reader.index).toBe(1);
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(800);
+    h.reader.padding = 0.04;
+    expect(h.reader.index).toBe(1);
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(736);
+  });
+
+  it("is kept for a book opened later", async () => {
+    const h = makeReader();
+    expect(h.reader.padding).toBe(0.04);
+    h.reader.padding = 0;
+    expect(h.reader.padding).toBe(0);
+    h.reader.resize(...size);
+    await h.reader.load(makeBook().book);
+    await settle();
+    expect(h.reader.restingTransform()!.zoom).toBeCloseTo(800);
+  });
+
+  it("rejects a bad value with no book open", () => {
+    const h = makeReader();
+    expect(() => (h.reader.padding = 0.5)).toThrow(RangeError);
+    expect(h.reader.padding).toBe(0.04);
+  });
+});
+
 describe("animated mode switch", () => {
   /** A clock that runs frames when the test says. */
   function manualClock() {
@@ -2294,6 +2339,58 @@ describe("animated mode switch", () => {
     await h.run(1000);
   }
 
+  describe("animate and speed", () => {
+    /** Frames of 16 ms until the move to the next step rests. */
+    async function framesOfNext(h: Animated) {
+      h.reader.next();
+      await settle();
+      let frames = 0;
+      while (h.reader.restingTransform() === null && frames < 500) {
+        await h.run(16);
+        frames++;
+      }
+      return frames;
+    }
+
+    it("defaults to the walkthrough's own pace", async () => {
+      const h = await animated();
+      expect(h.reader.animate).toBe(true);
+      expect(h.reader.speed).toBe(1);
+      expect(await framesOfNext(h)).toBe(25);
+    });
+
+    it("changes the pace of guided steps, not of page turns", async () => {
+      const h = await animated({ speed: 2 });
+      expect(await framesOfNext(h)).toBe(13);
+      h.reader.speed = 0.5;
+      expect(await framesOfNext(h)).toBe(50);
+      await toPage(h);
+      expect(await framesOfNext(h)).toBe(25);
+      h.reader.speed = 4;
+      expect(await framesOfNext(h)).toBe(25);
+    });
+
+    it("cuts every move with animate off, whatever the speed", async () => {
+      const h = await animated({ speed: 0.5 });
+      h.reader.animate = false;
+      expect(await framesOfNext(h)).toBe(0);
+      h.reader.speed = 0.25;
+      expect(await framesOfNext(h)).toBe(0);
+      await toPage(h);
+      expect(await framesOfNext(h)).toBe(0);
+      h.reader.animate = true;
+      expect(await framesOfNext(h)).toBe(25);
+    });
+
+    it("rejects a speed that is not positive and finite", () => {
+      const h = makeReader();
+      for (const bad of [0, -1, NaN, Infinity]) {
+        expect(() => (h.reader.speed = bad)).toThrow(RangeError);
+      }
+      expect(h.reader.speed).toBe(1);
+    });
+  });
+
   describe("guided to page", () => {
     it("moves the camera first and swaps at the end, with no blank frame", async () => {
       const h = await animated();
@@ -2325,6 +2422,19 @@ describe("animated mode switch", () => {
       await h.reader.setMode("page");
       expect(h.types()[0]).toBe("mode");
       expect(h.reader.mode).toBe("page");
+    });
+
+    it("is a cut with animate off, whatever modeSwitchMs says", async () => {
+      const h = await animated({ animate: false });
+      h.events.length = 0;
+      await h.reader.setMode("page");
+      expect(h.types()[0]).toBe("mode");
+      expect(h.reader.mode).toBe("page");
+      await settle();
+      await h.reader.setMode("guided");
+      await settle();
+      expect(h.reader.restingTransform()).not.toBeNull();
+      expect(h.types()).not.toContain("camera-moving");
     });
 
     it("lands a goTo asked meanwhile on the page of that guided step", async () => {
