@@ -8,7 +8,7 @@ import {
   type Point,
   type Viewport,
 } from "@cellwalker/geometry";
-import { MAX_ZOOM_RATIO, zoomLimits } from "./camera.js";
+import { MAX_ZOOM_RATIO } from "./camera.js";
 
 /** The lens's diameter, screen px. */
 export const LENS_PX = 140;
@@ -39,8 +39,8 @@ export interface LensInput {
   viewport: Viewport;
   /** The canvas's zoom now. */
   zoom: number;
-  /** The zoom that fits the view. */
-  fitZoom: number;
+  /** How far the canvas can zoom in: Preview's limit is its own. */
+  maxZoom: number;
   /** The lens's zoom, as a multiple of `zoom`. */
   zoomRatio: number;
 }
@@ -70,17 +70,16 @@ export function lensAt({
   landing,
   viewport: { width, height },
   zoom,
-  fitZoom,
+  maxZoom,
   zoomRatio,
 }: LensInput): Lens | null {
   if (x < 0 || y < 0 || x > width || y > height) return null;
   if (width < LENS_PX || height < LENS_PX) return null;
-  const { max } = zoomLimits(fitZoom);
   // Zooming in by steps can stop a rounding error short of it.
-  if (zoom >= max * (1 - 1e-6)) return null;
+  if (zoom >= maxZoom * (1 - 1e-6)) return null;
   return {
     left: start(x, 1, width),
     top: start(y, -1, height),
-    camera: { center: landing, zoom: Math.min(zoom * zoomRatio, max) },
+    camera: { center: landing, zoom: Math.min(zoom * zoomRatio, maxZoom) },
   };
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@cellwalker/geometry";
-import { zoomLimits } from "./camera.js";
 import { LENS_GAP_PX, LENS_PX, lensAt, type LensInput } from "./lens.js";
 
 const viewport = { width: 800, height: 600 };
@@ -9,10 +8,10 @@ const input: LensInput = {
   landing: [0.7, 0.4],
   viewport,
   zoom: 500,
-  fitZoom: 500,
+  maxZoom: 10_000,
   zoomRatio: 8,
 };
-const maxZoom = zoomLimits(500).max;
+const { maxZoom } = input;
 
 /** The lens's center for a pointer, or a failure if there is no lens. */
 function centerAt(pointer: Point, size = viewport): Point {

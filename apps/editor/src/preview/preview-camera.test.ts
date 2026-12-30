@@ -5,7 +5,7 @@ import { MIN_VISIBLE_PX } from "../canvas/camera.js";
 import {
   cameraOf,
   constrainEditCamera,
-  editFitZoom,
+  maxEditZoom,
   panEditCamera,
   zoomEditCamera,
 } from "./preview-camera.js";
@@ -42,17 +42,6 @@ const fitOf = (target: Edited) => {
 const furthest = (target: Edited, factor: number) =>
   zoomEditCamera(fitOf(target), viewport, target, factor, [500, 250]).zoom;
 
-describe("editFitZoom", () => {
-  it("fits the whole view, not the cell", () => {
-    expect(editFitZoom(viewport, cell)).toBe(500 - 2 * PAD);
-  });
-
-  it("includes a cell that reaches outside the view", () => {
-    const tall = box(0.1, 0, 0.3, 2);
-    expect(editFitZoom(viewport, tall)).toBe((500 - 2 * PAD) / 2);
-  });
-});
-
 describe("zoom limits", () => {
   it("stops zooming out when the whole view fits", () => {
     // The page is 1 unit tall, and height is the tight side here.
@@ -85,6 +74,20 @@ describe("zoom limits", () => {
     expect(zoomEditCamera(camera, viewport, grown, 0.5, at).zoom).toBe(
       zoom / 2,
     );
+  });
+});
+
+describe("maxEditZoom", () => {
+  it.each([
+    ["an ordinary cell", cell],
+    ["a small cell", box(0.1, 0.1, 0.05, 0.05)],
+    ["a tiny cell", box(0.1, 0.1, 0.01, 0.01)],
+  ])("is where zooming in stops for %s", (_, target) => {
+    const { zoom } = fitOf(target);
+    const max = maxEditZoom(zoom, viewport, target);
+    expect(max).toBeCloseTo(furthest(target, 1e9), 6);
+    // So there is always room for the magnifier at the cell's own framing.
+    expect(max).toBeGreaterThan(zoom * 2);
   });
 });
 

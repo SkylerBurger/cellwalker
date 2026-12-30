@@ -4,7 +4,7 @@ import type { ViewTransform } from "@cellwalker/player";
 import { lensAt } from "../canvas/lens.js";
 import { shapeOutline } from "../canvas/outline.js";
 import type { EditResult } from "../model/index.js";
-import { editFitZoom } from "../preview/preview-camera.js";
+import { maxEditZoom } from "../preview/preview-camera.js";
 import {
   commitPreviewDrag,
   hitPreviewHandle,
@@ -71,7 +71,7 @@ function DragLens({
       landing,
       viewport,
       zoom: transform.zoom,
-      fitZoom: editFitZoom(viewport, target),
+      maxZoom: maxEditZoom(transform.zoom, viewport, target),
       zoomRatio,
     });
   if (!lens) return null;
