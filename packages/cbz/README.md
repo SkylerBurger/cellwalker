@@ -220,11 +220,13 @@ order is deterministic.
 
 ## Laziness
 
-- `openCbz` (and `openWritableCbz`) reads only the end of the ZIP and the central directory. No page
-  data is read.
-- `readPage` reads one entry. A stored page takes one direct read of its data
-  range (after a small local-header read); a compressed page streams through
-  zip.js. Nothing is cached, and cost does not grow with how many pages were
+- `openCbz` (and `openWritableCbz`) reads only the end of the ZIP and the central directory. That
+  is one read of about 64 KiB when the directory fits in it, as it nearly always
+  does. Small reads cost about as much as large ones on Android, so fewer is
+  faster.
+- `readPage` reads one entry. A stored page takes one direct read of its local
+  header and data together (two if the header has an unusually long extra
+  field); a compressed page streams through zip.js. Nothing is cached, and cost does not grow with how many pages were
   read before.
 - `readPageSize` reads as little of the entry as it can (see below).
 - zip.js web workers are turned off per instance, and zip.js's global

@@ -16,7 +16,11 @@ export interface StoredEntryInfo {
 export interface StoredData {
   /** Absolute offset in the archive where the entry's data begins. */
   dataStart: number;
-  /** Leading data bytes (up to `prefetch`, capped at the entry size). */
+  /**
+   * Leading data bytes (up to `prefetch`, capped at the entry size). May be a
+   * view into the read that also holds the header, so that a whole page is not
+   * copied.
+   */
   head: Uint8Array;
 }
 
@@ -102,7 +106,7 @@ export async function locateStoredData(
               await blob.slice(dataStart, dataStart + headLength).arrayBuffer(),
             );
     } else {
-      head = first.slice(rel, rel + headLength);
+      head = first.subarray(rel, rel + headLength);
     }
     return { dataStart, head };
   } catch {

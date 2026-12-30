@@ -211,7 +211,9 @@ describe("readPage stored fast path", () => {
     const cbz = await openCbz(spy);
     const streamedBefore = spy.streamed;
     const readBefore = spy.read;
+    const rangesBefore = spy.ranges.length;
     const blob = await cbz.readPage("a.png");
+    expect(spy.ranges).toHaveLength(rangesBefore + 1);
     expect(spy.streamed).toBe(streamedBefore);
     expect(spy.read - readBefore).toBeGreaterThanOrEqual(data.length);
     expect(spy.read - readBefore).toBeLessThanOrEqual(data.length + 512);
@@ -221,6 +223,42 @@ describe("readPage stored fast path", () => {
     expect(await bytesOf(blob)).toEqual(data);
     expect(spy.read).toBe(readAfter);
     expect(spy.sliced).toBe(slicedAfter);
+    await cbz.close();
+  });
+
+  test.each([
+    ["fits the allowance", 100000, 200, 1],
+    ["reaches into the data", 100000, 5000, 2],
+    ["is longer than the whole first read", 100, 5000, 2],
+  ])("an extra field that %s", async (_n, size, extraLength, reads) => {
+    const data = randomBytes(size);
+    const spy = new SpyBlob([
+      await makeCbz(
+        [
+          { path: "a.png", data, extraLength },
+          { path: "b.png", data: randomBytes(100000) },
+        ],
+        { compress: false },
+      ),
+    ]);
+    const cbz = await openCbz(spy);
+    const rangesBefore = spy.ranges.length;
+    expect(await bytesOf(await cbz.readPage("a.png"))).toEqual(data);
+    expect(spy.ranges).toHaveLength(rangesBefore + reads);
+    expect(spy.streamed).toBe(0);
+    await cbz.close();
+  });
+
+  test("a long name does not need a second read", async () => {
+    const path = `${"é".repeat(400)}.png`;
+    const data = randomBytes(3000);
+    const spy = new SpyBlob([
+      await makeCbz([{ path, data }], { compress: false }),
+    ]);
+    const cbz = await openCbz(spy);
+    const rangesBefore = spy.ranges.length;
+    expect(await bytesOf(await cbz.readPage(path))).toEqual(data);
+    expect(spy.ranges).toHaveLength(rangesBefore + 1);
     await cbz.close();
   });
 
