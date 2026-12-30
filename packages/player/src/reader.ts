@@ -186,7 +186,7 @@ interface Switching {
 
 function checkSpeed(speed: number): number {
   if (speed > 0 && speed < Infinity) return speed;
-  throw new RangeError("speed must be positive and finite");
+  throw new RangeError("speed must be positive");
 }
 
 function switchMs(value: number): number {
