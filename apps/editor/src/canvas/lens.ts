@@ -10,9 +10,14 @@ import {
 } from "@cellwalker/geometry";
 
 /** The lens's diameter, screen px. */
-export const LENS_PX = 160;
+export const LENS_PX = 140;
 /** From the pointer to the nearest point of the lens, screen px. */
 export const LENS_GAP_PX = 24;
+/**
+ * The lens's zoom, as a multiple of the fit zoom. The canvas goes further, but
+ * at its maximum the picture moves too much with the pointer to aim by.
+ */
+export const LENS_ZOOM_RATIO = 10;
 
 /** How far the lens's center is from the pointer along x and along y. */
 const OFFSET_PX = (LENS_PX / 2 + LENS_GAP_PX) / Math.SQRT2;
@@ -32,8 +37,8 @@ export interface LensInput {
   viewport: Viewport;
   /** The canvas's zoom now. */
   zoom: number;
-  /** The canvas's maximum zoom, which the lens shows. */
-  maxZoom: number;
+  /** The zoom that fits the view. */
+  fitZoom: number;
 }
 
 /**
@@ -53,23 +58,24 @@ function start(at: number, side: 1 | -1, extent: number): number {
 
 /**
  * The magnifier for a pointer, or null when there is none: the pointer is off
- * the canvas, the canvas already shows its maximum zoom, or it is smaller than
- * the lens. It sits up and to the right of the pointer where there is room.
+ * the canvas, the canvas is already zoomed in as far as the lens, or it is
+ * smaller than the lens. It sits up and to the right of the pointer where there is room.
  */
 export function lensAt({
   pointer: [x, y],
   landing,
   viewport: { width, height },
   zoom,
-  maxZoom,
+  fitZoom,
 }: LensInput): Lens | null {
   if (x < 0 || y < 0 || x > width || y > height) return null;
   if (width < LENS_PX || height < LENS_PX) return null;
-  // Zooming in by steps can stop a rounding error short of the maximum.
-  if (zoom >= maxZoom * (1 - 1e-6)) return null;
+  const lensZoom = fitZoom * LENS_ZOOM_RATIO;
+  // Zooming in by steps can stop a rounding error short of it.
+  if (zoom >= lensZoom * (1 - 1e-6)) return null;
   return {
     left: start(x, 1, width),
     top: start(y, -1, height),
-    camera: { center: landing, zoom: maxZoom },
+    camera: { center: landing, zoom: lensZoom },
   };
 }

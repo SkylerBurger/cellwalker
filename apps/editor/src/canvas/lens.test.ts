@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@cellwalker/geometry";
-import { LENS_GAP_PX, LENS_PX, lensAt, type LensInput } from "./lens.js";
+import {
+  LENS_GAP_PX,
+  LENS_PX,
+  LENS_ZOOM_RATIO,
+  lensAt,
+  type LensInput,
+} from "./lens.js";
 
 const viewport = { width: 800, height: 600 };
 const input: LensInput = {
@@ -8,8 +14,9 @@ const input: LensInput = {
   landing: [0.7, 0.4],
   viewport,
   zoom: 500,
-  maxZoom: 10_000,
+  fitZoom: 500,
 };
+const lensZoom = 500 * LENS_ZOOM_RATIO;
 
 /** The lens's center for a pointer, or a failure if there is no lens. */
 function centerAt(pointer: Point, size = viewport): Point {
@@ -19,10 +26,10 @@ function centerAt(pointer: Point, size = viewport): Point {
 }
 
 describe("what the lens shows", () => {
-  it("shows the landing point at the maximum zoom", () => {
+  it("shows the landing point at the lens's zoom", () => {
     expect(lensAt(input)?.camera).toEqual({
       center: [0.7, 0.4],
-      zoom: 10_000,
+      zoom: lensZoom,
     });
   });
 });
@@ -71,7 +78,7 @@ describe("where the lens sits", () => {
   it("stays whole on a canvas with room on neither side", () => {
     const small = { width: 200, height: 200 };
     const [x, y] = centerAt([100, 100], small);
-    expect([x, y]).toEqual([120, 80]);
+    expect([x, y]).toEqual([200 - LENS_PX / 2, LENS_PX / 2]);
   });
 });
 
@@ -83,10 +90,10 @@ describe("when there is no lens", () => {
     },
   );
 
-  it("hides at the maximum zoom, or a rounding error short of it", () => {
-    expect(lensAt({ ...input, zoom: 10_000 })).toBeNull();
-    expect(lensAt({ ...input, zoom: 10_000 - 1e-9 })).toBeNull();
-    expect(lensAt({ ...input, zoom: 9_900 })).not.toBeNull();
+  it("hides once the canvas has its zoom, or a rounding error short of it", () => {
+    expect(lensAt({ ...input, zoom: lensZoom })).toBeNull();
+    expect(lensAt({ ...input, zoom: lensZoom - 1e-9 })).toBeNull();
+    expect(lensAt({ ...input, zoom: lensZoom * 0.99 })).not.toBeNull();
   });
 
   it("hides on a canvas smaller than the lens", () => {
