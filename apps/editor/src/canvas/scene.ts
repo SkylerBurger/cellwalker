@@ -1,8 +1,8 @@
 // What the canvas draws for one view: page boxes and cell outlines.
 
-import type { PageSize } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
-import { layoutView } from "@cellwalker/geometry";
+import type { PageSize } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
+import { layoutView } from "@panelwalker/geometry";
 import { effectiveDirection } from "../model/remap.js";
 import { shapeOutline, type Outline } from "./outline.js";
 

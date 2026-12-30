@@ -1,7 +1,7 @@
 // What the viewer's toolbar and messages say. Pure: no DOM.
 
-import { CbzError } from "@cellwalker/cbz";
-import type { ReaderFallback, ReaderMode } from "@cellwalker/player";
+import { CbzError } from "@panelwalker/cbz";
+import type { ReaderFallback, ReaderMode } from "@panelwalker/player";
 
 /** "12 / 80" for the page at 0-based `index`; empty when there is none. */
 export function formatPosition(

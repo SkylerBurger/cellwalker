@@ -14,7 +14,7 @@ export interface Sample {
 
 // Kept as literals so Node can run this file without building the format
 // package. The tests check them against the real constants.
-export const SAMPLE_FORMAT_ID = "cellwalker-walkthrough";
+export const SAMPLE_FORMAT_ID = "comic-walkthrough";
 export const SAMPLE_FORMAT_VERSION = "0.1";
 
 type Rgb = readonly [number, number, number];

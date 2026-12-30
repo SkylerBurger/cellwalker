@@ -1,7 +1,7 @@
 // Pure rules for holding Shift to lock movement to horizontal or vertical, in
 // view space. No UI or store state.
 
-import type { Point } from "@cellwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 
 /**
  * The direction Shift limits the next polygon point to. It is `undecided` until

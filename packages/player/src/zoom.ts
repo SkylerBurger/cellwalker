@@ -1,4 +1,4 @@
-import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 
 /** An axis-aligned box in view units. */
 export interface ViewRect {

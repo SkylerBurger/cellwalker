@@ -1,8 +1,8 @@
-# @cellwalker/editor
+# @panelwalker/editor
 
-The cellwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
+The panelwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
-**How to use it is in the [user guide](https://skylerburger.github.io/cellwalker/guide/editor.html)**, whose source is [site/guide/editor.html](../../site/guide/editor.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the editor works inside.
+**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/editor.html)**, whose source is [site/guide/editor.html](../../site/guide/editor.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the editor works inside.
 
 ## Page edits
 
@@ -74,7 +74,7 @@ Esc normally leaves fullscreen, but the editor also uses it to cancel drags, cle
 While you edit, the editor saves your work in progress as a draft about a second after your last change. When the tab is hidden or closing, a pending draft is written right away. This is best effort: a browser may still end the page before the write completes. While you have unsaved edits, the browser also asks before you leave the page.
 
 - **What is stored:** the walkthrough, the page order if you changed it, the color and size of blank pages you inserted, the CBZ's file name and the time of the draft. The comic's pages are not copied.
-- **Where:** in your browser's IndexedDB (database `cellwalker-editor`), keyed by a fingerprint of the CBZ's page list. Saving a new `walkthrough.json` into the file doesn't change the fingerprint, so the draft still matches the saved file. Saving a new page order or a blank page does change it, and the editor moves on to the new one.
+- **Where:** in your browser's IndexedDB (database `panelwalker-editor`), keyed by a fingerprint of the CBZ's page list. Saving a new `walkthrough.json` into the file doesn't change the fingerprint, so the draft still matches the saved file. Saving a new page order or a blank page does change it, and the editor moves on to the new one.
 - **On open:** if a draft exists for the book, a banner shows when it was saved, with **Restore** and **Discard**.
 - **When it is cleared:** after a successful Save, or when you choose Discard. Save leaves a draft you haven't decided on alone. Importing a walkthrough while the banner is showing replaces that draft with the import.
 - **Per browser:** drafts live in one browser profile on one machine. They don't follow you to another browser or device, and clearing site data removes them. If IndexedDB isn't available, autosave is off and nothing else changes.
@@ -83,7 +83,7 @@ While you edit, the editor saves your work in progress as a draft about a second
 
 The editor is an installable web app (vite-plugin-pwa, `generateSW`), like the viewer. Installing needs HTTPS or localhost.
 
-- **Offline:** after the first visit the editor starts, opens, edits and saves without a connection. The service worker stores the app only, never your comics. It is off in dev, so build and use `pnpm --filter @cellwalker/editor preview` to try it. That uses port 4175, not the viewer's 4173: browsers know an installed app by its address, so on one port the two would pass for the same app.
+- **Offline:** after the first visit the editor starts, opens, edits and saves without a connection. The service worker stores the app only, never your comics. It is off in dev, so build and use `pnpm --filter @panelwalker/editor preview` to try it. That uses port 4175, not the viewer's 4173: browsers know an installed app by its address, so on one port the two would pass for the same app.
 - **Open with:** once installed, the system can open `.cbz` files with the editor (desktop Chromium only). It reuses the open window, and asks first if that has unsaved edits. The viewer offers to open them too, so pick a default in the system's settings.
 - **Hosting:** all paths are relative to Vite's `base`, so a sub-path only needs that set. Host the editor and viewer side by side, such as `/editor/` and `/viewer/`. If one is inside the other's folder, the outer app's scope covers both.
 
@@ -98,7 +98,7 @@ The editor never reloads by itself. All its windows share one service worker, so
 The PNG icons in `public/` are made from `public/icon.svg`. After changing it, run:
 
 ```
-pnpm --filter @cellwalker/editor pwa-assets
+pnpm --filter @panelwalker/editor pwa-assets
 ```
 
 ## Buttons and icons

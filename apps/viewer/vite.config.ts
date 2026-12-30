@@ -17,8 +17,8 @@ type Manifest = Partial<ManifestOptions> & {
 };
 
 const manifest: Manifest = {
-  name: "cellwalker",
-  short_name: "cellwalker",
+  name: "panelwalker",
+  short_name: "panelwalker",
   description: "Guided comic reader",
   display: "standalone",
   start_url: "./",

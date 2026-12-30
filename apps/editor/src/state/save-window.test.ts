@@ -1,4 +1,4 @@
-import type { WritableCbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@panelwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import type { Draft, DraftStore } from "../autosave/draft-store.js";
 import type { LoadedBook } from "../book/load-book.js";

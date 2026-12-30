@@ -1,4 +1,4 @@
-import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 import { describe, expect, test } from "vitest";
 import {
   MAX_ZOOM_FACTOR,

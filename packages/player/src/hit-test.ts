@@ -1,5 +1,5 @@
-import { pointInPolygon } from "@cellwalker/geometry";
-import type { Point } from "@cellwalker/geometry";
+import { pointInPolygon } from "@panelwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 import type { Step } from "./steps.js";
 
 /**

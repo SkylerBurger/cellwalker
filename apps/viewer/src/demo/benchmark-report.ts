@@ -39,7 +39,7 @@ function refreshLabel(stats: FrameStats): string {
 export function formatBenchmark(info: BenchmarkInfo): string {
   const device = (n: number) => Math.round(n * info.pixelRatio);
   const lines = [
-    "cellwalker player benchmark",
+    "panelwalker player benchmark",
     `Content: ${info.content}`,
     `Steps played: ${info.stepsPlayed} transitions of ${info.stepCount} steps`,
     `Canvas: ${fixed(info.canvasWidth, 0)} x ${fixed(info.canvasHeight, 0)} CSS px at ${fixed(info.pixelRatio, 2)}x (${device(info.canvasWidth)} x ${device(info.canvasHeight)} device px)`,

@@ -1,4 +1,4 @@
-# @cellwalker/player
+# @panelwalker/player
 
 Playback engine and reader. It plays a walkthrough on a canvas: it moves between steps with a camera pan and zoom and a mask morph, keeps the pages near the reader decoded, and draws only while something changes. It draws with Canvas 2D.
 
@@ -10,8 +10,8 @@ There are two levels:
 ## Reader
 
 ```ts
-import { openCbz } from "@cellwalker/cbz";
-import { attachInput, Reader } from "@cellwalker/player";
+import { openCbz } from "@panelwalker/cbz";
+import { attachInput, Reader } from "@panelwalker/player";
 
 const stage = document.querySelector<HTMLElement>("#stage")!;
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
@@ -217,8 +217,8 @@ To change the layout while attached, pass a function as `tapZones`. It gets the 
 ### Usage
 
 ```ts
-import { openCbz } from "@cellwalker/cbz";
-import { Player } from "@cellwalker/player";
+import { openCbz } from "@panelwalker/cbz";
+import { Player } from "@panelwalker/player";
 
 const cbz = await openCbz(file); // a File or Blob
 const parsed = await cbz.readWalkthrough();
@@ -275,7 +275,7 @@ The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a 
 | Option          | Default                                    | Meaning                                                                                                          |
 | --------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `canvas`        | required                                   | The canvas to draw on. Needs a 2D context.                                                                       |
-| `walkthrough`   | required                                   | A parsed `Walkthrough` from `@cellwalker/format`. It is not validated again.                                     |
+| `walkthrough`   | required                                   | A parsed `Walkthrough` from `@panelwalker/format`. It is not validated again.                                    |
 | `source`        | required                                   | The `PageSource` that supplies page images.                                                                      |
 | `onEvent`       | none                                       | Called with each `PlayerEvent`.                                                                                  |
 | `startIndex`    | `0`                                        | Index of the first step to show.                                                                                 |
@@ -383,7 +383,7 @@ Callbacks may call any method. Events are queued while the player changes state 
 Each part is a separate module and is exported, so it can be used or tested alone.
 
 - **Steps** (`buildSteps`): turns a walkthrough into a flat list of steps. Each step has the view's layout, the bounds the camera fits, the mask polygon, the background, and the transition duration. All steps of one view share the same view object, so a view change is a change of identity. Settings cascade cell, view, walkthrough defaults, spec defaults.
-- **Transitions** (`startTransition`, `frameAt`, `stepFrame`, `resizeTransition`): a transition is prepared once, with the cameras fitted and the masks aligned with `alignPolygons` from `@cellwalker/geometry`. `frameAt(transition, elapsedMs)` then gives a frame: camera, mask, background and page layers. A view change cross-fades the page images, with at most 4 layers at once (see Memory); the background color mixes per channel in sRGB.
+- **Transitions** (`startTransition`, `frameAt`, `stepFrame`, `resizeTransition`): a transition is prepared once, with the cameras fitted and the masks aligned with `alignPolygons` from `@panelwalker/geometry`. `frameAt(transition, elapsedMs)` then gives a frame: camera, mask, background and page layers. A view change cross-fades the page images, with at most 4 layers at once (see Memory); the background color mixes per channel in sRGB.
 - **Renderer** (`Renderer`, `CanvasRenderer`): paints a given frame and makes no playback decisions. It fills the background, draws the page layers, then paints the background over everything outside the mask. It does this with a filled path rather than `clip()`, so the mask edge is anti-aliased. Each page image is stretched to its page's rectangle, so a smaller decoded page still lines up. Another renderer, such as WebGL, can implement the same interface.
 - **Page plan and cache** (`planPages`, `PageCache`): the plan lists the pages to have and the size to decode each at. The cache loads them with limited concurrency, upgrades pages that need a larger size, and closes pages that are no longer wanted or kept.
 - **Player** (`Player`): holds the state (the step at rest or the transition running, the pending target, the size), reacts to page results, and runs the frame loop.
@@ -399,10 +399,10 @@ The center and the mask do not use `e` directly. They use the position `s` where
 The demo is a development page in the viewer app. It is not part of the production build.
 
 ```sh
-pnpm --filter @cellwalker/viewer dev
+pnpm --filter @panelwalker/viewer dev
 ```
 
-Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same network, start the server with `pnpm --filter @cellwalker/viewer dev --host` and use the computer's address.
+Open `http://localhost:5174/player-demo.html`. To open it on a phone on the same network, start the server with `pnpm --filter @panelwalker/viewer dev --host` and use the computer's address.
 
 The demo uses a `Reader` and `attachInput`. It plays a generated sample book (left to right or right to left) or a CBZ you open from disk; the file stays in the browser. A CBZ with no usable walkthrough opens in page mode. Move with Prev, Next, the arrow keys, taps in the tap zones, or swipes; double-tap a cell to switch between guided and page mode (animated, unless the system asks for reduced motion), or to return to the fit when zoomed. The Guided and Page buttons switch mode (Guided is disabled when the book cannot be guided). Auto plays on its own. Under Settings you can override the transition duration for every guided step, choose the tap-zone layout (thirds, two Ls, narrow centre, top and bottom), draw the zones over the page, and turn double-tap off or change its delay. A tap in a menu zone only shows a message. The time `load` and `setMode` took is shown under the controls.
 

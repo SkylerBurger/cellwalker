@@ -1,4 +1,4 @@
-import { blankPageImage, type Cbz } from "@cellwalker/cbz";
+import { blankPageImage, type Cbz } from "@panelwalker/cbz";
 import type { ExtraPages } from "../model/index.js";
 import type { PreviewSource } from "../preview/preview-book.js";
 

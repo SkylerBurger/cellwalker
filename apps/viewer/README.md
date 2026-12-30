@@ -1,16 +1,16 @@
-# @cellwalker/viewer
+# @panelwalker/viewer
 
-The cellwalker viewer: a small, installable web app that opens a CBZ and plays its walkthrough cell by cell. It is plain TypeScript (no UI framework) around the shared player. See [docs/PLAN.md](../../docs/PLAN.md) for the plan and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
+The panelwalker viewer: a small, installable web app that opens a CBZ and plays its walkthrough cell by cell. It is plain TypeScript (no UI framework) around the shared player. See [docs/PLAN.md](../../docs/PLAN.md) for the plan and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
-**How to use it is in the [user guide](https://skylerburger.github.io/cellwalker/guide/viewer.html)**, whose source is [site/guide/viewer.html](../../site/guide/viewer.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the viewer works inside.
+**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/viewer.html)**, whose source is [site/guide/viewer.html](../../site/guide/viewer.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the viewer works inside.
 
 ## Running it
 
 From the repo root:
 
-- `pnpm --filter @cellwalker/viewer dev` starts the dev server on port 5174 (`strictPort`, so it fails instead of moving to another port).
-- `pnpm --filter @cellwalker/viewer build` type-checks and builds to `dist/`.
-- `pnpm --filter @cellwalker/viewer preview` serves the build on port 4173.
+- `pnpm --filter @panelwalker/viewer dev` starts the dev server on port 5174 (`strictPort`, so it fails instead of moving to another port).
+- `pnpm --filter @panelwalker/viewer build` type-checks and builds to `dist/`.
+- `pnpm --filter @panelwalker/viewer preview` serves the build on port 4173.
 
 The service worker is disabled in dev. To test offline and install behavior, build and then use the preview server.
 
@@ -22,7 +22,7 @@ Besides the file picker and drag and drop, a book can come from:
 - **Share menu**: once the app is installed from Chrome on Android, share a `.cbz` to it from another app (`share_target` plus `public/share-target.js` in the service worker). See [the spike](../../docs/share-target-spike.md).
 - **Sample comic**: the "Try a sample comic" button on the start screen, or a link to the viewer ending in `?sample`. It downloads `public/sample.cbz`, which is not cached for offline use. Its source and copyright status are in `public/sample-credits.txt`.
 
-While a book opens, a splash shows the name "cellwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With motion off (see [Reading settings](#reading-settings)) it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode.
+While a book opens, a splash shows the name "panelwalker" and a spinner until the first page is on screen. A book picked up again further in shows its cover there for at least half a second, then the cover slides off the page like a page turn: to the left, or to the right in a right-to-left book. With motion off (see [Reading settings](#reading-settings)) it just goes. There is no cover if the page is ready before it. A book with a walkthrough opens in guided mode (one cell at a time). A book without one opens in page mode.
 
 ## Fullscreen
 
@@ -63,7 +63,7 @@ The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the fir
 The app icons come from `public/icon.svg`. The editor has its own icon, in `apps/editor/public/icon.svg`. To regenerate the PNGs after changing it:
 
 ```
-pnpm --filter @cellwalker/viewer pwa-assets
+pnpm --filter @panelwalker/viewer pwa-assets
 ```
 
 The toolbar icons are [Lucide](https://lucide.dev) SVGs, copied into `index.html` to keep the bundle small. The chosen icons are listed in [the UI spike](../../docs/editor-ui-spike.md#icon-shopping-list).
@@ -81,7 +81,7 @@ The build ships two notices. Deploy both with the app.
 
 ## Browser support
 
-Reading a CBZ needs the browser's native `DecompressionStream` (and `CompressionStream` in the shared cbz code), which every current browser has. There is no wasm or JS fallback for older browsers. Pages must be stored or Deflate-compressed (zip methods 0 and 8), which is what CBZ tools normally write. A page compressed with Deflate64 (method 9), which some archivers use for very large files, shows as a page that can't be displayed; [#50](https://github.com/SkylerBurger/cellwalker/issues/50) tracks a lazy-loaded fallback. Installing and "Open with" depend on the browser; "Open with" is desktop Chromium only.
+Reading a CBZ needs the browser's native `DecompressionStream` (and `CompressionStream` in the shared cbz code), which every current browser has. There is no wasm or JS fallback for older browsers. Pages must be stored or Deflate-compressed (zip methods 0 and 8), which is what CBZ tools normally write. A page compressed with Deflate64 (method 9), which some archivers use for very large files, shows as a page that can't be displayed; [#50](https://github.com/SkylerBurger/panelwalker/issues/50) tracks a lazy-loaded fallback. Installing and "Open with" depend on the browser; "Open with" is desktop Chromium only.
 
 ## Demo pages
 

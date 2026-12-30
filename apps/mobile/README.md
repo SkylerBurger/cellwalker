@@ -1,4 +1,4 @@
-# @cellwalker/mobile
+# @panelwalker/mobile
 
 A thin [Capacitor](https://capacitorjs.com) shell around the viewer.
 Android only for now. The viewer is built in Vite's `mobile` mode, which leaves
@@ -18,8 +18,8 @@ export ANDROID_HOME=~/Android/Sdk
 ## Commands
 
 ```sh
-pnpm --filter @cellwalker/mobile sync  # build the viewer, copy it into android/
-pnpm --filter @cellwalker/mobile apk   # sync, then build a debug APK
+pnpm --filter @panelwalker/mobile sync  # build the viewer, copy it into android/
+pnpm --filter @panelwalker/mobile apk   # sync, then build a debug APK
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 

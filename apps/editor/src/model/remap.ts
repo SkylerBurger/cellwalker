@@ -7,8 +7,12 @@ import type {
   ShowFullPage,
   View,
   Walkthrough,
-} from "@cellwalker/format";
-import { layoutView, shapeBounds, type ViewLayout } from "@cellwalker/geometry";
+} from "@panelwalker/format";
+import {
+  layoutView,
+  shapeBounds,
+  type ViewLayout,
+} from "@panelwalker/geometry";
 
 // Low-level cell remapping. A cell must stay on the same artwork when its
 // pages move within a view, so every coordinate is translated by the change in

@@ -4,7 +4,7 @@ import type {
   RectShape,
   Shape,
   UnknownShape,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 
 /** A 2D point as `[x, y]`. Compatible with the format's polygon point tuples. */
 export type Point = readonly [number, number];

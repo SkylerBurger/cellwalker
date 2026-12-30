@@ -1,4 +1,4 @@
-# @cellwalker/cbz
+# @panelwalker/cbz
 
 Opens a CBZ (a ZIP of page images), lists its pages in reading order, and reads
 single pages on demand. It never loads the whole archive. It also reads the
@@ -8,7 +8,7 @@ name is exported as `WALKTHROUGH_ENTRY` (`"walkthrough.json"`).
 Built on [zip.js](https://gildas-lormeau.github.io/zip.js/) (`BlobReader`).
 
 ```ts
-import { openCbz } from "@cellwalker/cbz";
+import { openCbz } from "@panelwalker/cbz";
 
 const cbz = await openCbz(file); // a File or Blob
 for (const page of cbz.pages) {
@@ -23,7 +23,7 @@ await cbz.close();
 Saving a walkthrough needs `openWritableCbz`:
 
 ```ts
-import { openWritableCbz } from "@cellwalker/cbz";
+import { openWritableCbz } from "@panelwalker/cbz";
 
 const cbz = await openWritableCbz(file);
 const parsed = await cbz.readWalkthrough(); // ParseResult | undefined
@@ -70,7 +70,7 @@ a readable ZIP.
 - `readWalkthrough()`: resolves the root `walkthrough.json` (exact name
   preferred if several case-variants exist, else the first in central-directory
   order) parsed by
-  `@cellwalker/format` as a `ParseResult`, or `undefined` if there is no such
+  `@panelwalker/format` as a `ParseResult`, or `undefined` if there is no such
   entry. Unreadable JSON or invalid content resolves to a failure `ParseResult`
   instead of throwing. Rejects like `readPage` (`page-too-large`,
   `corrupt-page`, `unsupported-page`, `closed`).

@@ -5,7 +5,7 @@ import {
   interpolate,
   rectToPolygon,
   type Point,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 
 /** Page size in view units: height 1, width about 0.65. */
 const PAGE_W = 0.65;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
 import {
   mapSliceCamera,
   pageLanding,
@@ -26,7 +26,7 @@ const files = ["p0", "p1", "p2", "p3", "p4", "p5"];
  */
 function steps(direction: "ltr" | "rtl" = "ltr", pages = files): Step[] {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     readingDirection: direction,
     pages: pages.map((file) => ({ file, width: 1000, height: 2000 })),

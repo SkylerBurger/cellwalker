@@ -1,6 +1,6 @@
-import { buildSteps } from "@cellwalker/player";
-import { layoutView } from "@cellwalker/geometry";
-import type { Cell, Walkthrough } from "@cellwalker/format";
+import { buildSteps } from "@panelwalker/player";
+import { layoutView } from "@panelwalker/geometry";
+import type { Cell, Walkthrough } from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import {
   autoPair,

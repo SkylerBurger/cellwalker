@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import type { StripItem } from "./strip.js";
 
 /** True if both list the same pages in the same order. */

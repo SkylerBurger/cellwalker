@@ -1,4 +1,4 @@
-import { CbzError } from "@cellwalker/cbz";
+import { CbzError } from "@panelwalker/cbz";
 
 /** An open failure whose message is already fit to show to the user. */
 export class BookLoadError extends Error {

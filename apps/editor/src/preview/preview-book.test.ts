@@ -2,9 +2,9 @@ import {
   FORMAT_ID,
   FORMAT_VERSION,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
-import type { ReaderEvent } from "@cellwalker/player";
+import type { ReaderEvent } from "@panelwalker/player";
 import {
   dragIsForTarget,
   isPreviewEscape,

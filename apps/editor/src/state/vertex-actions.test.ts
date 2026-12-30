@@ -1,5 +1,5 @@
-import type { WritableCbz } from "@cellwalker/cbz";
-import type { PolygonShape } from "@cellwalker/format";
+import type { WritableCbz } from "@panelwalker/cbz";
+import type { PolygonShape } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { makeDoc, square, view } from "../model/test-helpers.js";
 import { createEditorStore, selectedVertexIndex } from "./editor-store.js";

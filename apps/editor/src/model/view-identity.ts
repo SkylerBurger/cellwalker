@@ -1,4 +1,4 @@
-import type { View, Walkthrough } from "@cellwalker/format";
+import type { View, Walkthrough } from "@panelwalker/format";
 
 const originals = new WeakMap<View, object>();
 const numbers = new WeakMap<object, number>();

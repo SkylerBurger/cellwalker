@@ -1,4 +1,4 @@
-import type { WritableCbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@panelwalker/cbz";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import { openDraftStore, type DraftStore } from "../autosave/draft-store.js";

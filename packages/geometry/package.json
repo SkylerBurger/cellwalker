@@ -1,5 +1,5 @@
 {
-  "name": "@cellwalker/geometry",
+  "name": "@panelwalker/geometry",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -19,6 +19,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cellwalker/format": "workspace:*"
+    "@panelwalker/format": "workspace:*"
   }
 }

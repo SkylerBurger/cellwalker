@@ -10,7 +10,7 @@ export function EmptyState() {
         src={`${import.meta.env.BASE_URL}icon.svg`}
         alt=""
       />
-      <h1>cellwalker editor</h1>
+      <h1>panelwalker editor</h1>
       <p>Open a comic book archive to add a walkthrough to it.</p>
       <OpenButton />
       <p className="hint">or drop a CBZ here</p>

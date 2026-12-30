@@ -1,4 +1,4 @@
-import type { Cell, View, Walkthrough } from "@cellwalker/format";
+import type { Cell, View, Walkthrough } from "@panelwalker/format";
 import { cryptoRandomBytes, newCellId, type RandomBytes } from "./cell-ids.js";
 
 // Makes a parsed walkthrough pass the writer's strict rules. The reader keeps

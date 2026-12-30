@@ -6,7 +6,7 @@ import {
   type Page,
   type View,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { expect } from "vitest";
 
 export function deepFreeze<T>(value: T): T {

@@ -1,4 +1,4 @@
-import { createFullscreen } from "@cellwalker/player";
+import { createFullscreen } from "@panelwalker/player";
 import { useSyncExternalStore } from "react";
 
 /** The page's fullscreen. Esc stays with the editor where the browser can. */

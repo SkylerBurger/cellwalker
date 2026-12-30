@@ -1,5 +1,5 @@
 {
-  "name": "@cellwalker/viewer",
+  "name": "@panelwalker/viewer",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:mobile": "tsc --noEmit && vite build --mode mobile --outDir ../mobile/dist --emptyOutDir",
-    "build:site": "tsc --noEmit && vite build --base /cellwalker/viewer/ --outDir ../../dist/site/viewer --emptyOutDir",
+    "build:site": "tsc --noEmit && vite build --base /panelwalker/viewer/ --outDir ../../dist/site/viewer --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "size": "node scripts/check-bundle-size.ts",
@@ -19,9 +19,9 @@
     "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {
-    "@cellwalker/cbz": "workspace:*",
-    "@cellwalker/format": "workspace:*",
-    "@cellwalker/geometry": "workspace:*",
-    "@cellwalker/player": "workspace:*"
+    "@panelwalker/cbz": "workspace:*",
+    "@panelwalker/format": "workspace:*",
+    "@panelwalker/geometry": "workspace:*",
+    "@panelwalker/player": "workspace:*"
   }
 }

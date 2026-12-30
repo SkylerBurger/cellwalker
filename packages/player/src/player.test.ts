@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Walkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import {
   Player,
   type Clock,
@@ -35,7 +35,7 @@ function makeWalkthrough(
   shift = 0,
 ): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: cellCounts.map((_, i) => ({
       file: `p${i}.jpg`,

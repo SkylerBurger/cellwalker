@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Shape } from "@cellwalker/format";
+import type { Shape } from "@panelwalker/format";
 import { cellsAt, nextCellDown } from "./stack.js";
 
 const rect = (x: number, y: number, w: number, h: number): Shape => ({

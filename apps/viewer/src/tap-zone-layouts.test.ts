@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tapActionAt } from "@cellwalker/player";
+import { tapActionAt } from "@panelwalker/player";
 import {
   DEFAULT_SETTINGS,
   findPreset,

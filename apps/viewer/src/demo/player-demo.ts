@@ -10,7 +10,7 @@ import {
   type Step,
   visibleArea,
   ZOOM_TOLERANCE,
-} from "@cellwalker/player";
+} from "@panelwalker/player";
 import { formatBenchmark } from "./benchmark-report.js";
 import { loadCbzContent } from "./cbz-content.js";
 import { describeIssues, type Content } from "./content.js";

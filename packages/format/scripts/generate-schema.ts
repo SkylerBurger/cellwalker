@@ -1,5 +1,5 @@
 // Generates schema/walkthrough-<FORMAT_VERSION>.schema.json from the Zod
-// schema. Run with `pnpm --filter @cellwalker/format generate:schema`.
+// schema. Run with `pnpm --filter @panelwalker/format generate:schema`.
 //
 // Runs directly under Node's native type stripping, so relative imports use
 // the `.ts` extension (src/ itself uses `.js`, which Node cannot resolve to a
@@ -30,7 +30,7 @@ const { $schema, ...rest } = z.toJSONSchema(WalkthroughSchema, {
 // to resolve. It is stable and carries the format version.
 const jsonSchema = {
   $schema,
-  $id: `urn:cellwalker:walkthrough:${FORMAT_VERSION}`,
+  $id: `urn:comic-walkthrough:${FORMAT_VERSION}`,
   ...rest,
 };
 

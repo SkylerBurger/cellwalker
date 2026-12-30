@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 
 export type PageJump =
   | { kind: "view"; viewIndex: number }

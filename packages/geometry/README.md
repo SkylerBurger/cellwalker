@@ -1,4 +1,4 @@
-# @cellwalker/geometry
+# @panelwalker/geometry
 
 Math shared by the editor and the player: shapes, view/spread coordinates, camera fitting, and polygon morphing.
 
@@ -24,7 +24,7 @@ Coordinates are in view space, as defined in [docs/walkthrough-format.md](../../
 - `viewToPage(layout, x, y)`: view point to `{ pageIndex, px, py }`, or `null` if it is on no page. A point in the gutter belongs to the right-hand page, and the rightmost page is closed at W.
 
 ```ts
-import { layoutView, viewToPage } from "@cellwalker/geometry";
+import { layoutView, viewToPage } from "@panelwalker/geometry";
 
 // rtl spread of two 1200x1800 pages: each is 2/3 wide, W = 4/3.
 // The first page in reading order sits on the right (offsetX 2/3).
@@ -44,7 +44,7 @@ viewToPage(layout, 0.6, 0.5); // { pageIndex: 1, px: 1080, py: 900 }
 `fitBounds(bounds, viewport, padding = 0)` returns `{ center, zoom }`: the camera that centers a view-space box in the viewport with `padding` screen pixels on every side. A box with zero width or height is fitted on the other axis. It throws `RangeError` for non-finite input, a negative or empty (0 x 0) box, a non-positive viewport, or negative padding or padding that leaves no room.
 
 ```ts
-import { fitBounds, shapeBounds } from "@cellwalker/geometry";
+import { fitBounds, shapeBounds } from "@panelwalker/geometry";
 
 const shape = { type: "rect", x: 0.1, y: 0.2, w: 0.5, h: 0.3 } as const;
 const camera = fitBounds(shapeBounds(shape, 0.667), { width: 800, height: 600 }, 24);
@@ -56,7 +56,7 @@ const camera = fitBounds(shapeBounds(shape, 0.667), { width: 800, height: 600 },
 Turns one cell shape into another, even when they have different numbers of corners. Align once per transition, then interpolate on every frame:
 
 ```ts
-import { alignPolygons, interpolate, rectToPolygon } from "@cellwalker/geometry";
+import { alignPolygons, interpolate, rectToPolygon } from "@panelwalker/geometry";
 
 const a = rectToPolygon({ x: 0.05, y: 0.05, w: 0.55, h: 0.25 });
 const b = rectToPolygon({ x: 0.3, y: 0.4, w: 0.28, h: 0.52 });
@@ -79,6 +79,6 @@ Limits:
 - Strongly concave shapes can briefly cross over themselves.
 - Alignment time grows with the product of the two corner counts. It is well under a millisecond for typical panels, but can take longer than a frame when both shapes have 100 or more corners.
 
-To see morphs in motion, run `pnpm --filter @cellwalker/viewer dev` and open <http://localhost:5174/morph-demo.html>. The page is for development only and is not part of the viewer build. The SVG filmstrips in `src/__snapshots__` show the same kind of morphs frame by frame.
+To see morphs in motion, run `pnpm --filter @panelwalker/viewer dev` and open <http://localhost:5174/morph-demo.html>. The page is for development only and is not part of the viewer build. The SVG filmstrips in `src/__snapshots__` show the same kind of morphs frame by frame.
 
 `clamp(value, min, max)` limits a number to a range.

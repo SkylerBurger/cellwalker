@@ -26,10 +26,36 @@
       }
     </style>
     <script>
+      // Renames what was stored when the project was called cellwalker. It is
+      // done here because this script runs before anything reads the storage.
+      try {
+        const savedAt = (text) => {
+          try {
+            return JSON.parse(text).savedAt ?? 0;
+          } catch {
+            return 0;
+          }
+        };
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith("cellwalker-viewer:")) continue;
+          const renamed = key.replace("cellwalker", "panelwalker");
+          const old = localStorage.getItem(key);
+          const current = localStorage.getItem(renamed);
+          // The old app may still be in use, so the later reading position wins.
+          // Nothing else has a time: what is there under the new name stays.
+          if (current === null || savedAt(old) > savedAt(current)) {
+            localStorage.setItem(renamed, old);
+          }
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // Storage is blocked or full: the rest is tried again next time.
+      }
+
       // Sets the stored theme before the first paint, so the page does not flash
       // in the other one. src/theme.ts does the same for later changes.
       try {
-        const theme = localStorage.getItem("cellwalker-viewer:theme");
+        const theme = localStorage.getItem("panelwalker-viewer:theme");
         if (["system", "light", "sepia"].includes(theme)) {
           document.documentElement.dataset.theme = theme;
           const looks = ["light", "sepia", "dark"];
@@ -52,7 +78,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <link rel="stylesheet" href="/src/style.css" />
-    <title>cellwalker viewer</title>
+    <title>panelwalker viewer</title>
   </head>
   <body>
     <canvas id="player-canvas"></canvas>
@@ -230,7 +256,7 @@
       </p>
       <p>
         <a
-          href="https://skylerburger.github.io/cellwalker/guide/viewer.html"
+          href="https://skylerburger.github.io/panelwalker/guide/viewer.html"
           target="_blank"
           rel="noopener"
           >User guide</a
@@ -262,13 +288,13 @@
     </dialog>
     <main id="empty-state">
       <img src="/icon.svg" alt="" />
-      <h1>cellwalker</h1>
+      <h1>panelwalker</h1>
       <button id="open-comic" type="button">Open comic</button>
       <p>or drop a .cbz file anywhere on this page</p>
       <button id="open-sample" type="button">Try a sample comic</button>
       <p>
         <a
-          href="https://skylerburger.github.io/cellwalker/guide/viewer.html"
+          href="https://skylerburger.github.io/panelwalker/guide/viewer.html"
           target="_blank"
           rel="noopener"
           >User guide</a
@@ -277,7 +303,7 @@
     </main>
     <main id="loading-state" aria-label="Opening comic" aria-busy="true" hidden>
       <img id="cover" alt="" hidden />
-      <h1>cellwalker</h1>
+      <h1>panelwalker</h1>
       <div class="spinner" aria-hidden="true"></div>
       <p>Opening...</p>
     </main>

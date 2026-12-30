@@ -1,6 +1,6 @@
 // Decisions about when and how the canvas fits the view to its area.
 
-import { fitBounds, type Camera, type Viewport } from "@cellwalker/geometry";
+import { fitBounds, type Camera, type Viewport } from "@panelwalker/geometry";
 import { constrainCamera, zoomLimits, type Rect } from "./camera.js";
 
 /** Screen pixels left around the view when fitted. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseWalkthrough, type ParseResult } from "@cellwalker/format";
+import { parseWalkthrough, type ParseResult } from "@panelwalker/format";
 import {
   Reader,
   type Clock,
@@ -46,7 +46,7 @@ function walkthroughJson(
   version = "0.1",
 ) {
   return {
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version,
     pages: files.map((file) => ({ file, width: 1000, height: 2000 })),
     views: files.map((file) => ({
@@ -780,7 +780,7 @@ function guidedJson(direction: "ltr" | "rtl" = "ltr") {
     shape: { type: "rect", x, y: 0.2, w: 0.1, h: 0.1 },
   });
   return {
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     readingDirection: direction,
     pages: ["p1", "p2", "p3", "p4"].map((file) => ({

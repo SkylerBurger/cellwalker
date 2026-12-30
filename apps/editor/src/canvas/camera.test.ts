@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Camera, Viewport } from "@cellwalker/geometry";
+import type { Camera, Viewport } from "@panelwalker/geometry";
 import {
   MAX_WHEEL_EXPONENT,
   MAX_ZOOM_RATIO,

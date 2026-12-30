@@ -1,4 +1,4 @@
-export { FORMAT_VERSION, FORMAT_ID } from "./constants.js";
+export { FORMAT_VERSION, FORMAT_ID, LEGACY_FORMAT_ID } from "./constants.js";
 
 export * from "./schema.js";
 export * from "./writable-schema.js";

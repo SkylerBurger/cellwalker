@@ -1,7 +1,7 @@
 /** "system" follows the device's light or dark setting. */
 export type Theme = "system" | "light" | "sepia" | "dark";
 
-export const THEME_KEY = "cellwalker-viewer:theme";
+export const THEME_KEY = "panelwalker-viewer:theme";
 
 /** The saved theme, or dark if there is none or it is damaged. */
 export function loadTheme(storage: Storage | null): Theme {

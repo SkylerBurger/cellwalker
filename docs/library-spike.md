@@ -1,6 +1,6 @@
 # Comic Library Spike (CW-143)
 
-Can the viewer offer a library: the reader picks a folder, and cellwalker shows the
+Can the viewer offer a library: the reader picks a folder, and panelwalker shows the
 comics in it, ready to open?
 
 **Recommendation: yes, in the web viewer, on desktop and Android.** No Capacitor app
@@ -28,7 +28,7 @@ browser.
   long before, so the system may still have had some in memory.
 
 The test page and the comic generator are on the branch
-[`CW-143_library-prototype`](https://github.com/SkylerBurger/cellwalker/tree/CW-143_library-prototype/spikes/library),
+[`CW-143_library-prototype`](https://github.com/SkylerBurger/panelwalker/tree/CW-143_library-prototype/spikes/library),
 which is kept but not merged.
 
 ## Results
@@ -73,7 +73,7 @@ more than 4 gains little.
 
 ### After the change to `cbz`
 
-[#154](https://github.com/SkylerBurger/cellwalker/issues/154) then built this into the
+[#154](https://github.com/SkylerBurger/panelwalker/issues/154) then built this into the
 `cbz` package. The old and new code were timed on one page, on the Pixel in Chrome 159
 with 4 files at once, in the order old, new, new, old. Averages of the two runs each,
 for a sample of 100 files:
@@ -139,16 +139,16 @@ on their own, but this test does not show it separately.
 
 ## What to build
 
-1. **Combine reads in `cbz`** ([#154](https://github.com/SkylerBurger/cellwalker/issues/154)): use the ZIP directory from the first read, and read a
+1. **Combine reads in `cbz`** ([#154](https://github.com/SkylerBurger/panelwalker/issues/154)): use the ZIP directory from the first read, and read a
    stored page together with its header. The spike only did this in a wrapper on the
    test page. Done since; see [the results](#after-the-change-to-cbz).
-2. **The library** ([#155](https://github.com/SkylerBurger/cellwalker/issues/155)): pick a folder, list the comics, open one. Loaded on demand, with
+2. **The library** ([#155](https://github.com/SkylerBurger/panelwalker/issues/155)): pick a folder, list the comics, open one. Loaded on demand, with
    the fallback for browsers without `showDirectoryPicker`.
-3. **Saved library and rescans** ([#156](https://github.com/SkylerBurger/cellwalker/issues/156)): show saved comics at once, ask for access where it
+3. **Saved library and rescans** ([#156](https://github.com/SkylerBurger/panelwalker/issues/156)): show saved comics at once, ask for access where it
    is needed, and look for changes in the background. Save during the scan, so that
    closing the viewer halfway loses little. Comics that cannot be read are listed, not
    hidden.
-4. **Reading progress** on each comic ([#157](https://github.com/SkylerBurger/cellwalker/issues/157)).
+4. **Reading progress** on each comic ([#157](https://github.com/SkylerBurger/panelwalker/issues/157)).
 
 ## Not tested
 

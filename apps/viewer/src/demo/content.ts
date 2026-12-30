@@ -1,5 +1,5 @@
-import type { Issue } from "@cellwalker/format";
-import type { ReaderBook } from "@cellwalker/player";
+import type { Issue } from "@panelwalker/format";
+import type { ReaderBook } from "@panelwalker/player";
 
 /** Something the demo can open: a book for the reader and what to tell about it. */
 export interface Content {

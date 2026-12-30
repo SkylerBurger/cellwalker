@@ -1,4 +1,4 @@
-import type { PolygonShape } from "@cellwalker/format";
+import type { PolygonShape } from "@panelwalker/format";
 import { removeVertex, type VertexRefusal } from "../canvas/shape-edit.js";
 import { updateCellShape } from "../model/index.js";
 import { selectedVertexIndex, type EditorStore } from "./editor-store.js";

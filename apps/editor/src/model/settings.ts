@@ -5,7 +5,7 @@ import {
   type Defaults,
   type View,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import type { EditResult } from "./types.js";
 
 // Pure, immutable edits of the book-level (`defaults`) and view-level display

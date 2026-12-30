@@ -1,5 +1,5 @@
-import type { BlankPageColor, PageSize } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+import type { BlankPageColor, PageSize } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
 import { isWidePage } from "./layout.js";
 import type { EditResult } from "./types.js";
 

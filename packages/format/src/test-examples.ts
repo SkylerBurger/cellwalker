@@ -1,7 +1,7 @@
 // Examples from docs/walkthrough-format.md, sections 11.1 and 11.2.
 // Shared by tests only; not exported from index.ts.
 export const example1 = {
-  format: "cellwalker-walkthrough",
+  format: "comic-walkthrough",
   version: "0.1",
   readingDirection: "ltr",
   defaults: {
@@ -83,7 +83,7 @@ export const example1 = {
 };
 
 export const example2 = {
-  format: "cellwalker-walkthrough",
+  format: "comic-walkthrough",
   version: "0.1",
   readingDirection: "rtl",
   defaults: {

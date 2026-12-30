@@ -1,4 +1,4 @@
-import type { Cbz } from "@cellwalker/cbz";
+import type { Cbz } from "@panelwalker/cbz";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ThumbnailSourceContext,

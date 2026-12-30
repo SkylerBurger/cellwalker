@@ -1,9 +1,9 @@
-import type { Walkthrough } from "@cellwalker/format";
-import type { WritableCbz } from "@cellwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
+import type { WritableCbz } from "@panelwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import { BookLoadError } from "../book/messages.js";
 import type { LoadedBook } from "../book/load-book.js";
-import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
+import { FORMAT_ID, FORMAT_VERSION } from "@panelwalker/format";
 import { loadBook } from "../book/load-book.js";
 import { makeZip, pngHeader } from "../book/test-cbz.js";
 import {

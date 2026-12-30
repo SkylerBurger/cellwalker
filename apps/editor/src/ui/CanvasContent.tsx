@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { PageImageState } from "../canvas/page-images.js";
-import type { Shape } from "@cellwalker/format";
+import type { Shape } from "@panelwalker/format";
 import type { Outline } from "../canvas/outline.js";
 import { paintOrder } from "../canvas/paint-order.js";
 import type { Scene, ScenePage } from "../canvas/scene.js";

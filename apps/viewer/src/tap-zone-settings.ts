@@ -1,6 +1,6 @@
 // The tap zones in the settings dialog. Its markup is in index.html, which
 // keeps it out of the bundle.
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 import {
   DEFAULT_SETTINGS,
   MAX_MENU_SIZE,

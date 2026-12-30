@@ -1,4 +1,4 @@
-import type { ReaderMode } from "@cellwalker/player";
+import type { ReaderMode } from "@panelwalker/player";
 
 export interface SavedPosition {
   mode: ReaderMode;
@@ -9,7 +9,7 @@ interface Stored extends SavedPosition {
   savedAt: number;
 }
 
-export const KEY_PREFIX = "cellwalker-viewer:pos:";
+export const KEY_PREFIX = "panelwalker-viewer:pos:";
 export const MAX_BOOKS = 200;
 
 export interface PositionStore {

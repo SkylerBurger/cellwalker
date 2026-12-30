@@ -8,8 +8,8 @@ import {
   type ReadingDirection,
   type RectShape,
   type View,
-} from "@cellwalker/format";
-import type { ReaderBook } from "@cellwalker/player";
+} from "@panelwalker/format";
+import type { ReaderBook } from "@panelwalker/player";
 import type { Content } from "./content.js";
 
 // A book drawn at load time, with every kind of step the player has to handle.

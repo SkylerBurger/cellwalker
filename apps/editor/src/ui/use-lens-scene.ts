@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import type { LoadedBook } from "../book/load-book.js";
 import type { PageImageState } from "../canvas/page-images.js";
 import { buildScene, type Scene } from "../canvas/scene.js";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CbzError } from "@cellwalker/cbz";
+import { CbzError } from "@panelwalker/cbz";
 import {
   fallbackNotice,
   formatPosition,

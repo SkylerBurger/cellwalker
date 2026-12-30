@@ -16,7 +16,7 @@ import {
   autoPairRemovalNote,
   describeLayout,
 } from "../state/view-text.js";
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { useEditor } from "../state/app-store.js";
 import { pageOrderOf } from "../state/editor-store.js";
 import { IconButton } from "./IconButton.js";

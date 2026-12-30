@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReaderBook } from "@cellwalker/player";
+import type { ReaderBook } from "@panelwalker/player";
 import { MIN_COVER_MS, createCover } from "./cover.js";
 
 function setup(

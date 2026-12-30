@@ -1,10 +1,10 @@
-import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format/constants";
+import { FORMAT_ID, FORMAT_VERSION } from "@panelwalker/format/constants";
 import type {
   Defaults,
   Page,
   ReadingDirection,
   Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 
 export interface PageWalkthroughOptions {
   readingDirection?: ReadingDirection;

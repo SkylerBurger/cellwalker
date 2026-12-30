@@ -42,6 +42,19 @@ describe("applyTheme", () => {
   });
 });
 
+/** Like localStorage, whose stored keys are its enumerable properties. */
+function realStorage(items: Record<string, string>): Storage {
+  const methods = {
+    getItem: (key: string) => items[key] ?? null,
+    setItem: (key: string, value: string) => void (items[key] = value),
+    removeItem: (key: string) => void delete items[key],
+  };
+  for (const [name, value] of Object.entries(methods)) {
+    Object.defineProperty(items, name, { value });
+  }
+  return items as unknown as Storage;
+}
+
 describe("the script in index.html", () => {
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
 
@@ -64,6 +77,21 @@ describe("the script in index.html", () => {
       expect(run(() => stored)).toEqual(cases[0]![1]);
     },
   );
+
+  it("renames what the editor stored as cellwalker", () => {
+    const stored = JSON.stringify({ theme: "sepia" });
+    const storage = realStorage({
+      "cellwalker-editor:preferences": stored,
+      "cellwalker-viewer:theme": "not the editor's",
+    });
+    const page = fakePage();
+    new Function("document", "localStorage", script)(page.doc, storage);
+    expect(page.shown()).toEqual(cases[2]![1]);
+    expect({ ...storage }).toEqual({
+      [PREFERENCES_KEY]: stored,
+      "cellwalker-viewer:theme": "not the editor's",
+    });
+  });
 
   it("follows the system when storage is blocked", () => {
     const blocked = () => {

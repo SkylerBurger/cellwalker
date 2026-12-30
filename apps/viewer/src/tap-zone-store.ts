@@ -7,7 +7,7 @@ import {
   type TapZoneSettings,
 } from "./tap-zone-layouts.js";
 
-export const TAP_ZONES_KEY = "cellwalker-viewer:tap-zones";
+export const TAP_ZONES_KEY = "panelwalker-viewer:tap-zones";
 
 /** Only what a reader could have chosen, so there is always a menu zone. */
 function isLayout(value: unknown): value is TapZoneLayout {

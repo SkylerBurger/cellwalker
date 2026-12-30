@@ -4,6 +4,7 @@ import {
   SUPPORTED_MAJOR,
   WalkthroughSchema,
   parseWalkthrough,
+  serializeWalkthrough,
   type Issue,
 } from "./index.js";
 import { example1, example2 } from "./test-examples.js";
@@ -82,6 +83,17 @@ describe("fatal problems", () => {
     expect(fatal(input)).toEqual([
       expect.objectContaining({ code: "wrong_format", path: ["format"] }),
     ]);
+  });
+
+  test("reads the legacy format name as the current one", () => {
+    const input = clone(example1);
+    input.format = "cellwalker-walkthrough";
+    const result = parseWalkthrough(input);
+    expect(result).toEqual(parseWalkthrough(example1));
+    if (!result.ok) throw new Error("did not parse");
+    expect(serializeWalkthrough(result.walkthrough)).toContain(
+      '"format": "comic-walkthrough"',
+    );
   });
 
   test.each(["version", "pages", "views"])("missing %s", (key) => {

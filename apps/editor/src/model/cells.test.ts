@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RectShape, Shape } from "@cellwalker/format";
+import type { RectShape, Shape } from "@panelwalker/format";
 import {
   addCell,
   duplicateCell,

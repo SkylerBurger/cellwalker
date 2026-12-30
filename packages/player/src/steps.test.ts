@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Cell, Walkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Cell, Walkthrough } from "@panelwalker/format";
 import { buildSteps, startTransition } from "./index.js";
 
 const rect = { type: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
@@ -9,7 +9,7 @@ const full = { type: "full" };
 /** Builds a walkthrough through the real parser, so inputs are realistic. */
 function make(doc: Record<string, unknown>): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },

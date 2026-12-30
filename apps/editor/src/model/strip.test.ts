@@ -1,4 +1,4 @@
-import type { PageSize } from "@cellwalker/cbz";
+import type { PageSize } from "@panelwalker/cbz";
 import { describe, expect, it } from "vitest";
 import { buildStrip, createStripBuilder, knownPageSize } from "./strip.js";
 import { addPageAsView } from "./walkthrough.js";

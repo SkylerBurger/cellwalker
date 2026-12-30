@@ -8,8 +8,8 @@ import {
   // browser's native (De)CompressionStream. Keeps the viewer bundle small.
 } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import type { Entry, FileEntry } from "@zip.js/zip.js/lib/zip-core-custom.js";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { ParseResult } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { ParseResult } from "@panelwalker/format";
 import { isWalkthroughPath, WALKTHROUGH_ENTRY } from "./constants.js";
 import { sha256Hex } from "./sha256.js";
 import { parseImageSize } from "./image-size.js";

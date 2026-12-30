@@ -7,7 +7,7 @@ export interface ReadingSettings {
   margins: boolean;
 }
 
-export const READING_KEY = "cellwalker-viewer:reading";
+export const READING_KEY = "panelwalker-viewer:reading";
 /** The choices in index.html. */
 export const SPEEDS = [0.5, 1, 1.5, 2, 3];
 

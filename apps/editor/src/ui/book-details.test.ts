@@ -32,7 +32,7 @@ describe("book details", () => {
   });
 
   it("puts the file name first in the browser tab's title", () => {
-    expect(documentTitle("a.cbz")).toBe("a.cbz – cellwalker editor");
+    expect(documentTitle("a.cbz")).toBe("a.cbz – panelwalker editor");
   });
 
   it("matches the title in index.html when no book is open", () => {

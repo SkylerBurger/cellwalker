@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Point, Viewport } from "@cellwalker/geometry";
-import type { ViewTransform } from "@cellwalker/player";
+import type { Point, Viewport } from "@panelwalker/geometry";
+import type { ViewTransform } from "@panelwalker/player";
 import { lensAt } from "../canvas/lens.js";
 import { shapeOutline } from "../canvas/outline.js";
 import type { EditResult } from "../model/index.js";
@@ -19,7 +19,7 @@ import {
   dragIsForTarget,
   type PreviewEditTarget,
 } from "../preview/preview-book.js";
-import type { PolygonShape, Walkthrough } from "@cellwalker/format";
+import type { PolygonShape, Walkthrough } from "@panelwalker/format";
 import { CanvasContent, OutlineShape } from "./CanvasContent.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { listenForShift } from "./shift-key.js";

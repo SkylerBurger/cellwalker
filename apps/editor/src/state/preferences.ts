@@ -64,7 +64,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   magnifier: { visible: true, zoom: LENS_ZOOM_RATIO.default },
 };
 
-export const PREFERENCES_KEY = "cellwalker-editor:preferences";
+export const PREFERENCES_KEY = "panelwalker-editor:preferences";
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null

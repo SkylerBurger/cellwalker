@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import { effectiveSettings } from "./remap.js";
 import { setBookSetting, setViewSetting } from "./settings.js";

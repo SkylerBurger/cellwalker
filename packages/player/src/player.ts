@@ -1,6 +1,6 @@
-import type { Walkthrough } from "@cellwalker/format";
-import { screenToView, viewToScreen } from "@cellwalker/geometry";
-import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { Walkthrough } from "@panelwalker/format";
+import { screenToView, viewToScreen } from "@panelwalker/geometry";
+import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import type { Easing } from "./easing.js";
 import type { DecodePage } from "./decode.js";

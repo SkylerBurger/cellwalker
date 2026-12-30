@@ -5,8 +5,8 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import type { PolygonShape, Shape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
+import type { PolygonShape, Shape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import { cellsAt, nextCellDown } from "../canvas/stack.js";
 import { screenToView } from "../canvas/camera.js";

@@ -1,6 +1,6 @@
 // The "Go to page" dialog. Its markup is in index.html, which keeps it out of
 // the bundle.
-import type { Reader } from "@cellwalker/player";
+import type { Reader } from "@panelwalker/player";
 
 type PageReader = Pick<Reader, "pageCount" | "pageIndex" | "goToPage">;
 

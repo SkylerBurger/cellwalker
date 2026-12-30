@@ -9,8 +9,8 @@ import type { FileEntry } from "@zip.js/zip.js/lib/zip-core-custom.js";
 import {
   serializeWalkthrough,
   WritableWalkthroughSchema,
-} from "@cellwalker/format";
-import type { Walkthrough } from "@cellwalker/format";
+} from "@panelwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { CbzError, openArchive } from "./cbz.js";
 import type { Cbz, OpenCbzOptions } from "./cbz.js";
 import {

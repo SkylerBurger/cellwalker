@@ -7,7 +7,7 @@ import {
   type Camera,
   type Point,
   type Viewport,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 
 /** A box in view units. */
 export interface Rect {

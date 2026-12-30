@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:cellwalker:walkthrough:0.1",
+  "$id": "urn:comic-walkthrough:0.1",
   "type": "object",
   "properties": {
-    "format": { "type": "string", "const": "cellwalker-walkthrough" },
+    "format": { "type": "string", "const": "comic-walkthrough" },
     "version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+$",
@@ -16,7 +16,7 @@
   },
   "required": ["format", "version", "pages", "views"],
   "additionalProperties": {},
-  "title": "cellwalker walkthrough",
+  "title": "Comic walkthrough",
   "description": "walkthrough.json: guides a comic reader through a CBZ one cell at a time.",
   "$defs": {
     "ReadingDirection": {

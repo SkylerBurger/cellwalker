@@ -1,4 +1,4 @@
-import type { Point, Viewport } from "@cellwalker/geometry";
+import type { Point, Viewport } from "@panelwalker/geometry";
 import { edgePanVelocity, edgeTouchPx } from "../canvas/edge-pan.js";
 
 /** The longest step one frame may make, ms, so a slow frame is not a jump. */

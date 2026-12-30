@@ -1,7 +1,7 @@
 # Editor UI Spike (CW-75)
 
 The editor is getting busy, with many buttons and toolbars. The goal of this spike
-([issue #75](https://github.com/SkylerBurger/cellwalker/issues/75)) is to explore
+([issue #75](https://github.com/SkylerBurger/panelwalker/issues/75)) is to explore
 a simpler layout and agree on a direction before building it.
 
 **Decision: layout B, the tool rail.** Tools move to a slim strip beside the canvas,
@@ -72,18 +72,18 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 Each issue leaves the editor working, so they can ship one at a time.
 
-1. [#80](https://github.com/SkylerBurger/cellwalker/issues/80): Lucide icons and tooltips
-2. [#81](https://github.com/SkylerBurger/cellwalker/issues/81): Move rare actions into a menu
-3. [#82](https://github.com/SkylerBurger/cellwalker/issues/82): One side panel with Cells, View and Book tabs
-4. [#83](https://github.com/SkylerBurger/cellwalker/issues/83): Tool rail beside the canvas
-5. [#84](https://github.com/SkylerBurger/cellwalker/issues/84): Hide the side panels, with previous and next view buttons
-6. [#85](https://github.com/SkylerBurger/cellwalker/issues/85): Buttons for the polygon being drawn
-7. [#86](https://github.com/SkylerBurger/cellwalker/issues/86): Tablet support, after the redesign
-8. [#87](https://github.com/SkylerBurger/cellwalker/issues/87): Viewer toolbar icons
+1. [#80](https://github.com/SkylerBurger/panelwalker/issues/80): Lucide icons and tooltips
+2. [#81](https://github.com/SkylerBurger/panelwalker/issues/81): Move rare actions into a menu
+3. [#82](https://github.com/SkylerBurger/panelwalker/issues/82): One side panel with Cells, View and Book tabs
+4. [#83](https://github.com/SkylerBurger/panelwalker/issues/83): Tool rail beside the canvas
+5. [#84](https://github.com/SkylerBurger/panelwalker/issues/84): Hide the side panels, with previous and next view buttons
+6. [#85](https://github.com/SkylerBurger/panelwalker/issues/85): Buttons for the polygon being drawn
+7. [#86](https://github.com/SkylerBurger/panelwalker/issues/86): Tablet support, after the redesign
+8. [#87](https://github.com/SkylerBurger/panelwalker/issues/87): Viewer toolbar icons
 
 ### Hidden panels
 
-Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
+Settled in [#84](https://github.com/SkylerBurger/panelwalker/issues/84).
 
 - The previous and next arrows point up and down, like the list in the pages panel
   and the PageUp and PageDown keys. They mean the same in every book, so nothing
@@ -93,7 +93,7 @@ Settled in [#84](https://github.com/SkylerBurger/cellwalker/issues/84).
 
 ### Resizable panels and thumbnail captions
 
-Settled in [#101](https://github.com/SkylerBurger/cellwalker/issues/101).
+Settled in [#101](https://github.com/SkylerBurger/panelwalker/issues/101).
 
 - Each panel's inner edge is a handle: drag it, or focus it and use the arrow keys,
   Home and End. A double click goes back to the default width, and Esc cancels a drag.
@@ -106,7 +106,7 @@ Settled in [#101](https://github.com/SkylerBurger/cellwalker/issues/101).
 
 ### Thumbnail grid
 
-Settled in [#112](https://github.com/SkylerBurger/cellwalker/issues/112).
+Settled in [#112](https://github.com/SkylerBurger/panelwalker/issues/112).
 
 - A Find a page button (`layout-grid`) beside the page number field, or `T`, opens a
   near-fullscreen dialog. In the header it stays reachable with the pages panel hidden.
@@ -118,7 +118,7 @@ Settled in [#112](https://github.com/SkylerBurger/cellwalker/issues/112).
 
 ### Polygon buttons
 
-Settled in [#85](https://github.com/SkylerBurger/cellwalker/issues/85).
+Settled in [#85](https://github.com/SkylerBurger/panelwalker/issues/85).
 
 - Undo last point (`undo-2`), Close shape (`check`) and Cancel (`x`) show an icon and
   text, after a "Drawing polygon" title. The text tells Undo last point apart from

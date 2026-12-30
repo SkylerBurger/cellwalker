@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Walkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { buildSteps } from "./index.js";
 import { cellAt } from "./hit-test.js";
 
@@ -16,7 +16,7 @@ const triangle = {
 
 function make(views: Record<string, unknown>[], top = {}): Walkthrough {
   const result = parseWalkthrough({
-    format: "cellwalker-walkthrough",
+    format: "comic-walkthrough",
     version: "0.1",
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },

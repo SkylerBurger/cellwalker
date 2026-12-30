@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Shape } from "@cellwalker/format";
+import type { Shape } from "@panelwalker/format";
 import {
   isSimplePolygon,
   pointInPolygon,

@@ -1,4 +1,4 @@
-import type { LoadOptions, ReaderBook } from "@cellwalker/player";
+import type { LoadOptions, ReaderBook } from "@panelwalker/player";
 import type { SavedStart } from "./saved-start.js";
 
 /** A book the viewer can open: readable by the reader, and closable. */

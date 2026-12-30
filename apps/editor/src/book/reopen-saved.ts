@@ -2,9 +2,9 @@ import {
   openWritableCbz,
   renamePages,
   type WritableCbz,
-} from "@cellwalker/cbz";
-import type { PageSize } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+} from "@panelwalker/cbz";
+import type { PageSize } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
 import type { LoadedBook } from "./load-book.js";
 
 /**

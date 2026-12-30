@@ -1,6 +1,6 @@
 // Turns cell shapes into read-only SVG outlines in view coordinates.
 
-import type { Shape } from "@cellwalker/format";
+import type { Shape } from "@panelwalker/format";
 
 export type Outline =
   | {

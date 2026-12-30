@@ -1,4 +1,4 @@
-import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
+import { FORMAT_ID, FORMAT_VERSION } from "@panelwalker/format";
 import { describe, expect, test } from "vitest";
 import { CbzError, openCbz, openWritableCbz } from "./index.js";
 import { makeCbz } from "./test/make-cbz.js";

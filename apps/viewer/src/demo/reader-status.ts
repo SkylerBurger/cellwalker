@@ -1,5 +1,5 @@
 // What the demo says about reader events. Pure: no DOM.
-import type { ReaderEvent, ReaderFallback } from "@cellwalker/player";
+import type { ReaderEvent, ReaderFallback } from "@panelwalker/player";
 
 type LoadedEvent = Extract<ReaderEvent, { type: "loaded" }>;
 

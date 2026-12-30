@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { FALLBACK_PAGE_SIZE, buildScene, imageWindow } from "./scene.js";
 
 const doc = (over: Partial<Walkthrough> = {}) =>
   ({
-    format: "cellwalker/walkthrough",
+    format: "comic-walkthrough",
     version: 1,
     pages: [
       { file: "a.jpg", width: 1000, height: 2000 },

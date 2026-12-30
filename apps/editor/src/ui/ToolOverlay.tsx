@@ -1,5 +1,5 @@
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import { shapeOutline } from "../canvas/outline.js";
 import type { RubberBand } from "../canvas/polygon-draft.js";
 import { handleCursor, rectHandlePoints } from "../canvas/select-gesture.js";

@@ -1,4 +1,4 @@
-import { insertedPageName, type BlankPageColor } from "@cellwalker/cbz";
+import { insertedPageName, type BlankPageColor } from "@panelwalker/cbz";
 import {
   blankPageSizes,
   insertPageAsView,

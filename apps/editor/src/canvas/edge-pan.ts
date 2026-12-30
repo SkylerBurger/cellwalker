@@ -1,7 +1,7 @@
 // Pure rule for panning while the pointer is at or past the canvas's edge. No
 // UI or store state. Points are in screen px from the canvas's top-left corner.
 
-import { clamp, type Point, type Viewport } from "@cellwalker/geometry";
+import { clamp, type Point, type Viewport } from "@panelwalker/geometry";
 
 /** Speed when the pointer touches the edge, px per second. */
 export const EDGE_PAN_MIN_SPEED = 100;

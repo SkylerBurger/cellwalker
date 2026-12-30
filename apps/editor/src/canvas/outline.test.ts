@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Shape } from "@cellwalker/format";
+import type { Shape } from "@panelwalker/format";
 import { shapeOutline } from "./outline.js";
 
 const shape = (s: unknown) => s as Shape;

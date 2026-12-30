@@ -124,6 +124,6 @@ original file and serves ranged reads to `cbz` through a Blob-like object.
 1. Decode pages in a worker, to remove the page-turn stutter (done in CW-68).
 2. Android release: app icon and splash screen, final app id, signing, back button,
    phone wording on the empty screen, and a check on a low-memory phone.
-3. "Open with cellwalker" from other Android apps.
+3. "Open with panelwalker" from other Android apps.
 4. Open long comics faster by not waiting for every page size (done in CW-71).
 5. iOS spike on a real device, starting with the file picker.

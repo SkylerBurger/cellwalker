@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 import { attachInput, type InputTarget } from "./input.js";
 import type { TapZone } from "./tap-zones.js";
 

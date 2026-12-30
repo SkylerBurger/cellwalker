@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Shape } from "@cellwalker/format";
-import { fitBounds, screenToView, viewToScreen } from "@cellwalker/geometry";
+import type { Shape } from "@panelwalker/format";
+import { fitBounds, screenToView, viewToScreen } from "@panelwalker/geometry";
 import { MIN_VISIBLE_PX } from "../canvas/camera.js";
 import {
   cameraOf,

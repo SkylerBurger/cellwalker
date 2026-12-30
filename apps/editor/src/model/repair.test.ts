@@ -1,4 +1,4 @@
-import { WritableWalkthroughSchema } from "@cellwalker/format";
+import { WritableWalkthroughSchema } from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import { collectCellIds } from "./cell-ids.js";
 import { repairDuplicates } from "./repair.js";

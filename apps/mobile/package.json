@@ -1,10 +1,10 @@
 {
-  "name": "@cellwalker/mobile",
+  "name": "@panelwalker/mobile",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "pnpm --filter @cellwalker/viewer build:mobile && cap sync android",
+    "sync": "pnpm --filter @panelwalker/viewer build:mobile && cap sync android",
     "apk": "pnpm run sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
-import type { ParseResult, Shape, Walkthrough } from "@cellwalker/format";
+import type { ParseResult, Shape, Walkthrough } from "@panelwalker/format";
 import {
   buildSteps,
   type ReaderBook,
   type ReaderEvent,
-} from "@cellwalker/player";
+} from "@panelwalker/player";
 
 /** What the preview needs from the open CBZ; a `Cbz` satisfies it by shape. */
 export type PreviewSource = Omit<ReaderBook, "readWalkthrough">;

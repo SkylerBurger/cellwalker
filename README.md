@@ -1,10 +1,10 @@
-# cellwalker
+# panelwalker
 
-[![CI](https://github.com/SkylerBurger/cellwalker/actions/workflows/ci.yml/badge.svg)](https://github.com/SkylerBurger/cellwalker/actions/workflows/ci.yml)
+[![CI](https://github.com/SkylerBurger/panelwalker/actions/workflows/ci.yml/badge.svg)](https://github.com/SkylerBurger/panelwalker/actions/workflows/ci.yml)
 
 An open-source, cell-by-cell ("guided view") reader and editor for CBZ comics.
 
-**[Read the sample comic](https://skylerburger.github.io/cellwalker/viewer/?sample)** · [Open the viewer](https://skylerburger.github.io/cellwalker/viewer/) · [Open the editor](https://skylerburger.github.io/cellwalker/editor/) · [User guide](https://skylerburger.github.io/cellwalker/guide/)
+**[Read the sample comic](https://skylerburger.github.io/panelwalker/viewer/?sample)** · [Open the viewer](https://skylerburger.github.io/panelwalker/viewer/) · [Open the editor](https://skylerburger.github.io/panelwalker/editor/) · [User guide](https://skylerburger.github.io/panelwalker/guide/)
 
 ![The viewer moving through a comic page: each cell zooms in, then changes shape into the next one.](site/guided-playback.gif)
 
@@ -20,11 +20,11 @@ You need Node 24 and pnpm.
 
 - `pnpm install`, then `pnpm dev` starts the editor on http://localhost:5173 and the viewer on http://localhost:5174.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm size` are the checks CI runs.
-- `pnpm build:site` builds the [hosted site](https://skylerburger.github.io/cellwalker/) into `dist/site`: the landing page and the [user guide](site/guide) from `site/`, with the two apps beside each other below it. `pnpm preview:site` serves it on http://localhost:4180/cellwalker/. CI publishes it from `main`.
+- `pnpm build:site` builds the [hosted site](https://skylerburger.github.io/panelwalker/) into `dist/site`: the landing page and the [user guide](site/guide) from `site/`, with the two apps beside each other below it. `pnpm preview:site` serves it on http://localhost:4180/panelwalker/. CI publishes it from `main`.
 
 ## Sample comics
 
-The viewer's sample is "The Fable of Daedalus & Icarus" from Power Comics no. 1 (1945), believed to be in the public domain in the United States. See [its credits](apps/viewer/public/sample-credits.txt). cellwalker's license does not cover it.
+The viewer's sample is "The Fable of Daedalus & Icarus" from Power Comics no. 1 (1945), believed to be in the public domain in the United States. See [its credits](apps/viewer/public/sample-credits.txt). panelwalker's license does not cover it.
 
 For testing, `pnpm samples` writes four generated comics to `/samples/` at the repo root (git-ignored; running it again overwrites them):
 
@@ -37,8 +37,8 @@ For testing, `pnpm samples` writes four generated comics to `/samples/` at the r
 
 Copyright (C) 2026 Skyler Burger.
 
-cellwalker's code is licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you pass on a changed version, or let people use one over a network, you have to offer them its source under the same license.
+panelwalker's code is licensed under the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). You can use, change and share it. If you pass on a changed version, or let people use one over a network, you have to offer them its source under the same license.
 
-**The file format is free for everyone.** Any app can read and write `walkthrough.json`, including closed-source and paid ones, without asking and without credit. The [format specification](docs/walkthrough-format.md) and its [JSON Schema](packages/format/schema/walkthrough-0.1.schema.json) are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). cellwalker claims no rights in the walkthroughs you make.
+**The file format is free for everyone.** Any app can read and write `walkthrough.json`, including closed-source and paid ones, without asking and without credit. The [format specification](docs/walkthrough-format.md) and its [JSON Schema](packages/format/schema/walkthrough-0.1.schema.json) are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). panelwalker claims no rights in the walkthroughs you make.
 
 The sample comic is not covered by either license. See [its credits](apps/viewer/public/sample-credits.txt).

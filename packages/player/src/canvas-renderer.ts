@@ -1,4 +1,4 @@
-import type { Viewport } from "@cellwalker/geometry";
+import type { Viewport } from "@panelwalker/geometry";
 import type { PlaybackView } from "./steps.js";
 import type { ImageLookup, Renderer } from "./renderer.js";
 import type { Frame } from "./transition.js";

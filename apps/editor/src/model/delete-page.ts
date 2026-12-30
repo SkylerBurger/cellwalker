@@ -1,5 +1,5 @@
-import type { PageSize } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+import type { PageSize } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
 import type { BlankPage } from "./blank-pages.js";
 import type { EditResult } from "./types.js";
 
