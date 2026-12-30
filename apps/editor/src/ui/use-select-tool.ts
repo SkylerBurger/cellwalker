@@ -36,6 +36,8 @@ export interface SelectPreview {
   shape: Shape;
   /** The dragged vertex, or null. */
   vertex: number | null;
+  /** The pointer, screen px. */
+  pointer: Point;
 }
 
 export interface SelectTool {
@@ -94,6 +96,7 @@ const previewOf = (g: Gesture): SelectPreview => ({
   cell: g.cell,
   shape: g.shape,
   vertex: g.drag.kind === "vertex" ? g.drag.index : null,
+  pointer: g.screen,
 });
 
 /** What a press landed on, from the DOM: a handle, a cell, or nothing. */

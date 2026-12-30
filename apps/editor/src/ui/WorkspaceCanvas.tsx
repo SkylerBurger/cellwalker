@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import type { Walkthrough } from "@cellwalker/format";
+import type { PolygonShape, Walkthrough } from "@cellwalker/format";
 import type { Camera, Point, Viewport } from "@cellwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
 import {
@@ -29,8 +29,11 @@ import {
   type FitKey,
 } from "../canvas/fit.js";
 import { buildScene, imageWindow } from "../canvas/scene.js";
+import { lensAt } from "../canvas/lens.js";
+import { CLOSE_PX, rubberBand } from "../canvas/polygon-draft.js";
 import { addSpot } from "../canvas/select-gesture.js";
-import { polygonBackspaceAction } from "../canvas/tools.js";
+import { clampPoint } from "../canvas/shape-edit.js";
+import { polygonBackspaceAction, viewUnits } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { addPageHint } from "../state/view-text.js";
 import { useEditor } from "../state/app-store.js";
@@ -43,8 +46,9 @@ import { modalIsOpen } from "./modal-state.js";
 import { listenForSpace } from "./space-key.js";
 import { CanvasContent } from "./CanvasContent.js";
 import { CellBadges } from "./CellBadges.js";
-import { ToolOverlay } from "./ToolOverlay.js";
+import { DraggedOutline, PolygonDraft, ToolOverlay } from "./ToolOverlay.js";
 import { ToolRail } from "./ToolRail.js";
+import { VertexLens } from "./VertexLens.js";
 import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -141,6 +145,8 @@ function CanvasStage({
   const lastFitKey = useRef<FitKey | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [panning, setPanning] = useState(false);
+  /** The pointer over the canvas, screen px, while the polygon tool is on. */
+  const [hover, setHover] = useState<Point | null>(null);
   /**
    * The focus outline is hidden from the first click in the canvas until Tab
    * brings the focus back to it. `:focus-visible` can't tell: it also matches
@@ -341,9 +347,44 @@ function CanvasStage({
 
   const polygon = tools.polygon && {
     points: tools.polygon.points,
-    hover: screenToView(camera, viewport, tools.polygon.pointer),
-    lock: tools.polygon.lock,
+    band: rubberBand(
+      tools.polygon.points,
+      screenToView(camera, viewport, tools.polygon.pointer),
+      sceneWidth,
+      viewUnits(CLOSE_PX, camera.zoom),
+      viewUnits(1, camera.zoom),
+      tools.polygon.lock,
+    ),
   };
+
+  // The vertex being placed or moved: the pointer, and where it will land.
+  const dragged = tools.preview;
+  const aim = (): { pointer: Point; landing: Point } | null => {
+    if (panning || spaceDown) return null;
+    if (dragged) {
+      const landing =
+        dragged.vertex !== null &&
+        (dragged.shape as PolygonShape).points[dragged.vertex];
+      return landing ? { pointer: dragged.pointer, landing } : null;
+    }
+    if (tool !== "polygon" || !hover) return null;
+    if (polygon && tools.polygon) {
+      const { pointer } = tools.polygon;
+      return polygon.band && { pointer, landing: polygon.band.to };
+    }
+    const at = screenToView(camera, viewport, hover);
+    return { pointer: hover, landing: clampPoint(at, sceneWidth) };
+  };
+  const aimed = aim();
+  const lens =
+    aimed && limits
+      ? lensAt({
+          ...aimed,
+          viewport,
+          zoom: camera.zoom,
+          maxZoom: limits.max,
+        })
+      : null;
 
   // Dragging with the space bar or the middle button pans.
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -365,6 +406,9 @@ function CanvasStage({
     setPanning(true);
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    setHover(
+      tool === "polygon" ? screenPoint(event.clientX, event.clientY) : null,
+    );
     const d = drag.current;
     if (!d) return tools.onPointerMove(event);
     if (d.id !== event.pointerId) return;
@@ -462,7 +506,10 @@ function CanvasStage({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onLostPointerCapture={onPointerCancel}
-          onPointerLeave={tools.onPointerLeave}
+          onPointerLeave={() => {
+            setHover(null);
+            tools.onPointerLeave();
+          }}
           onMouseDown={(e) => {
             // No middle-click autoscroll.
             if (e.button === 1) e.preventDefault();
@@ -508,6 +555,23 @@ function CanvasStage({
             </g>
           </svg>
         </div>
+        {lens && scene && (
+          <VertexLens lens={lens}>
+            <CanvasContent
+              scene={scene}
+              states={states}
+              shapes={shapes}
+              selectedCell={selectedCell}
+              hiddenCell={dragged?.cell ?? null}
+            />
+            {dragged && (
+              <DraggedOutline shape={dragged.shape} viewWidth={sceneWidth} />
+            )}
+            {polygon && (
+              <PolygonDraft draft={polygon} zoom={lens.camera.zoom} />
+            )}
+          </VertexLens>
+        )}
       </div>
     </div>
   );
