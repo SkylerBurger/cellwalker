@@ -91,6 +91,11 @@ export interface PlayerOptions {
   easing?: Easing;
   /** Camera padding, as in `MotionOptions`. */
   padding?: number;
+  /**
+   * Multiplies the `transitionMs` of every step; see `Player.durationScale`.
+   * Default 1.
+   */
+  durationScale?: number;
   /** Views to keep decoded on each side, as in `PlanPagesOptions`. */
   neighbours?: number;
   /** Cap on the pixels of one decoded page, as in `PlanPagesOptions`. */
@@ -150,6 +155,12 @@ export class Player {
   private readonly clock: Clock;
   private readonly onEvent: ((event: PlayerEvent) => void) | undefined;
   private motionOptions: MotionOptions;
+  /**
+   * Multiplies the `transitionMs` of every step, from the next move on. 0 cuts
+   * every move between steps, and an `enterFrom` that has not started. The
+   * durations given to `exitTo` and `resetZoom` are used as they are.
+   */
+  durationScale: number;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
   /** Pages whose real size has not arrived. */
@@ -228,6 +239,7 @@ export class Player {
     const entry = options.enterFrom;
     this.enterFrom = entry && entry.durationMs > 0 ? entry : null;
     this.motionOptions = { easing: options.easing, padding: options.padding };
+    this.durationScale = options.durationScale ?? 1;
     this.planOptions = {
       neighbours: options.neighbours,
       maxPixels: options.maxPixels,
@@ -881,7 +893,9 @@ export class Player {
       const transition = startTransition(from, step, viewport, {
         ...this.motionOptions,
         fromCamera,
-        durationMs: entry?.durationMs,
+        durationMs:
+          this.durationScale &&
+          (entry?.durationMs ?? step.transitionMs * this.durationScale),
       });
       this.dropZoom();
       if (isDone(transition, 0)) {

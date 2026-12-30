@@ -997,6 +997,43 @@ describe("transitionMs 0", () => {
   });
 });
 
+describe("durationScale", () => {
+  /** How long the move to the next step takes, to 10 ms. */
+  function timeNext(h: Harness): number {
+    h.player.next();
+    let ms = 0;
+    for (; h.scheduled.size > 0 && ms < 5000; ms += 10) h.advance(10);
+    return ms;
+  }
+
+  it("scales the walkthrough's own time, from the next move", async () => {
+    const h = harness({ auto: true, transitionMs: 600 });
+    await start(h);
+    await flush();
+    expect(timeNext(h)).toBe(600);
+    h.player.durationScale = 0.5;
+    expect(timeNext(h)).toBe(300);
+    await flush();
+    h.player.next();
+    h.advance(100);
+    h.player.durationScale = 2;
+    h.advance(200);
+    expect(h.scheduled.size).toBe(0);
+  });
+
+  it("cuts at 0, and leaves an authored cut alone", async () => {
+    const still = harness({ auto: true, durationScale: 0 });
+    await start(still);
+    await flush();
+    expect(timeNext(still)).toBe(0);
+    expect(still.player.index).toBe(1);
+    const cut = harness({ auto: true, transitionMs: 0, durationScale: 2 });
+    await start(cut);
+    await flush();
+    expect(timeNext(cut)).toBe(0);
+  });
+});
+
 describe("a walkthrough with no playable steps", () => {
   it("makes every method a no-op", async () => {
     const h = harness({

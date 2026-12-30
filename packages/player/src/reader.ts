@@ -134,10 +134,23 @@ export interface ReaderOptions extends Pick<
    * How long a switch between guided and page mode animates, in ms: the camera
    * moves between the step and the full page, instead of cutting. Default:
    * 400. 0 cuts at once. A value that is negative or not finite counts as 0.
-   * Can be changed later with `Reader.modeSwitchMs`; the host would pass 0
-   * for a reader who prefers reduced motion.
+   * Can be changed later with `Reader.modeSwitchMs`. To turn off all motion,
+   * for a reader who prefers it reduced, use `animate`.
    */
   modeSwitchMs?: number;
+  /**
+   * Whether anything moves. With `false` every move between steps or pages,
+   * mode switch and zoom reset is a cut, whatever `speed` and `modeSwitchMs`
+   * say. Default: `true`. Can be changed later with `Reader.animate`.
+   */
+  animate?: boolean;
+  /**
+   * How fast guided mode moves between steps, as a multiple of the
+   * walkthrough's own pace: 2 takes half the time. Page turns and mode
+   * switches keep theirs. Default: 1. Can be changed later with
+   * `Reader.speed`.
+   */
+  speed?: number;
 }
 
 /** The default of `ReaderOptions.modeSwitchMs`. */
@@ -169,6 +182,11 @@ interface Switching {
    * size, to land on instead of the step's page. Null if none was.
    */
   page: number | null;
+}
+
+function checkSpeed(speed: number): number {
+  if (speed > 0 && speed < Infinity) return speed;
+  throw new RangeError("speed must be positive and finite");
 }
 
 function switchMs(value: number): number {
@@ -286,6 +304,8 @@ export class Reader {
   private readonly decodeWhole: (blob: Blob) => Promise<MeasuredImage>;
   private readonly measureAtLoad: boolean;
   private modeSwitchMsValue: number;
+  private animateValue: boolean;
+  private speedValue: number;
   /** Set while the guided player animates away to the page. */
   private exiting: Exit | null = null;
   /** One renderer for all players, so a switch can keep the picture. */
@@ -316,12 +336,16 @@ export class Reader {
       decodeWhole,
       measureAtLoad,
       modeSwitchMs,
+      animate,
+      speed,
       ...playerOptions
     } = options;
     this.onEvent = onEvent;
     this.decodeWhole = decodeWhole ?? ((blob) => createImageBitmap(blob));
     this.measureAtLoad = measureAtLoad ?? true;
     this.modeSwitchMsValue = switchMs(modeSwitchMs ?? DEFAULT_MODE_SWITCH_MS);
+    this.animateValue = animate ?? true;
+    this.speedValue = checkSpeed(speed ?? 1);
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
@@ -337,6 +361,45 @@ export class Reader {
 
   set modeSwitchMs(value: number) {
     this.modeSwitchMsValue = switchMs(value);
+  }
+
+  /** Whether anything moves; see `ReaderOptions`. Applies from the next move. */
+  get animate(): boolean {
+    return this.animateValue;
+  }
+
+  set animate(value: boolean) {
+    this.animateValue = value;
+    this.applyPace();
+  }
+
+  /**
+   * How fast guided mode moves between steps; see `ReaderOptions`. Applies
+   * from the next move.
+   * @throws RangeError if it is not positive and finite.
+   */
+  get speed(): number {
+    return this.speedValue;
+  }
+
+  set speed(value: number) {
+    this.speedValue = checkSpeed(value);
+    this.applyPace();
+  }
+
+  /** What to multiply the player's step durations by in `mode`. */
+  private pace(mode: ReaderMode | null): number {
+    if (!this.animateValue) return 0;
+    return mode === "guided" ? 1 / this.speedValue : 1;
+  }
+
+  private applyPace(): void {
+    if (this.player) this.player.durationScale = this.pace(this.modeValue);
+  }
+
+  /** How long a mode switch or zoom reset takes now. */
+  private get switchDuration(): number {
+    return this.animateValue ? this.modeSwitchMsValue : 0;
   }
 
   /**
@@ -539,7 +602,7 @@ export class Reader {
     if (!action) return false;
     const { open } = this;
     if (action.type === "unzoom") {
-      this.player!.resetZoom(this.modeSwitchMsValue);
+      this.player!.resetZoom(this.switchDuration);
     } else if (action.type === "page") {
       this.report(this.setMode("page"));
     } else {
@@ -1005,7 +1068,7 @@ export class Reader {
     live: () => boolean,
   ): Promise<Exit | null | false> {
     const { player } = this;
-    const ms = this.modeSwitchMsValue;
+    const ms = this.switchDuration;
     // The view on screen: `place` may be a target still loading in another
     // view, which cannot be drawn yet.
     const view =
@@ -1066,7 +1129,7 @@ export class Reader {
   private enterGuided(open: OpenBook, step: number, out: Delivery): void {
     // From page mode, the camera starts on the page shown and moves to the
     // step; the page is a full-page step of the guided view it is in.
-    const ms = this.modeSwitchMsValue;
+    const ms = this.switchDuration;
     const file = this.modeValue === "page" ? open.files[this.place] : undefined;
     const view = open.steps[step]?.view;
     const slice =
@@ -1188,6 +1251,7 @@ export class Reader {
         );
     const player: Player = new Player({
       ...this.playerOptions,
+      durationScale: this.pace(mode),
       renderer: this.renderer,
       walkthrough,
       source: { readPage: (path) => open.source.readPage(path) },
