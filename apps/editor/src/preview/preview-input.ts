@@ -2,8 +2,8 @@
 // in for the player's `attachInput`, so nothing here steps, taps or switches
 // modes; it only moves the camera, with the main canvas's controls.
 
-import type { Point, Viewport } from "@cellwalker/geometry";
-import { exceedsTapSlop, isZoomed } from "@cellwalker/player";
+import type { Point, Viewport } from "@panelwalker/geometry";
+import { exceedsTapSlop, isZoomed } from "@panelwalker/player";
 import { normalizeWheel, wheelZoomFactor } from "../canvas/camera.js";
 
 /** The wheel has been still this long (ms): the camera is settled. */

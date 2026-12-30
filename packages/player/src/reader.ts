@@ -3,8 +3,8 @@ import type {
   ParseResult,
   ReadingDirection,
   Walkthrough,
-} from "@cellwalker/format";
-import { pointInPolygon, type Camera, type Point } from "@cellwalker/geometry";
+} from "@panelwalker/format";
+import { pointInPolygon, type Camera, type Point } from "@panelwalker/geometry";
 import { CanvasRenderer } from "./canvas-renderer.js";
 import { HoldingRenderer } from "./holding-renderer.js";
 import {

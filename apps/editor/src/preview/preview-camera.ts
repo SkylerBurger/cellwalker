@@ -8,12 +8,12 @@ import {
   type Camera,
   type Point,
   type Viewport,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 import {
   DEFAULT_PADDING,
   MAX_ZOOM_FACTOR,
   type ViewTransform,
-} from "@cellwalker/player";
+} from "@panelwalker/player";
 import {
   constrainCamera,
   MAX_ZOOM_RATIO,

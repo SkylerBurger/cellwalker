@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Cell, Walkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Cell, Walkthrough } from "@panelwalker/format";
 import { buildSteps, startTransition } from "./index.js";
 
 const rect = { type: "rect", x: 0.1, y: 0.2, w: 0.3, h: 0.4 };

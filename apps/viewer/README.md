@@ -1,4 +1,4 @@
-# @cellwalker/viewer
+# @panelwalker/viewer
 
 The cellwalker viewer: a small, installable web app that opens a CBZ and plays its walkthrough cell by cell. It is plain TypeScript (no UI framework) around the shared player. See [docs/PLAN.md](../../docs/PLAN.md) for the plan and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
@@ -8,9 +8,9 @@ The cellwalker viewer: a small, installable web app that opens a CBZ and plays i
 
 From the repo root:
 
-- `pnpm --filter @cellwalker/viewer dev` starts the dev server on port 5174 (`strictPort`, so it fails instead of moving to another port).
-- `pnpm --filter @cellwalker/viewer build` type-checks and builds to `dist/`.
-- `pnpm --filter @cellwalker/viewer preview` serves the build on port 4173.
+- `pnpm --filter @panelwalker/viewer dev` starts the dev server on port 5174 (`strictPort`, so it fails instead of moving to another port).
+- `pnpm --filter @panelwalker/viewer build` type-checks and builds to `dist/`.
+- `pnpm --filter @panelwalker/viewer preview` serves the build on port 4173.
 
 The service worker is disabled in dev. To test offline and install behavior, build and then use the preview server.
 
@@ -63,7 +63,7 @@ The viewer is a PWA (vite-plugin-pwa, `generateSW`, `autoUpdate`). After the fir
 The app icons come from `public/icon.svg`. The editor has its own icon, in `apps/editor/public/icon.svg`. To regenerate the PNGs after changing it:
 
 ```
-pnpm --filter @cellwalker/viewer pwa-assets
+pnpm --filter @panelwalker/viewer pwa-assets
 ```
 
 The toolbar icons are [Lucide](https://lucide.dev) SVGs, copied into `index.html` to keep the bundle small. The chosen icons are listed in [the UI spike](../../docs/editor-ui-spike.md#icon-shopping-list).

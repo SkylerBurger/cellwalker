@@ -1,5 +1,5 @@
-import { CbzError, openWritableCbz, type WritableCbz } from "@cellwalker/cbz";
-import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
+import { CbzError, openWritableCbz, type WritableCbz } from "@panelwalker/cbz";
+import { FORMAT_ID, FORMAT_VERSION } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { loadBook, type DecodeSize } from "./load-book.js";
 import { describeLoadError } from "./messages.js";

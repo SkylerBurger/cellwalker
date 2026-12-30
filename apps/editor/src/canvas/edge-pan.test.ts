@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Point } from "@cellwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 import {
   EDGE_PAN_HELD_MS,
   EDGE_PAN_HELD_SPEED,

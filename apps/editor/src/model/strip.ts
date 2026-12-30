@@ -1,5 +1,5 @@
-import type { PageSize } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+import type { PageSize } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
 import { layoutKind, type LayoutKind } from "./layout.js";
 import { effectiveDirection } from "./remap.js";
 import { viewNumber } from "./view-identity.js";

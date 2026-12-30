@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Point } from "@cellwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 import { LENS_GAP_PX, LENS_PX, lensAt, type LensInput } from "./lens.js";
 
 const viewport = { width: 800, height: 600 };

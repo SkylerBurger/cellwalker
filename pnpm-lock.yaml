@@ -221,16 +221,16 @@ importers:
 
   apps/editor:
     dependencies:
-      '@cellwalker/cbz':
+      '@panelwalker/cbz':
         specifier: workspace:*
         version: link:../../packages/cbz
-      '@cellwalker/format':
+      '@panelwalker/format':
         specifier: workspace:*
         version: link:../../packages/format
-      '@cellwalker/geometry':
+      '@panelwalker/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
-      '@cellwalker/player':
+      '@panelwalker/player':
         specifier: workspace:*
         version: link:../../packages/player
       '@dnd-kit/react':
@@ -283,16 +283,16 @@ importers:
 
   apps/viewer:
     dependencies:
-      '@cellwalker/cbz':
+      '@panelwalker/cbz':
         specifier: workspace:*
         version: link:../../packages/cbz
-      '@cellwalker/format':
+      '@panelwalker/format':
         specifier: workspace:*
         version: link:../../packages/format
-      '@cellwalker/geometry':
+      '@panelwalker/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
-      '@cellwalker/player':
+      '@panelwalker/player':
         specifier: workspace:*
         version: link:../../packages/player
     devDependencies:
@@ -305,7 +305,7 @@ importers:
 
   packages/cbz:
     dependencies:
-      '@cellwalker/format':
+      '@panelwalker/format':
         specifier: workspace:*
         version: link:../format
       '@zip.js/zip.js':
@@ -327,16 +327,16 @@ importers:
 
   packages/geometry:
     dependencies:
-      '@cellwalker/format':
+      '@panelwalker/format':
         specifier: workspace:*
         version: link:../format
 
   packages/player:
     dependencies:
-      '@cellwalker/format':
+      '@panelwalker/format':
         specifier: workspace:*
         version: link:../format
-      '@cellwalker/geometry':
+      '@panelwalker/geometry':
         specifier: workspace:*
         version: link:../geometry
 

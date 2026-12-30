@@ -5,14 +5,14 @@ import {
   type WritableCbz,
   type CbzPage,
   type PageSize,
-} from "@cellwalker/cbz";
+} from "@panelwalker/cbz";
 import {
   parseWalkthrough,
   type Issue,
   type ParseResult,
   type Page,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { createWalkthrough } from "../model/index.js";
 import {
   BookLoadError,

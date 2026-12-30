@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
 import { lockCorner, type CornerLock } from "./axis-lock.js";
 import {
   addSpot,

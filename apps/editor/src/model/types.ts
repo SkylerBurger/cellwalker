@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 
 /**
  * Result of an edit. `removedCells` is how many cells the edit deletes, and

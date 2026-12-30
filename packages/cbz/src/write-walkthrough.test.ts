@@ -5,7 +5,7 @@ import {
   ZipReader,
   type FileEntry,
 } from "@zip.js/zip.js";
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import {
   openWritableCbz,
   type WriteWalkthroughOptions,

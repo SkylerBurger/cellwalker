@@ -1,14 +1,14 @@
 // Pure geometry for drawing and editing shapes in view space: x in [0, W],
 // y in [0, 1]. Used by the editor's drawing tools; no UI or store state.
 
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
 import {
   isSimplePolygon,
   polygonArea,
   polygonBounds,
   shapeBounds,
   type Point,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 
 export type RectHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 

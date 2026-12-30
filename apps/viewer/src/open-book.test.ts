@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CbzError } from "@cellwalker/cbz";
+import { CbzError } from "@panelwalker/cbz";
 import { createBookOpener, type OpenableBook } from "./open-book.js";
 
 function fakeBook() {

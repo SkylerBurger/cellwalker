@@ -1,4 +1,4 @@
-import type { Clock } from "@cellwalker/player";
+import type { Clock } from "@panelwalker/player";
 import { FrameRecorder } from "./frame-stats.js";
 
 /** The animation frame functions the monitor wraps; the browser's by default. */

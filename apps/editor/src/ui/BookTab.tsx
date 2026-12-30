@@ -1,4 +1,4 @@
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 import { LayoutArrowRight, WandSparkles } from "lucide-react";
 import { useId, useRef } from "react";
 import { useEditor } from "../state/app-store.js";

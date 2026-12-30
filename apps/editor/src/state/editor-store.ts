@@ -3,13 +3,13 @@ import {
   renamePages,
   type PageSize,
   type WritableCbz,
-} from "@cellwalker/cbz";
+} from "@panelwalker/cbz";
 import {
   serializeWalkthrough,
   type PolygonShape,
   type Shape,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { createAutosave, type Autosave } from "../autosave/autosave.js";
 import type { Draft, DraftStore } from "../autosave/draft-store.js";

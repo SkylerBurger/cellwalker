@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Point } from "@cellwalker/geometry";
-import { layoutView, type PageSize } from "@cellwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
+import { layoutView, type PageSize } from "@panelwalker/geometry";
 import {
   CanvasRenderer,
   type Frame,

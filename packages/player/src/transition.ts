@@ -5,7 +5,7 @@ import {
   type Camera,
   type Point,
   type Viewport,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 import { formatHexColor, mixColors, parseHexColor, type Rgb } from "./color.js";
 import { easeInOutCubic, type Easing } from "./easing.js";
 import type { PlaybackView, Step } from "./steps.js";

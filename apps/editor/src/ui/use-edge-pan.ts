@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { Point, Viewport } from "@cellwalker/geometry";
+import type { Point, Viewport } from "@panelwalker/geometry";
 import { createEdgePanLoop } from "./edge-pan-loop.js";
 
 /** A tool's drag or drawing that pans the canvas at its edge. */

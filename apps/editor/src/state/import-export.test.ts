@@ -1,4 +1,4 @@
-import { FORMAT_ID, FORMAT_VERSION } from "@cellwalker/format";
+import { FORMAT_ID, FORMAT_VERSION } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { loadBook, walkthroughFromJson } from "../book/load-book.js";
 import { makeZip, pngHeader } from "../book/test-cbz.js";

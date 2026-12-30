@@ -5,8 +5,8 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import type { RectShape } from "@cellwalker/format";
-import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { RectShape } from "@panelwalker/format";
+import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 import {
   lockCorner,
   lockedCorner,

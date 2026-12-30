@@ -1,5 +1,5 @@
-import type { WritableCbz } from "@cellwalker/cbz";
-import type { RectShape } from "@cellwalker/format";
+import type { WritableCbz } from "@panelwalker/cbz";
+import type { RectShape } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { updateCellShape } from "../model/index.js";
 import { makeDoc, rect, square, view } from "../model/test-helpers.js";

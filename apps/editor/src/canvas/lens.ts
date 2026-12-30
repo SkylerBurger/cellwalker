@@ -7,7 +7,7 @@ import {
   type Camera,
   type Point,
   type Viewport,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 import { MAX_ZOOM_RATIO } from "./camera.js";
 
 /** The lens's diameter, screen px. */

@@ -1,4 +1,4 @@
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 import { classifyGesture, exceedsTapSlop } from "./gesture.js";
 import { wheelZoomFactor } from "./zoom.js";
 import { isZoomed, visibleArea, type ViewportLike } from "./visible-area.js";

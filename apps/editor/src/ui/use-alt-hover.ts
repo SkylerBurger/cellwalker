@@ -6,7 +6,7 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import type { Point } from "@cellwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 import { gestureIsActive } from "./gesture-state.js";
 
 /** Alt (Option) alone. AltGr reports Ctrl+Alt on Windows, and is for typing. */

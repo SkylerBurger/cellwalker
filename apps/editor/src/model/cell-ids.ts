@@ -1,4 +1,4 @@
-import type { Cell, Walkthrough } from "@cellwalker/format";
+import type { Cell, Walkthrough } from "@panelwalker/format";
 
 // Cell ids are optional in the format; the editor fills them so list rows have
 // a stable identity (for drag-to-reorder). Format: "c-" + 8 base36 characters.

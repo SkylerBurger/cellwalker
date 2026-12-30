@@ -1,10 +1,10 @@
-import { CbzError, openCbz } from "@cellwalker/cbz";
+import { CbzError, openCbz } from "@panelwalker/cbz";
 import {
   Reader,
   attachInput,
   createFullscreen,
   type ReaderEvent,
-} from "@cellwalker/player";
+} from "@panelwalker/player";
 import { COVER_SLIDE_MS, createCover, type CoverSlide } from "./cover.js";
 import { consumeLaunchParam } from "./launch-param.js";
 import { listenForLaunches } from "./launch-queue.js";

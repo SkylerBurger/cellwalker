@@ -5,14 +5,14 @@ import type {
   ShowFullPage,
   View,
   Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import {
   layoutView,
   rectToPolygon,
   shapeBounds,
   type Point,
   type ViewLayout,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 
 // Spec defaults (docs/walkthrough-format.md, section 8).
 const DEFAULT_BACKGROUND = "#000000";

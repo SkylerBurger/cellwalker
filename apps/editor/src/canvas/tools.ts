@@ -1,7 +1,7 @@
 // Pure helpers for the canvas drawing tools. No React, no store.
 
-import type { RectShape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
+import type { RectShape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import type { Tool } from "../state/editor-store.js";
 import { rectFromDrag } from "./shape-edit.js";
 

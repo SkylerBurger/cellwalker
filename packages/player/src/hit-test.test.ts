@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Walkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import { buildSteps } from "./index.js";
 import { cellAt } from "./hit-test.js";
 

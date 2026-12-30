@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
 import { buildSteps, planPages, type Step } from "./index.js";
 
 const rect = (w: number, h: number) => ({

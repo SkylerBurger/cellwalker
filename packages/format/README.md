@@ -1,4 +1,4 @@
-# @cellwalker/format
+# @panelwalker/format
 
 Types, validation, lenient parsing and stable serialization for
 `walkthrough.json`, following the spec in
@@ -8,7 +8,7 @@ The spec and `schema/` are under CC0 1.0, free for any use. The code in this
 package is under AGPL-3.0-only, like the rest of cellwalker.
 
 ```ts
-import { FORMAT_VERSION, FORMAT_ID } from "@cellwalker/format";
+import { FORMAT_VERSION, FORMAT_ID } from "@panelwalker/format";
 
 FORMAT_VERSION; // "0.1"
 FORMAT_ID; // "cellwalker-walkthrough"
@@ -20,7 +20,7 @@ FORMAT_ID; // "cellwalker-walkthrough"
 and never throws. The input is not modified.
 
 ```ts
-import { parseWalkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
 
 const result = parseWalkthrough(text);
 if (!result.ok) {
@@ -81,7 +81,7 @@ Unknown fields and `x-` fields are kept at every level (spec §10).
 ## Serializing
 
 ```ts
-import { serializeWalkthrough } from "@cellwalker/format";
+import { serializeWalkthrough } from "@panelwalker/format";
 
 const text = serializeWalkthrough(walkthrough);
 ```
@@ -147,7 +147,7 @@ chainable methods such as `.optional()`: use `z.optional(schema)` and
 messages globally (`z.config`); without them every issue reads "Invalid input".
 
 `FORMAT_ID` and `FORMAT_VERSION` are also exported from
-`@cellwalker/format/constants`, which does not load the schemas.
+`@panelwalker/format/constants`, which does not load the schemas.
 
 `WalkthroughSchema` checks structure only, which is what the parser guarantees.
 `WritableWalkthroughSchema` adds the write-side rules listed under Serializing;
@@ -159,7 +159,7 @@ use it to check a document before saving.
 2020-12, `$id` `urn:cellwalker:walkthrough:0.1`). It is exported as:
 
 ```ts
-import schema from "@cellwalker/format/schema.json" with { type: "json" };
+import schema from "@panelwalker/format/schema.json" with { type: "json" };
 ```
 
 It is **strict and structural only**. It does not check:
@@ -182,7 +182,7 @@ pnpm typecheck
 pnpm build             # tsc -p tsconfig.build.json
 ```
 
-Run these inside `packages/format`, or use `pnpm --filter @cellwalker/format`
+Run these inside `packages/format`, or use `pnpm --filter @panelwalker/format`
 from the repo root (where `pnpm generate:schema` also works as an alias).
 After a change to `schema.ts` the drift test fails until the schema file is
 regenerated and committed.

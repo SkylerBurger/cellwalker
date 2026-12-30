@@ -3,7 +3,7 @@ import {
   FORMAT_VERSION,
   type Page,
   type Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import type { EditResult } from "./types.js";
 
 /** A new walkthrough with one empty single-page view per page, in order. */

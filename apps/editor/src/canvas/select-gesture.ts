@@ -1,7 +1,7 @@
 // Pure helpers for the select tool's drag gestures. No React, no store.
 
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import { lockedCorner, type CornerLock } from "./axis-lock.js";
 import {
   moveShape,

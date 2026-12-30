@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ReaderEvent, ReaderFallback } from "@cellwalker/player";
+import type { ReaderEvent, ReaderFallback } from "@panelwalker/player";
 import {
   describeFallback,
   describeLoaded,

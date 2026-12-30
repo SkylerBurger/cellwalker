@@ -1,4 +1,4 @@
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 import type { Point } from "./shapes.js";
 
 /** Pixel size of a page image. */

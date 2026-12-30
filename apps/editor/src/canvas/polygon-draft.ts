@@ -1,8 +1,8 @@
 // Pure rules for drawing a polygon one click at a time, in view space. No UI
 // or store state.
 
-import type { PolygonShape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
+import type { PolygonShape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
 import { alignTo, type LineLock } from "./axis-lock.js";
 import { canAddPoint, canClose, clampPoint } from "./shape-edit.js";
 

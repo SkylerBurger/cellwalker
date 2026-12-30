@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import type { LoadedBook } from "./load-book.js";
 
 type Book = Pick<LoadedBook, "cbz" | "pages">;

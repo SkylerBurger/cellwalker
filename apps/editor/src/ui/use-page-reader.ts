@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Cbz } from "@cellwalker/cbz";
+import type { Cbz } from "@panelwalker/cbz";
 import { pageReader, type PageReader } from "../book/page-source.js";
 import { editorStore } from "../state/app-store.js";
 

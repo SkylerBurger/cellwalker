@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 
 /** A copy of `value` without its `transitionMs`. */
 function withoutTransition<T extends { transitionMs?: number }>(value: T): T {

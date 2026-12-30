@@ -1,6 +1,6 @@
 // The tap-zone layouts a reader can choose, and how to draw them. Pure: no DOM.
-import type { ReadingDirection } from "@cellwalker/format";
-import type { TapZone } from "@cellwalker/player";
+import type { ReadingDirection } from "@panelwalker/format";
+import type { TapZone } from "@panelwalker/player";
 
 /** Menu sizes on offer, in percent. The least is still easy to hit on a phone. */
 export const MIN_MENU_SIZE = 15;

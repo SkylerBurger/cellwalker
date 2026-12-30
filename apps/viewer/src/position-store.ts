@@ -1,4 +1,4 @@
-import type { ReaderMode } from "@cellwalker/player";
+import type { ReaderMode } from "@panelwalker/player";
 
 export interface SavedPosition {
   mode: ReaderMode;

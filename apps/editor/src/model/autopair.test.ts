@@ -1,4 +1,4 @@
-import type { Cell, Walkthrough } from "@cellwalker/format";
+import type { Cell, Walkthrough } from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import { autoPair } from "./edits.js";
 import {

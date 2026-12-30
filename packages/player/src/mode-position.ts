@@ -3,7 +3,7 @@ import {
   rectToPolygon,
   viewToPage,
   type Camera,
-} from "@cellwalker/geometry";
+} from "@panelwalker/geometry";
 import type { PlaybackView, Step } from "./steps.js";
 
 // Spec defaults (docs/walkthrough-format.md, section 8), as page mode gets

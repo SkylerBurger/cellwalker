@@ -1,5 +1,5 @@
 {
-  "name": "cellwalker",
+  "name": "panelwalker",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -9,14 +9,14 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "build:site": "pnpm --filter @cellwalker/viewer --filter @cellwalker/editor build:site && cp -R site/. dist/site/",
-    "preview:site": "pnpm --filter @cellwalker/viewer exec vite preview --base /cellwalker/ --outDir ../../dist/site --port 4180 --strictPort",
+    "build:site": "pnpm --filter @panelwalker/viewer --filter @panelwalker/editor build:site && cp -R site/. dist/site/",
+    "preview:site": "pnpm --filter @panelwalker/viewer exec vite preview --base /cellwalker/ --outDir ../../dist/site --port 4180 --strictPort",
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
-    "size": "pnpm --filter @cellwalker/viewer size",
-    "generate:schema": "pnpm --filter @cellwalker/format generate:schema",
+    "size": "pnpm --filter @panelwalker/viewer size",
+    "generate:schema": "pnpm --filter @panelwalker/format generate:schema",
     "dev": "pnpm -r --parallel dev",
     "samples": "node apps/editor/samples/make-samples.mjs"
   },

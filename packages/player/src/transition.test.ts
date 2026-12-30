@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
-import type { Camera, Point } from "@cellwalker/geometry";
+import { parseWalkthrough } from "@panelwalker/format";
+import type { Camera, Point } from "@panelwalker/geometry";
 import {
   buildSteps,
   frameAt,

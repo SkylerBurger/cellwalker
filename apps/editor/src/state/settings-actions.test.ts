@@ -1,5 +1,5 @@
-import type { WritableCbz } from "@cellwalker/cbz";
-import type { Walkthrough } from "@cellwalker/format";
+import type { WritableCbz } from "@panelwalker/cbz";
+import type { Walkthrough } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
 import { makeDoc, square, view } from "../model/test-helpers.js";

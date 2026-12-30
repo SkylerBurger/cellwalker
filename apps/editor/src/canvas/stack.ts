@@ -1,6 +1,6 @@
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
-import { pointInPolygon, polygonBounds } from "@cellwalker/geometry";
-import type { Point } from "@cellwalker/geometry";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
+import { pointInPolygon, polygonBounds } from "@panelwalker/geometry";
+import type { Point } from "@panelwalker/geometry";
 
 /**
  * Indices of the cells whose interior contains `point`, topmost first

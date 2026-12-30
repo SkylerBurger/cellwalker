@@ -1,4 +1,4 @@
-import type { Walkthrough } from "@cellwalker/format";
+import type { Walkthrough } from "@panelwalker/format";
 import type { BlankPage, DeletedPage } from "../model/index.js";
 
 /** Unsaved work for one book. */

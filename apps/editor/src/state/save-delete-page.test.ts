@@ -1,4 +1,4 @@
-import { CbzError, openWritableCbz, type WritableCbz } from "@cellwalker/cbz";
+import { CbzError, openWritableCbz, type WritableCbz } from "@panelwalker/cbz";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import {

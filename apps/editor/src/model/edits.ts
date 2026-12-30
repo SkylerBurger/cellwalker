@@ -3,7 +3,7 @@ import type {
   ReadingDirection,
   View,
   Walkthrough,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import {
   composeView,
   effectiveDirection,

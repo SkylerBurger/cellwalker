@@ -1,4 +1,4 @@
-import type { WritableCbz } from "@cellwalker/cbz";
+import type { WritableCbz } from "@panelwalker/cbz";
 import { describe, expect, it, vi } from "vitest";
 import { makeDoc, narrow, rect, view } from "../model/test-helpers.js";
 import { createEditorStore } from "./editor-store.js";

@@ -1,4 +1,4 @@
-import type { ReaderBook } from "@cellwalker/player";
+import type { ReaderBook } from "@panelwalker/player";
 
 /** How long the cover stays up once shown, before it slides off. */
 export const MIN_COVER_MS = 500;

@@ -1,4 +1,4 @@
-import type { View, Walkthrough } from "@cellwalker/format";
+import type { View, Walkthrough } from "@panelwalker/format";
 
 /** What a view shows: one page, one wide page (a scanned spread), or a pair. */
 export type LayoutKind = "single" | "wide" | "pair";

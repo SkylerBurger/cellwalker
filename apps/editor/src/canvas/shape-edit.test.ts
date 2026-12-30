@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PolygonShape, RectShape, Shape } from "@cellwalker/format";
-import { isSimplePolygon, type Point } from "@cellwalker/geometry";
+import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
+import { isSimplePolygon, type Point } from "@panelwalker/geometry";
 import {
   canAddPoint,
   canClose,

@@ -1,9 +1,9 @@
-import { CbzError } from "@cellwalker/cbz";
+import { CbzError } from "@panelwalker/cbz";
 import {
   FORMAT_ID,
   FORMAT_VERSION,
   WritableWalkthroughSchema,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import { loadBook, type LoadedBook } from "../book/load-book.js";
 import { makeZip, pngHeader } from "../book/test-cbz.js";

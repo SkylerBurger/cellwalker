@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseWalkthrough, type ParseResult } from "@cellwalker/format";
+import { parseWalkthrough, type ParseResult } from "@panelwalker/format";
 import {
   Reader,
   type Clock,

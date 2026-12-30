@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import type { PolygonShape, Walkthrough } from "@cellwalker/format";
-import type { Camera, Point, Viewport } from "@cellwalker/geometry";
+import type { PolygonShape, Walkthrough } from "@panelwalker/format";
+import type { Camera, Point, Viewport } from "@panelwalker/geometry";
 import type { LoadedBook } from "../book/load-book.js";
 import {
   normalizeWheel,

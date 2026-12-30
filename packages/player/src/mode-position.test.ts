@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWalkthrough } from "@cellwalker/format";
+import { parseWalkthrough } from "@panelwalker/format";
 import {
   mapSliceCamera,
   pageLanding,

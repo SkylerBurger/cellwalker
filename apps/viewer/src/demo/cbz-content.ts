@@ -1,4 +1,4 @@
-import { openCbz, CbzError, type Cbz } from "@cellwalker/cbz";
+import { openCbz, CbzError, type Cbz } from "@panelwalker/cbz";
 import type { Content } from "./content.js";
 
 function explain(error: unknown): string {

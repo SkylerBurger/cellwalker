@@ -2,7 +2,7 @@ import {
   FORMAT_ID,
   FORMAT_VERSION,
   WritableWalkthroughSchema,
-} from "@cellwalker/format";
+} from "@panelwalker/format";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadBook, type LoadedBook } from "../src/book/load-book.js";
 import { makeZip } from "../src/book/test-cbz.js";

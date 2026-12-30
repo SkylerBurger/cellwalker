@@ -1,4 +1,4 @@
-import { FORMAT_VERSION } from "@cellwalker/format";
+import { FORMAT_VERSION } from "@panelwalker/format";
 import { describe, expect, it } from "vitest";
 import {
   addPageAsView,

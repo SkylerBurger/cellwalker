@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Shape } from "@cellwalker/format";
-import type { Point } from "@cellwalker/geometry";
-import type { ViewTransform } from "@cellwalker/player";
+import type { Shape } from "@panelwalker/format";
+import type { Point } from "@panelwalker/geometry";
+import type { ViewTransform } from "@panelwalker/player";
 import { MIN_BOX_PX } from "../canvas/tools.js";
 import { makeDoc, rect, square, view } from "../model/test-helpers.js";
 import {

@@ -1,4 +1,4 @@
-import type { ReadingDirection } from "@cellwalker/format";
+import type { ReadingDirection } from "@panelwalker/format";
 
 /** What a tap in a zone does. */
 export type TapAction = "next" | "previous" | "menu";

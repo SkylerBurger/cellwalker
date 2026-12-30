@@ -1,13 +1,13 @@
 import { Redo2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PolygonShape, Walkthrough } from "@cellwalker/format";
-import type { Camera, Viewport } from "@cellwalker/geometry";
+import type { PolygonShape, Walkthrough } from "@panelwalker/format";
+import type { Camera, Viewport } from "@panelwalker/geometry";
 import {
   attachInput,
   CanvasRenderer,
   Reader,
   type ViewTransform,
-} from "@cellwalker/player";
+} from "@panelwalker/player";
 import { addSpot } from "../canvas/select-gesture.js";
 import type { LoadedBook } from "../book/load-book.js";
 import { updateCellShape, type EditResult } from "../model/index.js";

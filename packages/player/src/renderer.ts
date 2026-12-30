@@ -1,4 +1,4 @@
-import type { Viewport } from "@cellwalker/geometry";
+import type { Viewport } from "@panelwalker/geometry";
 import type { Frame } from "./transition.js";
 
 /** Finds the decoded image of a page file; undefined if it is not ready. */

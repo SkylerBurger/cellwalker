@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CbzPage } from "@cellwalker/cbz";
+import type { CbzPage } from "@panelwalker/cbz";
 import { contentFromCbz, type CbzBook } from "./cbz-content.js";
 
 const pages: CbzPage[] = ["a.jpg", "b.jpg"].map((path, index) => ({

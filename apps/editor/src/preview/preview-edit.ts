@@ -12,9 +12,9 @@ import type {
   RectShape,
   Shape,
   Walkthrough,
-} from "@cellwalker/format";
-import type { ViewTransform } from "@cellwalker/player";
-import type { Point } from "@cellwalker/geometry";
+} from "@panelwalker/format";
+import type { ViewTransform } from "@panelwalker/player";
+import type { Point } from "@panelwalker/geometry";
 import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import {
   addSpot,

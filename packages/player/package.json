@@ -1,5 +1,5 @@
 {
-  "name": "@cellwalker/player",
+  "name": "@panelwalker/player",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -19,7 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@cellwalker/format": "workspace:*",
-    "@cellwalker/geometry": "workspace:*"
+    "@panelwalker/format": "workspace:*",
+    "@panelwalker/geometry": "workspace:*"
   }
 }

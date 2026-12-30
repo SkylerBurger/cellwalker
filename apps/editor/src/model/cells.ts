@@ -1,4 +1,4 @@
-import type { Cell, Shape, View, Walkthrough } from "@cellwalker/format";
+import type { Cell, Shape, View, Walkthrough } from "@panelwalker/format";
 import { withFreshBounds } from "../canvas/shape-edit.js";
 import { collectCellIds, newCellId } from "./cell-ids.js";
 import type { EditResult } from "./types.js";

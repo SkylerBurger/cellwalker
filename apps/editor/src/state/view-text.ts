@@ -1,4 +1,4 @@
-import type { ReadingDirection, Walkthrough } from "@cellwalker/format";
+import type { ReadingDirection, Walkthrough } from "@panelwalker/format";
 import {
   isWidePage,
   type LayoutKind,
