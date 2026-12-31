@@ -1669,30 +1669,89 @@ h1 {
   border: 1px solid rgb(255 255 255 / 50%);
 }
 
-.shortcut-group-title {
-  margin: 0.75rem 0 0.25rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  opacity: 0.7;
+/* A titled card of rows, in Preferences and the shortcuts dialog. */
+.dialog-group-title {
+  margin: 0 0 0.375rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
-.shortcut-table {
-  width: 100%;
-  border-collapse: collapse;
+.dialog-card {
+  margin: 0;
+  padding-inline: 0.875rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
 }
 
-.shortcut-table th {
-  font-weight: normal;
-  text-align: left;
+.dialog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
-.shortcut-table td {
+.dialog-row + .dialog-row {
+  border-top: 1px solid var(--border);
+}
+
+/* A long dialog, which scrolls in a small window. Its buttons stay in sight. */
+.modal-pinned {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 2rem);
+}
+
+.modal-pinned .modal-actions {
+  position: sticky;
+  /* Over the dialog's padding, so nothing shows below it. */
+  bottom: -1.25rem;
+  margin-bottom: -1.25rem;
+  padding-block: 0.75rem 1.25rem;
+  background: var(--surface);
+}
+
+.modal.shortcut-modal {
+  width: 62.5rem;
+  max-width: calc(100vw - 2rem);
+}
+
+/* Two columns, or one where two do not fit. */
+.shortcut-columns {
+  columns: 2 24rem;
+  column-gap: 1.25rem;
+}
+
+.shortcut-columns .dialog-group {
+  padding-bottom: 1rem;
+  break-inside: avoid;
+}
+
+.shortcut-row {
+  box-sizing: border-box;
+  min-height: 2.125rem;
+  padding-block: 0.25rem;
+}
+
+/* What it does wraps before the keys do. */
+.shortcut-row dd {
+  flex-shrink: 0;
+  max-width: 70%;
+  margin: 0;
+  font-size: 0.8125rem;
   text-align: right;
 }
 
-.shortcut-table th,
-.shortcut-table td {
-  padding: 0.125rem 0;
+/* Drawn as a keycap, one for each key. */
+.shortcut-row kbd {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.625rem;
+  margin-block: 0.0625rem;
+  padding: 0.0625rem 0.4rem;
+  border-color: var(--control-border);
+  border-bottom-width: 3px;
+  background: var(--surface);
+  text-align: center;
 }
 
 kbd {

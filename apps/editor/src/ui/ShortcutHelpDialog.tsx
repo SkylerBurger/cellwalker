@@ -1,12 +1,30 @@
+import { Fragment } from "react";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { Modal } from "./Modal.js";
-import { SHORTCUTS, combosText, groupShortcuts } from "./shortcuts.js";
+import {
+  CANVAS_KEYS,
+  SHORTCUTS,
+  groupShortcuts,
+  type CanvasKey,
+  type KeyCombo,
+} from "./shortcuts.js";
 
-/** Keys the canvas handles itself, so they are not in SHORTCUTS. */
-export const CANVAS_KEYS_NOTE =
-  "On the canvas: + and − zoom, 0 fits the view, arrow keys pan, Space and drag pans, Esc cancels a drawing, and Backspace removes the last polygon point. Hold Shift while drawing a box or polygon, or dragging a polygon point, to move only horizontally or vertically. Hold Alt (Option) and click the outline of the selected polygon to add a point, or press and drag to add and move it. Do the same on a corner of the selected box to turn it into a polygon. Click a point to select it.";
+interface Section {
+  title: string;
+  keys: readonly CanvasKey[];
+}
 
-const sections = groupShortcuts(SHORTCUTS);
+const groups: Section[] = groupShortcuts(SHORTCUTS).map((section) => ({
+  title: section.group,
+  keys: section.shortcuts,
+}));
+
+/** Help is the least needed, so it goes last, after the canvas keys. */
+const sections: readonly Section[] = [
+  ...groups.filter((s) => s.title !== "Help"),
+  ...CANVAS_KEYS,
+  ...groups.filter((s) => s.title === "Help"),
+];
 
 /** Lists every keyboard shortcut. Shown while `helpOpen` is set. */
 export function ShortcutHelpDialog() {
@@ -14,25 +32,29 @@ export function ShortcutHelpDialog() {
   if (!open) return null;
   const close = () => editorStore.getState().closeHelp();
   return (
-    <Modal title="Keyboard shortcuts" onCancel={close} returnFocus>
-      {sections.map(({ group, shortcuts }) => (
-        <section key={group} className="shortcut-group">
-          <h3 className="shortcut-group-title">{group}</h3>
-          <table className="shortcut-table">
-            <tbody>
-              {shortcuts.map((s) => (
-                <tr key={s.id}>
-                  <th scope="row">{s.description}</th>
-                  <td>
-                    <kbd>{combosText(s.combos)}</kbd>
-                  </td>
-                </tr>
+    <Modal
+      title="Keyboard shortcuts"
+      onCancel={close}
+      returnFocus
+      className="shortcut-modal modal-pinned"
+    >
+      <div className="shortcut-columns">
+        {sections.map(({ title, keys }) => (
+          <section key={title} className="dialog-group">
+            <h3 className="dialog-group-title">{title}</h3>
+            <dl className="dialog-card">
+              {keys.map(({ description, combos }) => (
+                <div key={description} className="dialog-row shortcut-row">
+                  <dt>{description}</dt>
+                  <dd>
+                    <Combos combos={combos} />
+                  </dd>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
-      <p className="modal-help">{CANVAS_KEYS_NOTE}</p>
+            </dl>
+          </section>
+        ))}
+      </div>
       <div className="modal-actions">
         <button type="button" className="button" data-autofocus onClick={close}>
           Close
@@ -40,4 +62,22 @@ export function ShortcutHelpDialog() {
       </div>
     </Modal>
   );
+}
+
+/** One keycap per key, with "or" between alternatives. */
+function Combos({ combos }: { combos: readonly KeyCombo[] }) {
+  return combos.map(({ keys, mouse }, i) => (
+    <Fragment key={i}>
+      {i > 0 && " or "}
+      <span>
+        {keys.map((key, k) => (
+          <Fragment key={key}>
+            {k > 0 && " + "}
+            <kbd>{key}</kbd>
+          </Fragment>
+        ))}
+        {mouse && (keys.length > 0 ? ` + ${mouse}` : mouse)}
+      </span>
+    </Fragment>
+  ));
 }
