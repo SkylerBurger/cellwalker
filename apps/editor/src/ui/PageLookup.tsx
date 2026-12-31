@@ -1,11 +1,15 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import type { PageJump } from "../model/index.js";
 import { pageJumpError } from "./book-details.js";
+import { swallowSecondClick } from "./second-click.js";
 
 interface PageLookupProps {
   /** How many pages the book has. */
   count: number;
-  /** Goes to the view with the typed page if it can, and says how that went. */
+  /**
+   * Goes to the view with the typed page if it can, which closes the dialog,
+   * and says how that went.
+   */
   onLookup(text: string): PageJump;
 }
 
@@ -15,10 +19,17 @@ export function PageLookup({ count, onLookup }: PageLookupProps) {
   const errorId = useId();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** Where Go was clicked, or null if a key submitted the form. */
+  const clicked = useRef<{ clientX: number; clientY: number } | null>(null);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(pageJumpError(onLookup(text), count));
+    const jump = onLookup(text);
+    if (jump.kind === "view" && clicked.current) {
+      swallowSecondClick(clicked.current);
+    }
+    clicked.current = null;
+    setError(pageJumpError(jump, count));
     event.currentTarget.querySelector("input")?.select();
   }
 
@@ -40,7 +51,14 @@ export function PageLookup({ count, onLookup }: PageLookupProps) {
         }}
       />
       <span>of {count}</span>
-      <button type="submit" className="button">
+      <button
+        type="submit"
+        className="button"
+        onClick={({ detail, clientX, clientY }) => {
+          // Enter in the field clicks the button too, with a detail of zero.
+          clicked.current = detail > 0 ? { clientX, clientY } : null;
+        }}
+      >
         Go
       </button>
       {error !== null && (
