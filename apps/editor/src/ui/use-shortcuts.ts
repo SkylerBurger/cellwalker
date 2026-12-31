@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { removeCell } from "../model/cells.js";
 import { editorStore } from "../state/app-store.js";
+import {
+  selectRedoStaysOnView,
+  selectUndoStaysOnView,
+} from "../state/editor-store.js";
 import { duplicateCell } from "../state/cell-list-actions.js";
 import { deleteSelectedVertex } from "../state/vertex-actions.js";
 import { fullscreen } from "./fullscreen.js";
@@ -112,6 +116,8 @@ export function useShortcuts() {
         tool: state.tool,
         selectedCell: state.selectedCell,
         polygonDraft: getPolygonDraft() !== null,
+        undoStaysOnView: selectUndoStaysOnView(state),
+        redoStaysOnView: selectRedoStaysOnView(state),
         target: describeTarget(event.target),
       };
       if (isClaimedOnly(event, context)) return event.preventDefault();

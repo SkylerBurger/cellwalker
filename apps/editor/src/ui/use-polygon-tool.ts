@@ -75,12 +75,14 @@ const selectedIdentity = () => {
 /**
  * The polygon tool: each click adds a point, a click on the first point
  * or Enter closes the shape. The draft is local state; the walkthrough changes once,
- * on close. The draft is dropped when the tool, view or view contents change, but
- * not when the view moves or a save renames its pages.
+ * on close. The draft is dropped when the tool, the view or the view's pages
+ * change, but not when its cells or settings are edited, the view moves or a save
+ * renames its pages.
  */
 export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
   const tool = useEditor((s) => s.tool);
-  // The same while the view moves, and when a save renames its pages.
+  // The same while the view moves, when its cells or settings are edited, and
+  // when a save renames its pages.
   const view = useEditor((s) =>
     viewIdentity(s.walkthrough?.views[s.selectedView]),
   );
@@ -97,7 +99,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
    */
   const mayPan = useRef(false);
 
-  // Drop the draft when the tool, view or view contents change
+  // Drop the draft when the tool, the view or its pages change
   // (adjusting state during render, not in an effect).
   const [keys, setKeys] = useState({ tool, view });
   let stored = storedDraft;

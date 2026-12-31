@@ -35,6 +35,7 @@ import {
   mergeDeletedPages,
   repairDuplicates,
   samePageOrder,
+  viewIdentity,
   type BlankPage,
   type DeletedPage,
   type EditResult,
@@ -161,6 +162,29 @@ export const selectCanUndo = (s: Pick<EditorState, "past">) =>
 /** True when `redo` would do something. */
 export const selectCanRedo = (s: Pick<EditorState, "future">) =>
   s.future.length > 0;
+
+type OnScreen = Pick<EditorState, "walkthrough" | "selectedView">;
+
+/** Whether going to `point` shows the view that is selected now. */
+function staysOnView(state: OnScreen, point: Snapshot | undefined): boolean {
+  if (!point) return false;
+  const { views } = point.walkthrough;
+  const view = views[clampIndex(point.selectedView, views.length)];
+  const current = state.walkthrough?.views[state.selectedView];
+  return view !== undefined && viewIdentity(view) === viewIdentity(current);
+}
+
+/**
+ * True when `undo` would stay on the selected view, with the same pages, so a
+ * polygon being drawn there survives it.
+ */
+export const selectUndoStaysOnView = (
+  s: OnScreen & Pick<EditorState, "past">,
+) => staysOnView(s, s.past[s.past.length - 1]?.before);
+/** The same for `redo`. */
+export const selectRedoStaysOnView = (
+  s: OnScreen & Pick<EditorState, "future">,
+) => staysOnView(s, s.future[s.future.length - 1]?.after);
 
 /** The paths of the book's pages in their current order (a new array if unchanged). */
 export const pageOrderOf = (

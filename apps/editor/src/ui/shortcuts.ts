@@ -58,6 +58,10 @@ export interface ShortcutContext {
   selectedCell: number | null;
   /** A polygon is being drawn (it has at least one point). */
   polygonDraft: boolean;
+  /** Undo would stay on the selected view, keeping a polygon being drawn. */
+  undoStaysOnView: boolean;
+  /** The same for redo. */
+  redoStaysOnView: boolean;
   target: ShortcutTarget;
 }
 
@@ -118,9 +122,6 @@ function toolShortcut(
   };
 }
 
-/** For edits that would drop the polygon being drawn: undo cannot bring it back. */
-const blockedWhileDrawing = (c: ShortcutContext) => c.polygonDraft;
-
 export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "undo",
@@ -129,7 +130,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Edit",
     inCellList: true,
     match: isUndoKey,
-    blocked: blockedWhileDrawing,
+    blocked: (c) => c.polygonDraft && !c.undoStaysOnView,
   },
   {
     id: "redo",
@@ -138,7 +139,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Edit",
     inCellList: true,
     match: isRedoKey,
-    blocked: blockedWhileDrawing,
+    blocked: (c) => c.polygonDraft && !c.redoStaysOnView,
   },
   {
     id: "duplicate-cell",
@@ -149,7 +150,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     noRepeat: true,
     match: (e) => cmdOrCtrl(e) && !e.altKey && !e.shiftKey && isLetter(e, "d"),
     when: (c) => c.selectedCell !== null,
-    blocked: blockedWhileDrawing,
+    // It switches the tool, which drops the polygon: undo cannot bring it back.
+    blocked: (c) => c.polygonDraft,
   },
   {
     id: "delete-cell",
