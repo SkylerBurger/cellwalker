@@ -5,6 +5,8 @@ import {
   pageCount,
   pageJumpError,
   viewCount,
+  viewIndexOf,
+  viewRangeError,
 } from "./book-details.js";
 
 describe("book details", () => {
@@ -19,6 +21,26 @@ describe("book details", () => {
       "1 view",
       "18 views",
     ]);
+  });
+
+  it.each([
+    ["1", 0],
+    [" 7 ", 6],
+    ["007", 6],
+    ["130", 129],
+  ])("reads %j as a view number", (text, index) => {
+    expect(viewIndexOf(text, 130)).toBe(index);
+  });
+
+  it.each(["", " ", "0", "131", "-1", "1.5", "1e1", "x"])(
+    "%j is no view number",
+    (text) => {
+      expect(viewIndexOf(text, 130)).toBeNull();
+    },
+  );
+
+  it("says which view numbers there are", () => {
+    expect(viewRangeError(130)).toBe("Enter a view from 1 to 130");
   });
 
   it("says why a page number led nowhere", () => {

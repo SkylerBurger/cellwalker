@@ -249,7 +249,7 @@ h1 {
   border-bottom: 1px solid var(--border);
 }
 
-.view-stepper {
+.view-field {
   flex: none;
   display: flex;
   align-items: center;
@@ -260,33 +260,30 @@ h1 {
 }
 
 /* Fills the space that keeps the buttons after it at the right. */
-/* Beside the page field; the rest of the header goes to the right. */
+/* Beside the view field; the rest of the header goes to the right. */
 .page-grid-button {
   margin-right: auto;
 }
 
-.page-field {
+.view-field-number {
   position: relative;
-  flex: none;
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
-.page-field input {
+.view-field input {
   font: inherit;
   font-variant-numeric: inherit;
   text-align: center;
 }
 
-.page-field input[aria-invalid="true"] {
+.view-field input[aria-invalid="true"] {
   outline: 2px solid #dc2626;
 }
 
 /* Hangs over the workspace, so the header does not change size. */
-.page-field-error {
+.view-field-error {
   position: absolute;
   z-index: 10;
   top: calc(100% + 0.5rem);
@@ -304,7 +301,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  /* Stays at the right when .page-field is hidden. */
+  /* Stays at the right when .view-field is hidden. */
   margin-left: auto;
   white-space: nowrap;
 }
@@ -318,20 +315,20 @@ h1 {
   font-weight: 600;
 }
 
-/* The view stepper and the title only fit together in a wide window. */
+/* The view field and the title only fit together in a wide window. */
 @media (max-width: 1600px) {
-  .view-stepper ~ .polygon-buttons .polygon-buttons-title {
+  .view-field ~ .polygon-buttons .polygon-buttons-title {
     display: none;
   }
 }
 
-/* The page field can't shrink, so make room for the polygon buttons beside it. */
+/* The view field can't shrink, so make room for the polygon buttons beside it. */
 @media (max-width: 1400px) {
   .book-header:has(.polygon-buttons) {
     gap: 0.5rem;
   }
 
-  .book-header:has(.polygon-buttons) :is(.page-field-count, .page-grid-button) {
+  .book-header:has(.polygon-buttons) .page-grid-button {
     display: none;
   }
 }
@@ -342,12 +339,10 @@ h1 {
     padding-inline: 0.5rem;
   }
 
-  .view-stepper {
+  .view-field {
     gap: 0.25rem;
   }
 
-  .page-field-label,
-  .page-field-count,
   .book-header:has(.polygon-buttons) .fullscreen-button {
     display: none;
   }
@@ -368,7 +363,7 @@ h1 {
     gap: 0.5rem;
   }
 
-  .book-header:has(.polygon-buttons) :is(.page-field, .view-stepper),
+  .book-header:has(.polygon-buttons) .view-field,
   .polygon-buttons-title {
     display: none;
   }

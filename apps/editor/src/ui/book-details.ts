@@ -8,6 +8,17 @@ const count = (n: number, one: string, many: string) =>
 export const pageCount = (n: number) => count(n, "page", "pages");
 export const viewCount = (n: number) => count(n, "view", "views");
 
+/** The view, counted from 0, that a typed number means, or null if none. */
+export function viewIndexOf(text: string, count: number): number | null {
+  const digits = text.trim();
+  if (!/^[0-9]+$/.test(digits)) return null;
+  const number = Number(digits);
+  return number >= 1 && number <= count ? number - 1 : null;
+}
+
+export const viewRangeError = (count: number) =>
+  `Enter a view from 1 to ${count}`;
+
 /** Why a typed page number led nowhere, or null if it did not fail. */
 export function pageJumpError(jump: PageJump, count: number): string | null {
   switch (jump.kind) {
