@@ -48,6 +48,13 @@ describe("fitCamera", () => {
     expect(viewToScreen(cam, viewport, [0, 0.5])[1]).toBeCloseTo(330);
   });
 
+  it("leaves extra space at the sides of wide content", () => {
+    const viewport = { width: 400, height: 600 };
+    const cam = fitCamera(content, viewport, { side: 12 })!;
+    expect(viewToScreen(cam, viewport, [0, 0])[0]).toBeCloseTo(24 + 12);
+    expect(viewToScreen(cam, viewport, [1.5, 0])[0]).toBeCloseTo(400 - 36);
+  });
+
   it("copes with an inset taller than the viewport", () => {
     const cam = fitCamera(content, { width: 80, height: 40 }, { top: 60 })!;
     expect(cam.zoom).toBeGreaterThan(0);

@@ -825,6 +825,48 @@ h1 {
   margin-left: -0.375rem;
 }
 
+/* Takes no space itself. The tab hangs from it, over the canvas's edge. */
+.panel-tab-anchor {
+  flex: none;
+  position: relative;
+  /* As the handle, which comes before it: the tab is on top of that. */
+  z-index: 1;
+  width: 0;
+}
+
+.panel-tab {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 4rem;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+}
+
+.panel-tab .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.panel-tab-anchor-pages .panel-tab {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.panel-tab-anchor-side .panel-tab {
+  right: 0;
+  border-right: 0;
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
 .resize-handle:hover,
 .resize-handle:active {
   background: color-mix(in srgb, var(--accent) 35%, transparent);

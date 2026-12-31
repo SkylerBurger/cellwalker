@@ -57,8 +57,6 @@ describe("Tray", () => {
       "Zoom in",
       "Fit the view to the canvas",
       "Enter fullscreen",
-      "Views panel",
-      "Side panel",
     ]);
   });
 

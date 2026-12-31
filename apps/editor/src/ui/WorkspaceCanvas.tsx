@@ -23,6 +23,7 @@ import {
   type ZoomLimits,
 } from "../canvas/camera.js";
 import {
+  FIT_SIDE_PX,
   fitCamera,
   freeCenter,
   resizedCamera,
@@ -170,7 +171,7 @@ function CanvasStage({
     [sceneWidth],
   );
   const fit = useMemo(
-    () => fitCamera(content, viewport, { top }),
+    () => fitCamera(content, viewport, { top, side: FIT_SIDE_PX }),
     [content, viewport, top],
   );
   const limits: ZoomLimits | null = useMemo(

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { clampWidth, sameWidth, widthLimits } from "../state/panel-width.js";
+import { PanelToggle } from "./PanelToggle.js";
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
 import { PanelShownContext } from "./panel-shown.js";
 import { ResizeHandle } from "./ResizeHandle.js";
@@ -116,24 +117,27 @@ export function ResizablePanel({
     style.opacity = 0;
     style.pointerEvents = "none";
   }
-  const handle = (
-    <ResizeHandle
-      panel={panel}
-      open={open}
-      width={shown}
-      limits={limits}
-      remPx={remPx}
-      measure={measure}
-      onDrag={(next) => setDrag({ width: next })}
-      onReset={() => setDrag(null)}
-      onCollapse={collapse}
-      onCommit={commit}
-    />
+  const edge = (
+    <>
+      <ResizeHandle
+        panel={panel}
+        open={open}
+        width={shown}
+        limits={limits}
+        remPx={remPx}
+        measure={measure}
+        onDrag={(next) => setDrag({ width: next })}
+        onReset={() => setDrag(null)}
+        onCollapse={collapse}
+        onCommit={commit}
+      />
+      <PanelToggle panel={panel} />
+    </>
   );
   return (
     <>
       {/* Tab order follows the screen, left to right. */}
-      {panel === "side" && handle}
+      {panel === "side" && edge}
       <Element
         ref={ref}
         id={PANEL_IDS[panel]}
@@ -144,7 +148,7 @@ export function ResizablePanel({
       >
         <PanelShownContext value={rendered}>{children}</PanelShownContext>
       </Element>
-      {panel === "pages" && handle}
+      {panel === "pages" && edge}
     </>
   );
 }

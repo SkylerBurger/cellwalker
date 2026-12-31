@@ -11,6 +11,9 @@ import { constrainCamera, zoomLimits, type Rect } from "./camera.js";
 /** Screen pixels left around the view when fitted. */
 export const FIT_PADDING = 24;
 
+/** Extra space at each side, which keeps a wide view clear of the panel tabs. */
+export const FIT_SIDE_PX = 12;
+
 /** What is covered at the top, but never more than half of the viewport. */
 const topInset = (viewport: Viewport, top: number) =>
   Math.max(0, Math.min(top, viewport.height / 2));
@@ -28,11 +31,16 @@ export function freeCenter(viewport: Viewport, top: number): Point {
  * The camera that fits `content` in the viewport with padding, or null if
  * there is nothing to fit or no room (zero-size container). `top` is the height
  * of what covers the top of the viewport: the content is fitted below it.
+ * `side` is extra space to leave free at the left and at the right.
  */
 export function fitCamera(
   content: Rect,
   viewport: Viewport,
-  { padding = FIT_PADDING, top = 0 }: { padding?: number; top?: number } = {},
+  {
+    padding = FIT_PADDING,
+    top = 0,
+    side = 0,
+  }: { padding?: number; top?: number; side?: number } = {},
 ): Camera | null {
   const { width, height } = viewport;
   const sizes = [width, height, content.x, content.y, content.w, content.h];
@@ -44,8 +52,13 @@ export function fitCamera(
   // Never let the inset or the padding eat the viewport.
   const inset = topInset(viewport, top);
   const free = height - inset;
-  const pad = Math.max(0, Math.min(padding, Math.min(width, free) / 4));
-  const { center, zoom } = fitBounds(content, { width, height: free }, pad);
+  const across = width - 2 * Math.max(0, Math.min(side, width / 8));
+  const pad = Math.max(0, Math.min(padding, Math.min(across, free) / 4));
+  const { center, zoom } = fitBounds(
+    content,
+    { width: across, height: free },
+    pad,
+  );
   return { center: [center[0], center[1] - inset / (2 * zoom)], zoom };
 }
 

@@ -4,7 +4,6 @@ import { editorStore } from "../state/app-store.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { FullscreenButton } from "./FullscreenButton.js";
 import { IconButton } from "./IconButton.js";
-import { PanelToggle } from "./PanelToggle.js";
 import { shortcutKeys } from "./shortcuts.js";
 import { focusMoreButton, MORE_BUTTON_ID, TRAY_ID } from "./tray-ids.js";
 import { keepTray, leaveTray } from "./tray-state.js";
@@ -81,9 +80,6 @@ export function Tray({
       <ZoomButtons {...zoom} canZoom={zoom.canZoom && !loading} />
       <span className="bar-separator" aria-hidden="true" />
       <FullscreenButton />
-      {/* Here until the panels have tabs of their own. */}
-      <PanelToggle panel="pages" />
-      <PanelToggle panel="side" />
     </div>
   );
 }
