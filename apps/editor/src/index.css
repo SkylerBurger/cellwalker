@@ -1065,6 +1065,24 @@ h1 {
   flex-direction: column;
 }
 
+.page-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.page-lookup input {
+  width: 6ch;
+  font: inherit;
+  text-align: center;
+}
+
+.page-lookup input[aria-invalid="true"] {
+  outline: 2px solid #dc2626;
+}
+
 .grid-scroll {
   flex: 1;
   min-height: 0;

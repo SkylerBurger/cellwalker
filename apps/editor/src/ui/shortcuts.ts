@@ -201,7 +201,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "page-grid",
     keys: "T",
-    description: "Find a page by its thumbnail",
+    description: "Find a view by its thumbnail",
     group: "Navigation",
     // Shift is tolerated, as for the tools.
     match: (e) => noModifiers(e) && isLetter(e, "t"),

@@ -41,7 +41,7 @@ export function BookHeader() {
       />
       <IconButton
         className="button button-icon page-grid-button"
-        label="Find a page"
+        label="Find a view"
         icon={LayoutGrid}
         keys={shortcutKeys("page-grid")}
         aria-haspopup="dialog"

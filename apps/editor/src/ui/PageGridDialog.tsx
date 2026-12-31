@@ -15,10 +15,13 @@ import {
   type StripViewItem,
 } from "../model/index.js";
 import { editorStore, useEditor } from "../state/app-store.js";
+import { pageOrderOf } from "../state/editor-store.js";
+import { jumpToPage } from "../state/page-jump-actions.js";
 import { viewLabel } from "../state/view-text.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { gridKeyScroll, gridKeyTarget } from "./grid-keys.js";
 import { Modal } from "./Modal.js";
+import { PageLookup } from "./PageLookup.js";
 import { PageName, Thumb } from "./Thumb.js";
 import { swallowSecondClick } from "./second-click.js";
 import { VisibilityContext } from "./thumbnail-hooks.js";
@@ -26,6 +29,13 @@ import { useStripItems } from "./use-strip-items.js";
 import { createVisibilityHub } from "./visibility.js";
 
 const close = () => editorStore.getState().closeGrid();
+
+/** Closes the grid once a view was picked. */
+function closeToCanvas() {
+  close();
+  // The canvas can't take focus until the dialog is gone.
+  requestAnimationFrame(focusCanvas);
+}
 
 const ViewTile = memo(function ViewTile({
   item,
@@ -69,7 +79,7 @@ const UnusedTile = memo(function UnusedTile({
   item: StripUnusedItem;
 }) {
   return (
-    <li className="grid-item grid-unused">
+    <li className="grid-item grid-unused" data-unused-page={item.page.number}>
       <span className="grid-pages">
         <Thumb page={item.page} />
       </span>
@@ -89,6 +99,7 @@ function PageGrid() {
   );
   /** The view the keyboard is at. Moving it does not select the view. */
   const [active, setActive] = useState(selected);
+  const pages = useEditor((s) => pageOrderOf(s).length);
   const [hub] = useState(() => createVisibilityHub());
   useEffect(() => () => hub.disconnect(), [hub]);
 
@@ -96,9 +107,7 @@ function PageGrid() {
     // Zero if a key did it.
     if (event.detail > 0) swallowSecondClick(event);
     editorStore.getState().selectView(viewIndex);
-    close();
-    // The canvas can't take focus until the dialog is gone.
-    requestAnimationFrame(focusCanvas);
+    closeToCanvas();
   }, []);
 
   const listRef = useRef<HTMLOListElement>(null);
@@ -109,6 +118,17 @@ function PageGrid() {
       ?.querySelector<HTMLElement>(`[data-view-index="${active}"]`)
       ?.focus({ preventScroll: true });
   }, [items, active]);
+
+  function onLookup(text: string) {
+    const jump = jumpToPage(editorStore, text);
+    if (jump.kind === "view") closeToCanvas();
+    if (jump.kind === "unused") {
+      listRef.current
+        ?.querySelector(`[data-unused-page="${jump.page}"]`)
+        ?.scrollIntoView({ block: "center" });
+    }
+    return jump;
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
@@ -141,6 +161,7 @@ function PageGrid() {
 
   return (
     <VisibilityContext.Provider value={hub}>
+      <PageLookup count={pages} onLookup={onLookup} />
       <div ref={(element) => hub.setRoot(element)} className="grid-scroll">
         <ol
           ref={listRef}
@@ -166,13 +187,13 @@ function PageGrid() {
   );
 }
 
-/** Large thumbnails of the whole book, to find a page by eye. Shown while `gridOpen` is set. */
+/** Large thumbnails of the whole book, to find a view by eye, or by the number of a page in it. Shown while `gridOpen` is set. */
 export function PageGridDialog() {
   const open = useEditor((s) => s.gridOpen);
   if (!open) return null;
   return createPortal(
     <Modal
-      title="Find a page"
+      title="Find a view"
       className="grid-modal"
       onCancel={close}
       returnFocus
