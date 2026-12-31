@@ -99,3 +99,26 @@ export function resizedCamera(
     ? fit
     : constrainCamera(camera, viewport, content, zoomLimits(fit.zoom));
 }
+
+/** Where the canvas is in the window, in CSS px. */
+export interface CanvasBox {
+  top: number;
+  height: number;
+}
+
+/**
+ * The camera that keeps the page where it is in the window when the canvas's
+ * top edge moves, as it does when the button bar's strip grows.
+ */
+export function heldCamera(
+  camera: Camera,
+  before: CanvasBox,
+  after: CanvasBox,
+): Camera {
+  const middle = (box: CanvasBox) => box.top + box.height / 2;
+  const [x, y] = camera.center;
+  return {
+    ...camera,
+    center: [x, y + (middle(after) - middle(before)) / camera.zoom],
+  };
+}

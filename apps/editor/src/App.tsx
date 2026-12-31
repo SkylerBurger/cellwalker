@@ -5,6 +5,7 @@ import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { documentTitle } from "./ui/book-details.js";
 import { BookThumbnails } from "./ui/BookThumbnails.js";
+import { STAGE_ID } from "./ui/bar-size.js";
 import { ButtonBar } from "./ui/ButtonBar.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { PageGridDialog } from "./ui/PageGridDialog.js";
@@ -48,7 +49,7 @@ export function App() {
               <ThumbnailStrip />
               <PageGridDialog />
             </BookThumbnails>
-            <div className="stage">
+            <div id={STAGE_ID} className="stage">
               <WorkspaceCanvas />
             </div>
             <SidePanel />

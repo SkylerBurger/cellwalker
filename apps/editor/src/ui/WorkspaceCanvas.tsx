@@ -25,6 +25,7 @@ import {
 import {
   FIT_SIDE_PX,
   fitCamera,
+  heldCamera,
   freeCenter,
   resizedCamera,
   shouldRefit,
@@ -219,15 +220,29 @@ function CanvasStage({
   }, []);
 
   const viewObject = walkthrough.views[viewIndex];
+  /** Where the canvas was in the window when the camera was last set for it. */
+  const lastBox = useRef<DOMRect | null>(null);
   // Fit when the book, the selected view or its layout changes (not when only
-  // its cells do); when only the size changes, stay fitted or keep the camera.
+  // its cells do); when only the size changes, stay fitted or keep the camera. When only the top edge
+  // moves, for a row of the button bar's strip, the page stays where it is.
   useLayoutEffect(() => {
     if (!fit) return; // Zero-size: try again when there is room.
+    const before = lastBox.current;
+    const box = surfaceRef.current?.getBoundingClientRect() ?? null;
+    lastBox.current = box;
     const key: FitKey = { book, viewIndex, view: viewObject, layoutKey };
     if (shouldRefit(lastFitKey.current, key)) {
       lastFitKey.current = key;
       fittedRef.current = true;
       setCamera(fit);
+    } else if (
+      before &&
+      box &&
+      box.top !== before.top &&
+      box.width === before.width &&
+      box.bottom === before.bottom
+    ) {
+      setCamera(heldCamera(cameraRef.current, before, box));
     } else {
       setCamera(
         resizedCamera(

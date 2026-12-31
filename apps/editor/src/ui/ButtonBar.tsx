@@ -1,7 +1,8 @@
 import { Ellipsis } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useEditor } from "../state/app-store.js";
 import { selectCanSaveAs, type Tool } from "../state/editor-store.js";
-import { BAR_MAIN_ID } from "./bar-size.js";
+import { BAR_MAIN_ID, measureBarFits, STAGE_ID } from "./bar-size.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
 import { HistoryButtons } from "./HistoryButtons.js";
@@ -79,6 +80,7 @@ export function MainRow({
 /**
  * The editor's buttons, on a card that hangs over the top of the workspace. It
  * is centred on the window, so its buttons stay put when a side panel changes.
+ * Where it would cover a panel, it is a strip above the workspace instead.
  */
 export function ButtonBar() {
   const book = useEditor((s) => s.book);
@@ -95,13 +97,32 @@ export function ButtonBar() {
   const polygonDraft = usePolygonDraft();
   const trayOpen = useTrayOpen();
   const zoom = useZoomControls();
+  const ref = useRef<HTMLElement>(null);
+  const [strip, setStrip] = useState(false);
+  const shown = book !== null && walkthrough !== null;
+  const drawing = polygonDraft !== null;
+
+  // Again when a row comes or goes, which must not cover a panel even briefly.
+  useLayoutEffect(() => {
+    const bar = ref.current;
+    const stage = document.getElementById(STAGE_ID);
+    if (!shown || !bar || !stage) return;
+    const measure = () => setStrip(!measureBarFits(bar));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [shown, drawing, trayOpen]);
+
   if (!book || !walkthrough) return null;
 
   const viewCount = walkthrough.views.length;
-  const row = secondRow(polygonDraft !== null, trayOpen);
+  const row = secondRow(drawing, trayOpen);
   return (
     <header
-      className="button-bar"
+      ref={ref}
+      className={strip ? "button-bar button-bar-strip" : "button-bar"}
       // While the tray is open for the view field, a click on the bar must not
       // take the focus from it, or the tray would close under the pointer.
       // Safari gives a clicked button no focus to tell where it went.

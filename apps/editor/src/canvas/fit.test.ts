@@ -6,6 +6,7 @@ import {
   freeCenter,
   resizedCamera,
   shouldRefit,
+  heldCamera,
 } from "./fit.js";
 
 const content = { x: 0, y: 0, w: 1.5, h: 1 };
@@ -138,5 +139,18 @@ describe("freeCenter", () => {
 
   it("takes no more than half of the viewport for the top", () => {
     expect(freeCenter(viewport, 1000)).toEqual([400, 450]);
+  });
+});
+
+describe("heldCamera", () => {
+  it("keeps the page still in the window when the canvas's top moves", () => {
+    const camera = { center: [0.4, 0.5] as [number, number], zoom: 800 };
+    const before = { top: 49, height: 851 };
+    const after = { top: 98, height: 802 };
+    const windowY = (cam: typeof camera, box: typeof before) =>
+      box.top + viewToScreen(cam, { width: 300, ...box }, [0, 0.2])[1];
+    const held = heldCamera(camera, before, after) as typeof camera;
+    expect(windowY(held, after)).toBeCloseTo(windowY(camera, before));
+    expect(heldCamera(held, after, before).center[1]).toBeCloseTo(0.5);
   });
 });
