@@ -1,5 +1,10 @@
-import { Redo2, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { PolygonShape, Walkthrough } from "@panelwalker/format";
 import type { Camera, Viewport } from "@panelwalker/geometry";
 import {
@@ -14,8 +19,8 @@ import { updateCellShape, type EditResult } from "../model/index.js";
 import {
   isPreviewEscape,
   previewBook,
-  previewChrome,
   previewEditTarget,
+  previewEscAction,
   previewStartStep,
   type PreviewEditTarget,
   selectionFromPosition,
@@ -35,12 +40,12 @@ import {
   type PreviewHistory,
 } from "../preview/preview-history.js";
 import { attachEditInput } from "../preview/preview-input.js";
+import { attachPressGuard } from "../preview/press-guard.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import type { Notice } from "../state/editor-store.js";
 import { withoutVertex } from "../state/vertex-actions.js";
 import { fullscreen } from "./fullscreen.js";
-import { FullscreenButton } from "./FullscreenButton.js";
-import { IconButton } from "./IconButton.js";
+import { PreviewBar } from "./PreviewBar.js";
 import {
   PreviewEditLayer,
   type PreviewEditControl,
@@ -50,7 +55,6 @@ import {
   isFullscreenKey,
   isRedoKey,
   isUndoKey,
-  shortcutKeys,
 } from "./shortcuts.js";
 import { listenForSpace } from "./space-key.js";
 import { Toast } from "./Toast.js";
@@ -82,8 +86,8 @@ export interface PreviewRequest {
  * its keyboard shortcuts stand down (see `modalIsOpen`). Esc and the Close
  * button call `onClose` with the view and cell last shown and the walkthrough
  * Preview last showed; load errors call `onError` first and close with null.
- * "Edit shape" shows handles on the current polygon or rect cell (the button
- * then reads "Done", Close is hidden, and Esc leaves edit mode first); each drag
+ * "Edit shape" shows handles on the current polygon or rect cell ("Done" then
+ * takes the place of Close, and Esc leaves edit mode first); each drag
  * goes to `onEdit`, which applies it to the editor and returns the editor's new
  * walkthrough (null if nothing was applied), and Preview shows it with the
  * camera where it was. Leaving edit mode returns to the cell's normal framing.
@@ -113,7 +117,12 @@ export function PreviewOverlay({
   // The page and the handles over it, without the buttons.
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Set when the button with focus is about to go away with a mode change.
+  const refocusBar = useRef(false);
+  const pressGuard = useRef<ReturnType<typeof attachPressGuard> | null>(null);
   const handlers = useRef({ onClose, onError, onEdit, onHistory });
   useEffect(() => {
     handlers.current = { onClose, onError, onEdit, onHistory };
@@ -160,7 +169,6 @@ export function PreviewOverlay({
 
   const maskOpacity = usePreferences((s) => s.previewMaskOpacity);
   const magnifier = usePreferences((s) => s.magnifier.visible);
-  const maskPercent = Math.round(maskOpacity * 100);
 
   // Set once Preview is closing, so a native close that follows is ignored.
   const closing = useRef(false);
@@ -204,12 +212,26 @@ export function PreviewOverlay({
   useEffect(() => {
     editingTarget.current = editing ? editTarget : null;
   });
-  const chrome = previewChrome({
-    editing,
-    editable,
-    dragging: false,
-    vertexSelected: selectedVertex !== null,
-  });
+
+  // Edit shape and Done are at opposite ends of the bar, and each goes away
+  // when clicked. Without this, keyboard users would lose their place.
+  const beforeModeChange = () => {
+    refocusBar.current =
+      barRef.current?.contains(document.activeElement) ?? false;
+    pressGuard.current?.arm();
+  };
+  useLayoutEffect(() => {
+    if (!refocusBar.current) return;
+    refocusBar.current = false;
+    editRef.current?.focus();
+  }, [editing]);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const guard = attachPressGuard(dialog);
+    pressGuard.current = guard;
+    return () => guard.detach();
+  }, []);
 
   const startEditing = () => {
     const reader = readerRef.current;
@@ -220,9 +242,11 @@ export function PreviewOverlay({
     reader.goTo(editTarget.stepIndex);
     setSelectedVertex(null);
     updateHistory(NO_HISTORY);
+    beforeModeChange();
     setEditing(true);
   };
   const stopEditing = () => {
+    beforeModeChange();
     setEditing(false);
     setSelectedVertex(null);
     setToast(null);
@@ -314,9 +338,8 @@ export function PreviewOverlay({
 
   // Esc steps out one level: drag, vertex selection, edit mode, then Preview.
   const escape = () => {
-    const { escAction } = previewChrome({
+    const escAction = previewEscAction({
       editing,
-      editable,
       dragging: editControl.current.dragging,
       vertexSelected: selectedVertex !== null,
     });
@@ -590,68 +613,22 @@ export function PreviewOverlay({
           />
         )}
       </div>
-      <div className="preview-actions">
-        {editing && (
-          <label className="preview-mask">
-            Mask
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={maskPercent}
-              aria-label="Mask opacity"
-              aria-valuetext={`${maskPercent}%`}
-              onChange={(event) =>
-                preferencesStore
-                  .getState()
-                  .updatePreviewMaskOpacity(event.target.valueAsNumber / 100)
-              }
-            />
-            <output aria-hidden="true">{maskPercent}%</output>
-          </label>
-        )}
-        {editing && (
-          <>
-            <IconButton
-              className="button button-icon preview-button"
-              label="Undo"
-              icon={Undo2}
-              keys={shortcutKeys("undo")}
-              unavailable={history.undo === 0}
-              onClick={() => stepHistory("undo")}
-            />
-            <IconButton
-              className="button button-icon preview-button"
-              label="Redo"
-              icon={Redo2}
-              keys={shortcutKeys("redo")}
-              unavailable={history.redo === 0}
-              onClick={() => stepHistory("redo")}
-            />
-          </>
-        )}
-        {chrome.toggleLabel && (
-          <button
-            type="button"
-            className="button preview-button"
-            onClick={() => (editing ? stopEditing() : startEditing())}
-          >
-            {chrome.toggleLabel}
-          </button>
-        )}
-        <FullscreenButton className="button button-icon preview-button" />
-        {/* Hidden while editing, so a stray click can't close Preview. */}
-        <button
-          ref={closeRef}
-          type="button"
-          className="button preview-button"
-          hidden={!chrome.showClose}
-          onClick={close}
-        >
-          Close
-        </button>
-      </div>
+      <PreviewBar
+        ref={barRef}
+        editRef={editRef}
+        closeRef={closeRef}
+        editing={editing}
+        editable={editable}
+        maskOpacity={maskOpacity}
+        onMaskOpacity={(opacity) =>
+          preferencesStore.getState().updatePreviewMaskOpacity(opacity)
+        }
+        history={history}
+        onHistory={stepHistory}
+        onEdit={startEditing}
+        onDone={stopEditing}
+        onClose={close}
+      />
       <Toast book={null} toast={toast} onToastDone={dismissToast} />
     </dialog>
   );

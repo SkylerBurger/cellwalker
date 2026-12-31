@@ -69,8 +69,8 @@ B takes one idea from C: buttons for the polygon being drawn.
   keys and Esc, and closing one returns focus to its button.
 - Drawing and editing cells by keyboard is not a goal.
 - Actions marked to keep a text label in the icon list keep it. The ones on the button
-  bar are the exceptions: Polygon, Fit, Preview and Save rely on their tooltips. The
-  polygon buttons keep their text.
+  bar and in Preview are the exceptions: Polygon, Fit, Preview, Save, Edit shape and
+  Done rely on their tooltips. The polygon buttons keep their text.
 - `lucide-react` is imported one icon at a time in the editor. The viewer copies in
   the few SVGs it needs, because it is close to its 60 KB bundle budget. Both ship
   the Lucide license notice.
@@ -300,22 +300,28 @@ dragged over the window.
 
 ### Preview
 
-A full-window dialog.
+A full-window dialog. Its buttons are icons in one dark row at the top center (#187).
+Playing: Edit shape, Fullscreen, Close. Editing a shape: Mask, Undo, Redo, Fullscreen,
+Done.
 
-| Control           | What it does                                         | Shown when                                                 | Shortcut              | Accessible name | Tooltip | Estimated use |
-| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------- | --------------- | ------- | ------------- |
-| Edit shape / Done | Turns shape handles on or off                        | Guided mode on a box or polygon cell. "Done" while editing | none                  | text            | none    | sometimes     |
-| Close             | Closes Preview and selects the last cell shown       | Not editing. Has focus on open                             | Esc                   | text: Close     | none    | often         |
-| Next or previous  | Tap the right or left third (mirrored right to left) | Always                                                     | Left and Right arrows | none            | none    | often         |
-| Swipe             | Next or previous step                                | Touch or pen, not zoomed                                   | Left and Right arrows | none            | none    | often         |
-| Zoom              | Pinch or mouse wheel                                 | Always                                                     | none                  | none            | none    | sometimes     |
-| Pan               | Drag                                                 | Zoomed in                                                  | none                  | none            | none    | rare          |
-| Double-tap        | Unzoom, or switch between guided and page mode       | On the current cell (guided), a cell (page), or zoomed     | none                  | none            | none    | rare          |
-| Shape handles     | Drag to resize the box or move a polygon point       | While editing, when the camera is at rest                  | none                  | none            | none    | sometimes     |
-| Picture           | The playing page. Not a control                      | Always                                                     | none                  | none            | none    | constant      |
+| Control          | What it does                                         | Shown when                                              | Shortcut                 | Accessible name                    | Tooltip | Estimated use |
+| ---------------- | ---------------------------------------------------- | ------------------------------------------------------- | ------------------------ | ---------------------------------- | ------- | ------------- |
+| Mask             | Fades the mask, to show the artwork around the cell  | While editing                                           | Left and Right arrows    | Mask opacity                       | none    | sometimes     |
+| Undo, Redo       | Steps through the edits made since Edit shape        | While editing                                           | Ctrl/⌘+Z, Ctrl/⌘+Shift+Z | Undo, Redo                         | yes     | sometimes     |
+| Edit shape       | Shows the shape handles                              | Not editing. Greyed out unless on a box or polygon cell | none                     | Edit shape                         | yes     | sometimes     |
+| Fullscreen       | Enters or leaves fullscreen                          | Where the browser has it                                | F                        | Enter fullscreen, Leave fullscreen | yes     | sometimes     |
+| Done             | Hides the shape handles                              | While editing, in Close's place                         | Esc                      | Done                               | yes     | sometimes     |
+| Close            | Closes Preview and selects the last cell shown       | Not editing. Has focus on open                          | Esc                      | Close                              | yes     | often         |
+| Next or previous | Tap the right or left third (mirrored right to left) | Always                                                  | Left and Right arrows    | none                               | none    | often         |
+| Swipe            | Next or previous step                                | Touch or pen, not zoomed                                | Left and Right arrows    | none                               | none    | often         |
+| Zoom             | Pinch or mouse wheel                                 | Always                                                  | none                     | none                               | none    | sometimes     |
+| Pan              | Drag                                                 | Zoomed in                                               | none                     | none                               | none    | rare          |
+| Double-tap       | Unzoom, or switch between guided and page mode       | On the current cell (guided), a cell (page), or zoomed  | none                     | none                               | none    | rare          |
+| Shape handles    | Drag to resize the box or move a polygon point       | While editing, when the camera is at rest               | none                     | none                               | none    | sometimes     |
+| Picture          | The playing page. Not a control                      | Always                                                  | none                     | none                               | none    | constant      |
 
 Preview itself is named by aria-label: Preview. Esc steps out one level: drag,
-then edit mode, then Preview.
+then vertex selection, then edit mode, then Preview.
 
 ### Canvas gestures
 
@@ -507,7 +513,7 @@ unlikely to know the icon without a text label or some learning.
 | Discard draft                | Throw it away                             | [trash-2](https://lucide.dev/icons/trash-2)                                                                                                                              |                                                                                              | Yes                           |
 | Dismiss banner               | Close                                     | [x](https://lucide.dev/icons/x)                                                                                                                                          |                                                                                              | No                            |
 | Close (dialogs, Preview)     | Close                                     | [x](https://lucide.dev/icons/x)                                                                                                                                          |                                                                                              | Yes in dialogs, No in Preview |
-| Edit shape / Done            | Edit points, then finish                  | [vector-square](https://lucide.dev/icons/vector-square) and [check](https://lucide.dev/icons/check)                                                                      |                                                                                              | Yes                           |
+| Edit shape / Done            | Edit points, then finish                  | [square-pen](https://lucide.dev/icons/square-pen) and [check](https://lucide.dev/icons/check)                                                                            |                                                                                              | Yes                           |
 | Auto-pair − and +            | One fewer, one more                       | [minus](https://lucide.dev/icons/minus) and [plus](https://lucide.dev/icons/plus)                                                                                        |                                                                                              | No                            |
 | Reset badge color            | Back to default                           | [rotate-ccw](https://lucide.dev/icons/rotate-ccw)                                                                                                                        |                                                                                              | Yes                           |
 | Page view (viewer)           | Whole page                                | [file-image](https://lucide.dev/icons/file-image), [maximize](https://lucide.dev/icons/maximize)                                                                         | [layout-template](https://lucide.dev/icons/layout-template)                                  | Yes                           |

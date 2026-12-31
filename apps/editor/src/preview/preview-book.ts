@@ -117,39 +117,18 @@ export function previewEditTarget(
   };
 }
 
-export interface PreviewChrome {
-  /** The edit toggle's label, or null when it is not shown. */
-  toggleLabel: "Edit shape" | "Done" | null;
-  showClose: boolean;
-  /**
-   * What Esc does: cancel a drag, drop the vertex selection, leave edit mode,
-   * or close Preview.
-   */
-  escAction: "cancel-drag" | "drop-vertex" | "exit-edit" | "close";
-}
-
 /**
- * The Preview buttons and Esc behaviour. While editing, the toggle reads
- * "Done" (even on a cell with nothing to edit) and Close is hidden so a stray
- * click cannot close Preview; Esc steps out one level at a time.
+ * What Esc does in Preview. It steps out one level at a time: cancel a drag,
+ * drop the vertex selection, leave edit mode, then close Preview.
  */
-export function previewChrome(state: {
+export function previewEscAction(state: {
   editing: boolean;
-  editable: boolean;
   dragging: boolean;
   vertexSelected: boolean;
-}): PreviewChrome {
-  return {
-    toggleLabel: state.editing ? "Done" : state.editable ? "Edit shape" : null,
-    showClose: !state.editing,
-    escAction: state.dragging
-      ? "cancel-drag"
-      : !state.editing
-        ? "close"
-        : state.vertexSelected
-          ? "drop-vertex"
-          : "exit-edit",
-  };
+}): "cancel-drag" | "drop-vertex" | "exit-edit" | "close" {
+  if (state.dragging) return "cancel-drag";
+  if (!state.editing) return "close";
+  return state.vertexSelected ? "drop-vertex" : "exit-edit";
 }
 
 /**
