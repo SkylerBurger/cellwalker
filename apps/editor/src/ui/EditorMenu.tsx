@@ -34,7 +34,7 @@ async function importFile(file: File) {
   requestImport(text);
 }
 
-/** The header's menu of rarely used actions. */
+/** The button bar's menu of rarely used actions. */
 export function EditorMenu() {
   const canSaveAs = useEditor(selectCanSaveAs);
   const [preferencesOpen, setPreferencesOpen] = useState(false);

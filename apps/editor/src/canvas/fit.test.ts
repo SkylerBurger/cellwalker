@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { viewToScreen, zoomLimits } from "./camera.js";
-import { FIT_PADDING, fitCamera, resizedCamera, shouldRefit } from "./fit.js";
+import {
+  FIT_PADDING,
+  fitCamera,
+  freeCenter,
+  resizedCamera,
+  shouldRefit,
+} from "./fit.js";
 
 const content = { x: 0, y: 0, w: 1.5, h: 1 };
 
@@ -100,5 +106,30 @@ describe("resizedCamera", () => {
       content,
     );
     expect(out.zoom).toBe(zoomLimits(fit.zoom).max);
+  });
+});
+
+describe("freeCenter", () => {
+  const viewport = { width: 800, height: 600 };
+
+  it("is the middle of the viewport when nothing covers it", () => {
+    expect(freeCenter(viewport, 0)).toEqual([400, 300]);
+  });
+
+  it("is the middle of the area below what covers the top", () => {
+    expect(freeCenter(viewport, 50)).toEqual([400, 325]);
+  });
+
+  it("stays put as the fitted content is zoomed around it", () => {
+    const content = { x: 0, y: 0, w: 1, h: 1 };
+    const fit = fitCamera(content, viewport, { top: 50 })!;
+    const [, y] = freeCenter(viewport, 50);
+    expect(fit.center[1] + (y - viewport.height / 2) / fit.zoom).toBeCloseTo(
+      0.5,
+    );
+  });
+
+  it("takes no more than half of the viewport for the top", () => {
+    expect(freeCenter(viewport, 1000)).toEqual([400, 450]);
   });
 });

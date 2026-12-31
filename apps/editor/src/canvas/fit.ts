@@ -1,10 +1,28 @@
 // Decisions about when and how the canvas fits the view to its area.
 
-import { fitBounds, type Camera, type Viewport } from "@panelwalker/geometry";
+import {
+  fitBounds,
+  type Camera,
+  type Point,
+  type Viewport,
+} from "@panelwalker/geometry";
 import { constrainCamera, zoomLimits, type Rect } from "./camera.js";
 
 /** Screen pixels left around the view when fitted. */
 export const FIT_PADDING = 24;
+
+/** What is covered at the top, but never more than half of the viewport. */
+const topInset = (viewport: Viewport, top: number) =>
+  Math.max(0, Math.min(top, viewport.height / 2));
+
+/**
+ * The screen point in the middle of what `top` leaves free, which the zoom
+ * buttons and keys zoom around, so that a fitted page stays centred.
+ */
+export function freeCenter(viewport: Viewport, top: number): Point {
+  const inset = topInset(viewport, top);
+  return [viewport.width / 2, (viewport.height + inset) / 2];
+}
 
 /**
  * The camera that fits `content` in the viewport with padding, or null if
@@ -24,7 +42,7 @@ export function fitCamera(
     return null;
   }
   // Never let the inset or the padding eat the viewport.
-  const inset = Math.max(0, Math.min(top, height / 2));
+  const inset = topInset(viewport, top);
   const free = height - inset;
   const pad = Math.max(0, Math.min(padding, Math.min(width, free) / 4));
   const { center, zoom } = fitBounds(content, { width, height: free }, pad);

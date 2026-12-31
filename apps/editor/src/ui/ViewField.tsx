@@ -55,11 +55,23 @@ export function ViewField({
         unavailable={disabled || selected >= count - 1}
         onClick={onNext}
       />
-      {/* An input's new value is not announced when the view changes. */}
-      <span role="status" className="visually-hidden">
-        {count === 0 ? "No views" : `View ${selected + 1} of ${count}`}
-      </span>
     </div>
+  );
+}
+
+/**
+ * Tells screen readers which view is selected, as an input's new value is not
+ * announced. It is apart from the field, so that it also speaks while the field
+ * is not shown.
+ */
+export function ViewStatus({
+  selected,
+  count,
+}: Pick<ViewFieldProps, "selected" | "count">) {
+  return (
+    <span role="status" className="visually-hidden">
+      {count === 0 ? "No views" : `View ${selected + 1} of ${count}`}
+    </span>
   );
 }
 
@@ -121,7 +133,7 @@ function NumberField({
         // No numeric inputMode: the iPhone's number pad has no Return key.
         enterKeyHint="go"
         autoComplete="off"
-        // Room for the highest number, so the header does not shift.
+        // Room for the highest number, so the bar does not shift.
         style={{ width: `${String(count).length + 2}ch` }}
         value={draft ?? String(selected + 1)}
         disabled={disabled}

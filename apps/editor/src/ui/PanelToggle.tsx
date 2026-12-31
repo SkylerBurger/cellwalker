@@ -4,10 +4,10 @@ import {
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect } from "react";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { IconButton } from "./IconButton.js";
-import { PANEL_IDS, type PanelName } from "./panel-ids.js";
+import { focusPanelToggle, PANEL_IDS, type PanelName } from "./panel-ids.js";
 
 const TOGGLES = {
   pages: { label: "Views panel", open: PanelLeftClose, closed: PanelLeftOpen },
@@ -20,7 +20,6 @@ const TOGGLES = {
  */
 export function PanelToggle({ panel }: { panel: PanelName }) {
   const open = usePreferences((s) => s.panels[panel]);
-  const ref = useRef<HTMLButtonElement>(null);
   const { label, ...icons } = TOGGLES[panel];
 
   // Don't leave focus in a panel that was just hidden. Clicking the button
@@ -28,12 +27,11 @@ export function PanelToggle({ panel }: { panel: PanelName }) {
   useLayoutEffect(() => {
     if (open) return;
     const element = document.getElementById(PANEL_IDS[panel]);
-    if (element?.contains(document.activeElement)) ref.current?.focus();
+    if (element?.contains(document.activeElement)) focusPanelToggle(panel);
   }, [open, panel]);
 
   return (
     <IconButton
-      ref={ref}
       label={label}
       icon={open ? icons.open : icons.closed}
       aria-expanded={open}

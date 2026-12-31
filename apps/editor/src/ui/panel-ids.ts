@@ -1,4 +1,5 @@
 import type { PanelPreferences } from "../state/preferences.js";
+import { focusMoreButton } from "./tray-ids.js";
 
 export type PanelName = keyof PanelPreferences;
 
@@ -8,9 +9,14 @@ export const PANEL_IDS: Record<PanelName, string> = {
   side: "side-panel",
 };
 
-/** Focuses the button that shows and hides a panel. */
+/**
+ * Focuses the button that shows and hides a panel, or More buttons while that
+ * one is out of sight in the closed tray.
+ */
 export function focusPanelToggle(panel: PanelName) {
-  document
-    .querySelector<HTMLElement>(`button[aria-controls="${PANEL_IDS[panel]}"]`)
-    ?.focus();
+  const toggle = document.querySelector<HTMLElement>(
+    `button[aria-controls="${PANEL_IDS[panel]}"]`,
+  );
+  toggle?.focus();
+  if (!toggle || document.activeElement !== toggle) focusMoreButton();
 }

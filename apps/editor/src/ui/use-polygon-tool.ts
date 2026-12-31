@@ -283,7 +283,7 @@ export function usePolygonTool(input: CanvasToolsInput): PolygonTool {
     return true;
   }, [lockAt, setAim]);
 
-  // Publish the draft for the shortcuts and the header. This runs after every
+  // Publish the draft for the shortcuts and the button bar. This runs after every
   // render because zooming can change whether the shape can close.
   useEffect(() => {
     if (!draft) return setPolygonDraft(null);

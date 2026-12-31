@@ -24,6 +24,7 @@ import {
 } from "../canvas/camera.js";
 import {
   fitCamera,
+  freeCenter,
   resizedCamera,
   shouldRefit,
   type FitKey,
@@ -52,8 +53,8 @@ import {
   PolygonDraft,
   ToolOverlay,
 } from "./ToolOverlay.js";
-import { CanvasToolRail } from "./ToolRail.js";
 import { VertexLens } from "./VertexLens.js";
+import { BAR_MAIN_ID, closedBarHeight } from "./bar-size.js";
 import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -62,7 +63,7 @@ import { NO_ZOOM, setZoomControls } from "./zoom-controls-state.js";
 
 /** Screen pixels moved by one arrow key press. */
 const KEY_PAN_PX = 64;
-/** Zoom factor of the tool rail buttons and the + and - keys. */
+/** Zoom factor of the zoom buttons and the + and - keys. */
 const STEP_ZOOM = 1.25;
 
 const INITIAL_CAMERA: Camera = { center: [0.5, 0.5], zoom: 1 };
@@ -101,7 +102,6 @@ function CanvasStage({
 }) {
   const magnifier = usePreferences((s) => s.magnifier);
   const tool = useEditor((s) => s.tool);
-  const setTool = useEditor((s) => s.setTool);
   const selectedCell = useEditor((s) => s.selectedCell);
   const selectedVertex = useEditor(selectedVertexIndex);
   const pageOrder = useEditor((s) => s.pageOrder);
@@ -147,6 +147,8 @@ function CanvasStage({
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [camera, setCameraState] = useState<Camera>(INITIAL_CAMERA);
   const [viewport, setViewport] = useState<Viewport>(NO_VIEWPORT);
+  /** How much of the top of the canvas the button bar covers while closed. */
+  const [top, setTop] = useState(0);
   const cameraRef = useRef(camera);
   const fittedRef = useRef(true);
   const lastFitKey = useRef<FitKey | null>(null);
@@ -167,16 +169,19 @@ function CanvasStage({
     () => ({ x: 0, y: 0, w: sceneWidth, h: 1 }),
     [sceneWidth],
   );
-  const fit = useMemo(() => fitCamera(content, viewport), [content, viewport]);
+  const fit = useMemo(
+    () => fitCamera(content, viewport, { top }),
+    [content, viewport, top],
+  );
   const limits: ZoomLimits | null = useMemo(
     () => (fit ? zoomLimits(fit.zoom) : null),
     [fit],
   );
 
   // The latest values, for event handlers that outlive a render.
-  const latest = useRef({ content, fit, limits, viewport });
+  const latest = useRef({ content, fit, limits, viewport, top });
   useLayoutEffect(() => {
-    latest.current = { content, fit, limits, viewport };
+    latest.current = { content, fit, limits, viewport, top };
   });
 
   const setCamera = useCallback((next: Camera) => {
@@ -192,19 +197,23 @@ function CanvasStage({
     [setCamera],
   );
 
-  // Measure the area, and follow its size.
+  // Measure the area and what the button bar covers of it, and follow both.
   useLayoutEffect(() => {
     const surface = surfaceRef.current;
     if (!surface) return;
-    const measure = () =>
+    const measure = () => {
+      setTop(closedBarHeight());
       setViewport((old) =>
         old.width === surface.clientWidth && old.height === surface.clientHeight
           ? old
           : { width: surface.clientWidth, height: surface.clientHeight },
       );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(surface);
+    const bar = document.getElementById(BAR_MAIN_ID);
+    if (bar) observer.observe(bar);
     return () => observer.disconnect();
   }, []);
 
@@ -238,7 +247,7 @@ function CanvasStage({
 
   const zoomBy = useCallback(
     (factor: number, at?: Point) => {
-      const { content, limits, viewport } = latest.current;
+      const { content, limits, viewport, top } = latest.current;
       if (!limits) return;
       moveCamera(
         zoomAtScreenPoint(
@@ -247,7 +256,7 @@ function CanvasStage({
           content,
           limits,
           factor,
-          at ?? [viewport.width / 2, viewport.height / 2],
+          at ?? freeCenter(viewport, top),
         ),
       );
     },
@@ -508,94 +517,89 @@ function CanvasStage({
         : undefined;
 
   return (
-    <div className="canvas-area">
-      <CanvasToolRail tool={tool} onTool={setTool} />
-      <div className="canvas">
-        <div
-          ref={surfaceRef}
-          id={CANVAS_ID}
-          className="canvas-surface"
-          style={{ cursor }}
-          data-tool={panning || spaceDown ? "pan" : tool}
-          data-adding={alted !== null || undefined}
-          data-pointer-used={pointerUsed || undefined}
-          tabIndex={0}
-          role="group"
-          aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing, or dragging a polygon point, to move only horizontally or vertically. Hold Alt (Option) and click the outline of the selected polygon to add a point, or press and drag to add and move it. Do the same on a corner of the selected box to turn it into a polygon. Click a point to select it, Delete removes it."
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-          onLostPointerCapture={onPointerCancel}
-          onPointerLeave={() => {
-            setHover(null);
-            tools.onPointerLeave();
-          }}
-          onMouseDown={(e) => {
-            // No middle-click autoscroll.
-            if (e.button === 1) e.preventDefault();
-          }}
-          onAuxClick={(e) => e.preventDefault()}
-          onKeyDown={onKeyDown}
+    <div className="canvas">
+      <div
+        ref={surfaceRef}
+        id={CANVAS_ID}
+        className="canvas-surface"
+        style={{ cursor }}
+        data-tool={panning || spaceDown ? "pan" : tool}
+        data-adding={alted !== null || undefined}
+        data-pointer-used={pointerUsed || undefined}
+        tabIndex={0}
+        role="group"
+        aria-label="Page canvas. Plus and minus zoom, 0 fits the view, arrow keys pan. Polygon: click points, click the first or press Enter to close, Esc cancels, Backspace undoes a point. Hold Shift while drawing, or dragging a polygon point, to move only horizontally or vertically. Hold Alt (Option) and click the outline of the selected polygon to add a point, or press and drag to add and move it. Do the same on a corner of the selected box to turn it into a polygon. Click a point to select it, Delete removes it."
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onLostPointerCapture={onPointerCancel}
+        onPointerLeave={() => {
+          setHover(null);
+          tools.onPointerLeave();
+        }}
+        onMouseDown={(e) => {
+          // No middle-click autoscroll.
+          if (e.button === 1) e.preventDefault();
+        }}
+        onAuxClick={(e) => e.preventDefault()}
+        onKeyDown={onKeyDown}
+      >
+        <svg
+          className="canvas-svg"
+          width={viewport.width}
+          height={viewport.height}
+          aria-hidden="true"
         >
-          <svg
-            className="canvas-svg"
-            width={viewport.width}
-            height={viewport.height}
-            aria-hidden="true"
-          >
-            <g transform={transform}>
-              {scene && (
-                <CanvasContent
-                  scene={scene}
-                  states={states}
-                  shapes={shapes}
-                  selectedCell={selectedCell}
-                  hiddenCell={tools.preview?.cell ?? null}
-                />
-              )}
-              {scene && (
-                <CellBadges
-                  outlines={scene.outlines}
-                  zoom={camera.zoom}
-                  selectedCell={selectedCell}
-                  hiddenCell={tools.preview?.cell ?? null}
-                />
-              )}
-              <ToolOverlay
-                tool={tool}
-                zoom={camera.zoom}
-                viewWidth={sceneWidth}
-                draft={tools.draft?.rect ?? null}
-                selected={selectedShape}
-                vertex={tools.preview ? tools.preview.vertex : selectedVertex}
-                adding={alted && !alted.corner ? alted.point : null}
-                converting={alted?.corner ?? null}
-                preview={tools.preview?.shape ?? null}
-                polygon={polygon}
+          <g transform={transform}>
+            {scene && (
+              <CanvasContent
+                scene={scene}
+                states={states}
+                shapes={shapes}
+                selectedCell={selectedCell}
+                hiddenCell={tools.preview?.cell ?? null}
               />
-            </g>
-          </svg>
-        </div>
-        {lens && scene && (
-          <VertexLens lens={lens}>
-            <CanvasContent
-              scene={scene}
-              states={states}
-              shapes={shapes}
-              selectedCell={selectedCell}
-              hiddenCell={dragged?.cell ?? null}
+            )}
+            {scene && (
+              <CellBadges
+                outlines={scene.outlines}
+                zoom={camera.zoom}
+                selectedCell={selectedCell}
+                hiddenCell={tools.preview?.cell ?? null}
+              />
+            )}
+            <ToolOverlay
+              tool={tool}
+              zoom={camera.zoom}
+              viewWidth={sceneWidth}
+              draft={tools.draft?.rect ?? null}
+              selected={selectedShape}
+              vertex={tools.preview ? tools.preview.vertex : selectedVertex}
+              adding={alted && !alted.corner ? alted.point : null}
+              converting={alted?.corner ?? null}
+              preview={tools.preview?.shape ?? null}
+              polygon={polygon}
             />
-            {dragged && (
-              <DraggedOutline shape={dragged.shape} viewWidth={sceneWidth} />
-            )}
-            {tools.draft && <BoxOutline rect={tools.draft.rect} />}
-            {polygon && (
-              <PolygonDraft draft={polygon} zoom={lens.camera.zoom} />
-            )}
-          </VertexLens>
-        )}
+          </g>
+        </svg>
       </div>
+      {lens && scene && (
+        <VertexLens lens={lens}>
+          <CanvasContent
+            scene={scene}
+            states={states}
+            shapes={shapes}
+            selectedCell={selectedCell}
+            hiddenCell={dragged?.cell ?? null}
+          />
+          {dragged && (
+            <DraggedOutline shape={dragged.shape} viewWidth={sceneWidth} />
+          )}
+          {tools.draft && <BoxOutline rect={tools.draft.rect} />}
+          {polygon && <PolygonDraft draft={polygon} zoom={lens.camera.zoom} />}
+        </VertexLens>
+      )}
     </div>
   );
 }

@@ -4,8 +4,8 @@ import { NO_BOOK_FILE_MESSAGE } from "./book/messages.js";
 import { editorStore, requestOpen, useEditor } from "./state/app-store.js";
 import { Banners } from "./ui/Banners.js";
 import { documentTitle } from "./ui/book-details.js";
-import { BookHeader } from "./ui/BookHeader.js";
 import { BookThumbnails } from "./ui/BookThumbnails.js";
+import { ButtonBar } from "./ui/ButtonBar.js";
 import { EmptyState } from "./ui/EmptyState.js";
 import { PageGridDialog } from "./ui/PageGridDialog.js";
 import { ShortcutHelpDialog } from "./ui/ShortcutHelpDialog.js";
@@ -40,8 +40,9 @@ export function App() {
     <div className="app">
       <Banners />
       {book ? (
-        <>
-          <BookHeader />
+        <div className="editor">
+          {/* Outside main, which is inert while loading. */}
+          <ButtonBar />
           <main className="workspace" inert={status === "loading"}>
             <BookThumbnails cbz={book.cbz}>
               <ThumbnailStrip />
@@ -52,7 +53,7 @@ export function App() {
             </div>
             <SidePanel />
           </main>
-        </>
+        </div>
       ) : (
         status !== "loading" && <EmptyState />
       )}
