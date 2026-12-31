@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
-import { widthLimits } from "../state/panel-width.js";
+import { clampWidth, sameWidth, widthLimits } from "../state/panel-width.js";
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
 import { ResizeHandle } from "./ResizeHandle.js";
 
@@ -29,8 +29,9 @@ interface ResizablePanelProps {
 
 /**
  * A panel beside the canvas, which the user can hide and resize. Hiding keeps
- * it mounted. A drag only re-renders this component, not `children`, and is
- * saved when it ends.
+ * it mounted. A new width only re-renders this component, not `children`, and
+ * is saved when the drag ends. Collapsing and opening during a drag is saved
+ * straight away, like a press of the header button.
  */
 export function ResizablePanel({
   panel,
@@ -70,35 +71,60 @@ export function ResizablePanel({
     return () => observer.disconnect();
   }, [measure]);
 
+  function setOpen(next: boolean) {
+    const { panels, updatePanels } = preferencesStore.getState();
+    if (panels[panel] !== next) updatePanels({ [panel]: next });
+  }
+
+  function saveWidth(next: number | null) {
+    setPreview(null);
+    // A small window can cap the saved width: keep it if this looks the same.
+    if (
+      next !== null &&
+      saved !== null &&
+      sameWidth(next, clampWidth(saved, limits))
+    ) {
+      return;
+    }
+    preferencesStore.getState().updatePanelWidths({ [panel]: next });
+  }
+
   const width = preview ?? saved;
   const handle = (
     <ResizeHandle
       panel={panel}
+      open={open}
       width={shown}
       limits={limits}
       remPx={remPx}
       measure={measure}
-      onPreview={setPreview}
-      onCommit={(next) => {
-        setPreview(null);
-        preferencesStore.getState().updatePanelWidths({ [panel]: next });
+      onDrag={(next) => {
+        setPreview(next);
+        setOpen(next !== null);
       }}
+      onReset={(next) => {
+        setPreview(null);
+        setOpen(next);
+      }}
+      onCommit={saveWidth}
     />
   );
   return (
-    <Element
-      ref={ref}
-      id={PANEL_IDS[panel]}
-      className={className}
-      aria-label={label}
-      hidden={!open}
-      // No width of its own means the default from the CSS.
-      style={width === null ? undefined : { width: `${width}rem` }}
-    >
+    <>
       {/* Tab order follows the screen, left to right. */}
       {panel === "side" && handle}
-      {children}
+      <Element
+        ref={ref}
+        id={PANEL_IDS[panel]}
+        className={className}
+        aria-label={label}
+        hidden={!open}
+        // No width of its own means the default from the CSS.
+        style={width === null ? undefined : { width: `${width}rem` }}
+      >
+        {children}
+      </Element>
       {panel === "pages" && handle}
-    </Element>
+    </>
   );
 }

@@ -834,9 +834,6 @@ h1 {
 .strip {
   flex: none;
   position: relative;
-  /* Above the tool rail: some browsers make a size container its own layer,
-     which would trap the resize handle under the rail. */
-  z-index: 1;
   box-sizing: border-box;
   width: 16rem;
   /* The cap must match widthLimits in panel-width.ts. */
@@ -848,23 +845,40 @@ h1 {
   border-right: 1px solid var(--border);
 }
 
-/* Beside the panel, not over it, so it never covers the scrollbar. No wider
-   than the tool rail's padding, so it never covers the rail's buttons. */
+/* Beside the panel, not over it, so it never covers the scrollbar. The negative
+   margins lay it over the canvas side without taking space. No wider than the
+   tool rail's padding, so it never covers the rail's buttons. */
 .resize-handle {
-  position: absolute;
-  inset-block: 0;
+  flex: none;
+  position: relative;
   z-index: 1;
+  box-sizing: border-box;
   width: 0.375rem;
   cursor: col-resize;
   touch-action: none;
 }
 
 .resize-handle-pages {
-  left: 100%;
+  margin-right: -0.375rem;
 }
 
 .resize-handle-side {
-  right: 100%;
+  margin-left: -0.375rem;
+}
+
+/* A collapsed panel leaves a strip with its own space at the window's edge.
+   Wider, as the system resizes the window from just beside it. */
+.resize-handle-collapsed {
+  width: 0.75rem;
+  margin-inline: 0;
+}
+
+.resize-handle-collapsed.resize-handle-pages {
+  border-right: 1px solid var(--border);
+}
+
+.resize-handle-collapsed.resize-handle-side {
+  border-left: 1px solid var(--border);
 }
 
 .resize-handle:hover,
