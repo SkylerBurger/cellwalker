@@ -7,6 +7,7 @@ import {
   type Walkthrough,
 } from "@panelwalker/format";
 import type { EditResult } from "./types.js";
+import { asSameView } from "./view-identity.js";
 
 // Pure, immutable edits of the book-level (`defaults`) and view-level display
 // settings. The cascade is cell, view, book, built-in default; cell-level
@@ -73,8 +74,9 @@ export function setBookSetting<K extends SettingKey>(
 
 /**
  * Sets a view's override of a book default, or removes it (inherit) with
- * `undefined`. Other views and all cells keep their identity. Throws
- * RangeError for a bad index or a value the schema rejects.
+ * `undefined`. Other views and all cells stay the same objects, and the view
+ * keeps its `viewIdentity`. Throws RangeError for a bad index or a value the
+ * schema rejects.
  */
 export function setViewSetting<K extends SettingKey>(
   doc: Walkthrough,
@@ -98,6 +100,6 @@ export function setViewSetting<K extends SettingKey>(
   else (next as Record<string, unknown>)[key] = value;
   return unchanged({
     ...doc,
-    views: doc.views.map((v, i) => (i === viewIndex ? next : v)),
+    views: doc.views.map((v, i) => (i === viewIndex ? asSameView(v, next) : v)),
   });
 }

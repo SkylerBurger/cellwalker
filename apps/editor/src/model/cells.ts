@@ -2,8 +2,10 @@ import type { Cell, Shape, View, Walkthrough } from "@panelwalker/format";
 import { withFreshBounds } from "../canvas/shape-edit.js";
 import { collectCellIds, newCellId } from "./cell-ids.js";
 import type { EditResult } from "./types.js";
+import { asSameView } from "./view-identity.js";
 
-// Pure, immutable cell edits. Views other than the edited one keep identity.
+// Pure, immutable cell edits. The other views stay the same objects, and the
+// edited one keeps its `viewIdentity`.
 
 function viewAt(doc: Walkthrough, viewIndex: number): View {
   const v = Number.isInteger(viewIndex) ? doc.views[viewIndex] : undefined;
@@ -30,7 +32,9 @@ function withCells(
   return {
     walkthrough: {
       ...doc,
-      views: doc.views.map((v, i) => (i === viewIndex ? { ...v, cells } : v)),
+      views: doc.views.map((v, i) =>
+        i === viewIndex ? asSameView(v, { ...v, cells }) : v,
+      ),
     },
     removedCells,
     droppedSettings: 0,
