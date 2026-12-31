@@ -304,21 +304,21 @@ A full-window dialog. Its buttons are icons in one dark row at the top center (#
 Playing: Edit shape, Fullscreen, Close. Editing a shape: Mask, Undo, Redo, Fullscreen,
 Done.
 
-| Control          | What it does                                         | Shown when                                             | Shortcut                 | Accessible name                    | Tooltip | Estimated use |
-| ---------------- | ---------------------------------------------------- | ------------------------------------------------------ | ------------------------ | ---------------------------------- | ------- | ------------- |
-| Mask             | Fades the mask, to show the artwork around the cell  | While editing                                          | Left and Right arrows    | Mask opacity                       | none    | sometimes     |
-| Undo, Redo       | Steps through the edits made since Edit shape        | While editing                                          | Ctrl/⌘+Z, Ctrl/⌘+Shift+Z | Undo, Redo                         | yes     | sometimes     |
-| Edit shape       | Shows the shape handles                              | Guided mode on a box or polygon cell, not editing      | none                     | Edit shape                         | yes     | sometimes     |
-| Fullscreen       | Enters or leaves fullscreen                          | Where the browser has it                               | F                        | Enter fullscreen, Leave fullscreen | yes     | sometimes     |
-| Done             | Hides the shape handles                              | While editing, in Close's place                        | Esc                      | Done                               | yes     | sometimes     |
-| Close            | Closes Preview and selects the last cell shown       | Not editing. Has focus on open                         | Esc                      | Close                              | yes     | often         |
-| Next or previous | Tap the right or left third (mirrored right to left) | Always                                                 | Left and Right arrows    | none                               | none    | often         |
-| Swipe            | Next or previous step                                | Touch or pen, not zoomed                               | Left and Right arrows    | none                               | none    | often         |
-| Zoom             | Pinch or mouse wheel                                 | Always                                                 | none                     | none                               | none    | sometimes     |
-| Pan              | Drag                                                 | Zoomed in                                              | none                     | none                               | none    | rare          |
-| Double-tap       | Unzoom, or switch between guided and page mode       | On the current cell (guided), a cell (page), or zoomed | none                     | none                               | none    | rare          |
-| Shape handles    | Drag to resize the box or move a polygon point       | While editing, when the camera is at rest              | none                     | none                               | none    | sometimes     |
-| Picture          | The playing page. Not a control                      | Always                                                 | none                     | none                               | none    | constant      |
+| Control          | What it does                                         | Shown when                                              | Shortcut                 | Accessible name                    | Tooltip | Estimated use |
+| ---------------- | ---------------------------------------------------- | ------------------------------------------------------- | ------------------------ | ---------------------------------- | ------- | ------------- |
+| Mask             | Fades the mask, to show the artwork around the cell  | While editing                                           | Left and Right arrows    | Mask opacity                       | none    | sometimes     |
+| Undo, Redo       | Steps through the edits made since Edit shape        | While editing                                           | Ctrl/⌘+Z, Ctrl/⌘+Shift+Z | Undo, Redo                         | yes     | sometimes     |
+| Edit shape       | Shows the shape handles                              | Not editing. Greyed out unless on a box or polygon cell | none                     | Edit shape                         | yes     | sometimes     |
+| Fullscreen       | Enters or leaves fullscreen                          | Where the browser has it                                | F                        | Enter fullscreen, Leave fullscreen | yes     | sometimes     |
+| Done             | Hides the shape handles                              | While editing, in Close's place                         | Esc                      | Done                               | yes     | sometimes     |
+| Close            | Closes Preview and selects the last cell shown       | Not editing. Has focus on open                          | Esc                      | Close                              | yes     | often         |
+| Next or previous | Tap the right or left third (mirrored right to left) | Always                                                  | Left and Right arrows    | none                               | none    | often         |
+| Swipe            | Next or previous step                                | Touch or pen, not zoomed                                | Left and Right arrows    | none                               | none    | often         |
+| Zoom             | Pinch or mouse wheel                                 | Always                                                  | none                     | none                               | none    | sometimes     |
+| Pan              | Drag                                                 | Zoomed in                                               | none                     | none                               | none    | rare          |
+| Double-tap       | Unzoom, or switch between guided and page mode       | On the current cell (guided), a cell (page), or zoomed  | none                     | none                               | none    | rare          |
+| Shape handles    | Drag to resize the box or move a polygon point       | While editing, when the camera is at rest               | none                     | none                               | none    | sometimes     |
+| Picture          | The playing page. Not a control                      | Always                                                  | none                     | none                               | none    | constant      |
 
 Preview itself is named by aria-label: Preview. Esc steps out one level: drag,
 then vertex selection, then edit mode, then Preview.

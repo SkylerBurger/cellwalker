@@ -28,7 +28,8 @@ interface PreviewBarProps {
 /**
  * Preview's buttons, in one row that hangs from the top of the window like the
  * editor's bar. Close is away while editing, so a stray click can't close
- * Preview.
+ * Preview. Edit shape is greyed out, not removed, where there is no shape: the
+ * bar is centred, so Close would move to where Fullscreen was.
  */
 export function PreviewBar({
   ref,
@@ -83,17 +84,16 @@ export function PreviewBar({
           <Separator />
         </>
       ) : (
-        editable && (
-          <>
-            <IconButton
-              ref={editRef}
-              label="Edit shape"
-              icon={SquarePen}
-              onClick={onEdit}
-            />
-            <Separator />
-          </>
-        )
+        <>
+          <IconButton
+            ref={editRef}
+            label="Edit shape"
+            icon={SquarePen}
+            unavailable={!editable}
+            onClick={onEdit}
+          />
+          <Separator />
+        </>
       )}
       <FullscreenButton />
       {editing ? (

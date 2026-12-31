@@ -40,6 +40,7 @@ import {
   type PreviewHistory,
 } from "../preview/preview-history.js";
 import { attachEditInput } from "../preview/preview-input.js";
+import { attachPressGuard } from "../preview/press-guard.js";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import type { Notice } from "../state/editor-store.js";
 import { withoutVertex } from "../state/vertex-actions.js";
@@ -121,6 +122,7 @@ export function PreviewOverlay({
   const closeRef = useRef<HTMLButtonElement>(null);
   // Set when the button with focus is about to go away with a mode change.
   const refocusBar = useRef(false);
+  const pressGuard = useRef<ReturnType<typeof attachPressGuard> | null>(null);
   const handlers = useRef({ onClose, onError, onEdit, onHistory });
   useEffect(() => {
     handlers.current = { onClose, onError, onEdit, onHistory };
@@ -213,15 +215,23 @@ export function PreviewOverlay({
 
   // Edit shape and Done are at opposite ends of the bar, and each goes away
   // when clicked. Without this, keyboard users would lose their place.
-  const noteBarFocus = () => {
+  const beforeModeChange = () => {
     refocusBar.current =
       barRef.current?.contains(document.activeElement) ?? false;
+    pressGuard.current?.arm();
   };
   useLayoutEffect(() => {
     if (!refocusBar.current) return;
     refocusBar.current = false;
-    (editRef.current ?? closeRef.current)?.focus();
+    editRef.current?.focus();
   }, [editing]);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const guard = attachPressGuard(dialog);
+    pressGuard.current = guard;
+    return () => guard.detach();
+  }, []);
 
   const startEditing = () => {
     const reader = readerRef.current;
@@ -232,11 +242,11 @@ export function PreviewOverlay({
     reader.goTo(editTarget.stepIndex);
     setSelectedVertex(null);
     updateHistory(NO_HISTORY);
-    noteBarFocus();
+    beforeModeChange();
     setEditing(true);
   };
   const stopEditing = () => {
-    noteBarFocus();
+    beforeModeChange();
     setEditing(false);
     setSelectedVertex(null);
     setToast(null);

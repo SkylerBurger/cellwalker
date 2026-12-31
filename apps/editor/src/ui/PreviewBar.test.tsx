@@ -66,11 +66,11 @@ describe("PreviewBar", () => {
     ]);
   });
 
-  it("has no Edit shape, nor its separator, with no shape to edit", () => {
-    expect(layout(render({ editable: false }))).toEqual([
-      "Enter fullscreen",
-      "Close",
-    ]);
+  it("keeps Edit shape in place, greyed out, with no shape to edit", () => {
+    const html = render({ editable: false });
+    expect(layout(html)).toEqual(layout(render()));
+    expect(button(html, "Edit shape")).toContain('aria-disabled="true"');
+    expect(button(render(), "Edit shape")).not.toContain("aria-disabled");
   });
 
   it("keeps Done when the cell being edited has no shape", () => {
