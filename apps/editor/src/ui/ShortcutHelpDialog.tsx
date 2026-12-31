@@ -1,6 +1,6 @@
 import { editorStore, useEditor } from "../state/app-store.js";
 import { Modal } from "./Modal.js";
-import { SHORTCUTS, groupShortcuts } from "./shortcuts.js";
+import { SHORTCUTS, combosText, groupShortcuts } from "./shortcuts.js";
 
 /** Keys the canvas handles itself, so they are not in SHORTCUTS. */
 export const CANVAS_KEYS_NOTE =
@@ -24,7 +24,7 @@ export function ShortcutHelpDialog() {
                 <tr key={s.id}>
                   <th scope="row">{s.description}</th>
                   <td>
-                    <kbd>{s.keys}</kbd>
+                    <kbd>{combosText(s.combos)}</kbd>
                   </td>
                 </tr>
               ))}

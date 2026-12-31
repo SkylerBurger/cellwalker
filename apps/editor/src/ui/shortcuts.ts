@@ -65,10 +65,18 @@ export interface ShortcutContext {
   target: ShortcutTarget;
 }
 
+/** Keys held together, and what the mouse does meanwhile, if anything. */
+export interface KeyCombo {
+  /** Each key as it is shown to the user, e.g. "Ctrl/⌘" and "Z". */
+  keys: readonly string[];
+  /** A mouse action, e.g. "drag". */
+  mouse?: string;
+}
+
 export interface Shortcut {
   id: ShortcutId;
-  /** How the key is shown to the user, e.g. "Ctrl/⌘+Z". */
-  keys: string;
+  /** The ways to press it. Any one of them works. */
+  combos: readonly KeyCombo[];
   description: string;
   group: ShortcutGroup;
   /** Whether the key combination alone matches (no guards applied). */
@@ -114,7 +122,7 @@ function toolShortcut(
 ): Shortcut {
   return {
     id,
-    keys: letter.toUpperCase(),
+    combos: [{ keys: [letter.toUpperCase()] }],
     description: `${label} tool`,
     group: "Tools",
     // Shift is tolerated so Caps Lock and Shift+letter still pick the tool.
@@ -125,7 +133,7 @@ function toolShortcut(
 export const SHORTCUTS: readonly Shortcut[] = [
   {
     id: "undo",
-    keys: "Ctrl/⌘+Z",
+    combos: [{ keys: ["Ctrl/⌘", "Z"] }],
     description: "Undo",
     group: "Edit",
     inCellList: true,
@@ -134,7 +142,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "redo",
-    keys: "Ctrl/⌘+Shift+Z or Ctrl+Y",
+    combos: [{ keys: ["Ctrl/⌘", "Shift", "Z"] }, { keys: ["Ctrl", "Y"] }],
     description: "Redo",
     group: "Edit",
     inCellList: true,
@@ -143,7 +151,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "duplicate-cell",
-    keys: "Ctrl/⌘+D",
+    combos: [{ keys: ["Ctrl/⌘", "D"] }],
     description: "Duplicate the selected cell",
     group: "Edit",
     inCellList: true,
@@ -155,7 +163,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "delete-cell",
-    keys: "Delete or Backspace",
+    combos: [{ keys: ["Delete"] }, { keys: ["Backspace"] }],
     description: "Delete the selected polygon point, or the cell",
     group: "Edit",
     noRepeat: true,
@@ -164,7 +172,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     // Before "preview", which shares the key.
     id: "close-polygon",
-    keys: "Enter",
+    combos: [{ keys: ["Enter"] }],
     description: "Close the polygon being drawn",
     group: "Edit",
     onInteractive: false,
@@ -178,21 +186,21 @@ export const SHORTCUTS: readonly Shortcut[] = [
   toolShortcut("polygon", "tool-polygon", "p", "Polygon"),
   {
     id: "view-previous",
-    keys: "PageUp",
+    combos: [{ keys: ["PageUp"] }],
     description: "Previous view",
     group: "Navigation",
     match: (e) => plain(e) && e.key === "PageUp",
   },
   {
     id: "view-next",
-    keys: "PageDown",
+    combos: [{ keys: ["PageDown"] }],
     description: "Next view",
     group: "Navigation",
     match: (e) => plain(e) && e.key === "PageDown",
   },
   {
     id: "go-to-view",
-    keys: "G",
+    combos: [{ keys: ["G"] }],
     description: "Go to a view",
     group: "Navigation",
     // Shift is tolerated, as for the tools.
@@ -200,7 +208,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "page-grid",
-    keys: "T",
+    combos: [{ keys: ["T"] }],
     description: "Find a view by its thumbnail",
     group: "Navigation",
     // Shift is tolerated, as for the tools.
@@ -208,7 +216,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "preview",
-    keys: "Enter",
+    combos: [{ keys: ["Enter"] }],
     description: "Open the preview",
     group: "Navigation",
     onInteractive: false,
@@ -218,7 +226,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "fullscreen",
-    keys: "F",
+    combos: [{ keys: ["F"] }],
     description: "Enter or leave fullscreen",
     group: "Navigation",
     inCellList: true,
@@ -227,11 +235,68 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: "help",
-    keys: "?",
+    combos: [{ keys: ["?"] }],
     description: "Show keyboard shortcuts",
     group: "Help",
     // "?" needs Shift on most layouts, so Shift is allowed.
     match: (e) => noModifiers(e) && e.key === "?",
+  },
+];
+
+export interface CanvasKey {
+  description: string;
+  combos: readonly KeyCombo[];
+}
+
+/**
+ * Keys the canvas handles itself, for the help dialog only: they are not in
+ * SHORTCUTS, and nothing here makes them work.
+ */
+export const CANVAS_KEYS: readonly {
+  title: string;
+  keys: readonly CanvasKey[];
+}[] = [
+  {
+    title: "On the canvas",
+    keys: [
+      { description: "Zoom in", combos: [{ keys: ["+"] }] },
+      { description: "Zoom out", combos: [{ keys: ["−"] }] },
+      { description: "Fit the view", combos: [{ keys: ["0"] }] },
+      {
+        description: "Pan",
+        combos: [{ keys: ["Arrow keys"] }, { keys: ["Space"], mouse: "drag" }],
+      },
+      { description: "Cancel a drawing", combos: [{ keys: ["Esc"] }] },
+      {
+        description: "Remove the last polygon point",
+        combos: [{ keys: ["Backspace"] }],
+      },
+      {
+        description: "Move only horizontally or vertically",
+        combos: [{ keys: ["Shift"], mouse: "draw or drag" }],
+      },
+    ],
+  },
+  {
+    title: "Shaping the selected cell",
+    keys: [
+      {
+        description: "Select a polygon point",
+        combos: [{ keys: [], mouse: "click" }],
+      },
+      {
+        description: "Add a point to a polygon’s outline",
+        combos: [{ keys: ["Alt/⌥"], mouse: "click" }],
+      },
+      {
+        description: "Add a point and move it",
+        combos: [{ keys: ["Alt/⌥"], mouse: "drag" }],
+      },
+      {
+        description: "Turn a box into a polygon",
+        combos: [{ keys: ["Alt/⌥"], mouse: "click or drag a corner" }],
+      },
+    ],
   },
 ];
 
@@ -332,9 +397,16 @@ export function groupShortcuts(
   })).filter((section) => section.shortcuts.length > 0);
 }
 
+/** Combinations as one line of text, e.g. "Delete or Backspace". */
+export function combosText(combos: readonly KeyCombo[]): string {
+  return combos
+    .map(({ keys, mouse }) => [...keys, ...(mouse ? [mouse] : [])].join("+"))
+    .join(" or ");
+}
+
 /** The display label for a shortcut, e.g. "Ctrl/⌘+Z". */
 export function shortcutKeys(id: ShortcutId): string {
   const shortcut = SHORTCUTS.find((s) => s.id === id);
   if (!shortcut) throw new Error(`Unknown shortcut: ${id}`);
-  return shortcut.keys;
+  return combosText(shortcut.combos);
 }

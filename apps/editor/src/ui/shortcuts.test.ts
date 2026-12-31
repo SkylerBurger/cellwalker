@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CANVAS_KEYS,
   SHORTCUTS,
   groupShortcuts,
   shortcutKeys,
@@ -163,7 +164,12 @@ describe("table", () => {
     const ids = SHORTCUTS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const s of SHORTCUTS) {
-      expect(s.keys).not.toBe("");
+      expect(s.combos.length).toBeGreaterThan(0);
+      for (const { keys } of s.combos) {
+        expect(keys.length).toBeGreaterThan(0);
+        // Each key is on its own, not "Ctrl+Z" in one.
+        for (const k of keys) expect(k).toMatch(/^[^+\s]+$/);
+      }
       expect(s.description).not.toBe("");
     }
     expect(new Set(SHORTCUTS.map((s) => s.group))).toEqual(
@@ -400,5 +406,24 @@ describe("shortcut labels", () => {
   it("looks a label up by id", () => {
     expect(shortcutKeys("undo")).toBe("Ctrl/⌘+Z");
     expect(shortcutKeys("help")).toBe("?");
+  });
+
+  it("joins the keys of a combination, and alternatives with or", () => {
+    expect(shortcutKeys("redo")).toBe("Ctrl/⌘+Shift+Z or Ctrl+Y");
+    expect(shortcutKeys("delete-cell")).toBe("Delete or Backspace");
+  });
+});
+
+describe("canvas keys", () => {
+  it("each say what they do, with a key or a mouse action", () => {
+    const all = CANVAS_KEYS.flatMap((section) => section.keys);
+    const descriptions = all.map((k) => k.description);
+    expect(new Set(descriptions).size).toBe(all.length);
+    for (const { combos } of all) {
+      expect(combos.length).toBeGreaterThan(0);
+      for (const { keys, mouse } of combos) {
+        expect(keys.length > 0 || mouse !== undefined).toBe(true);
+      }
+    }
   });
 });
