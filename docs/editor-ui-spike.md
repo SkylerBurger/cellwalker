@@ -33,19 +33,19 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 | Area                  | What it holds                                                                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, pages panel toggle, previous and next view (only while the pages panel is hidden), page number field and page count, Find a page    |
+| Header, left          | Menu, views panel toggle, previous and next view with the view number field and view count between them, Find a view                      |
 | Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                              |
 | Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                              |
 | Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |
-| Pages panel (left)    | Thumbnails and Add as view, as today                                                                                                      |
+| Views panel (left)    | Thumbnails and Add as view, as today                                                                                                      |
 | Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                                                         |
 | Side panel, Cells tab | The cell list, as today                                                                                                                   |
 | Side panel, View tab  | The view's page numbers and file names, Pair with next page or Split spread, and the view's background, transition and full page settings |
 | Side panel, Book tab  | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair              |
 
 - **Previous and next view** do the same as PageUp and PageDown, and show
-  "View 2 of 4" between them. They exist because hiding the pages panel would
-  otherwise leave no visible way to change view.
+  "View 2 of 4" between them, where the number can be typed over. They are always
+  shown, so the header does not shift when the views panel is hidden (PW-177).
 - **The polygon buttons** sit in the header, so they never cover the page.
 - **The file name** is in the Book tab in full, and in the browser tab's title. The
   header has no room to spare for it.
@@ -85,7 +85,7 @@ Each issue leaves the editor working, so they can ship one at a time.
 
 Settled in [#84](https://github.com/SkylerBurger/panelwalker/issues/84).
 
-- The previous and next arrows point up and down, like the list in the pages panel
+- The previous and next arrows point up and down, like the list in the views panel
   and the PageUp and PageDown keys. They mean the same in every book, so nothing
   flips for right-to-left books.
 - Hidden panels stay hidden the next time the editor opens. The choice is kept in
@@ -97,23 +97,24 @@ Settled in [#101](https://github.com/SkylerBurger/panelwalker/issues/101).
 
 - Each panel's inner edge is a handle: drag it, or focus it and use the arrow keys,
   Home and End. A double click goes back to the default width, and Esc cancels a drag.
-- The pages panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
+- The views panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
   more than 30% of the window. Widths are kept with the other preferences.
-- Thumbnails grow and shrink with the pages panel.
-- Captions show page numbers, not file names. The View tab lists the file names, so
-  they don't depend on a tooltip that touch users can't open. A missing page's
-  caption is its file name, because it has no number.
+- Thumbnails grow and shrink with the views panel.
+- Captions show view numbers, and page numbers only for pages in no view (PW-177).
+  The View tab lists the page numbers and file names, so they don't depend on a
+  tooltip that touch users can't open.
 
 ### Thumbnail grid
 
 Settled in [#112](https://github.com/SkylerBurger/panelwalker/issues/112).
 
-- A Find a page button (`layout-grid`) beside the page number field, or `T`, opens a
-  near-fullscreen dialog. In the header it stays reachable with the pages panel hidden.
+- A Find a view button (`layout-grid`) beside the view number field, or `T`, opens a
+  near-fullscreen dialog. In the header it stays reachable with the views panel hidden.
+- Its "Page number" field goes to the view with that page (PW-177).
 - One tile per view, 240px high, so a spread is one wide tile. Pages in no view are
   dimmed and can't be picked.
 - Moving through the grid does not select a view. Enter, Space or a click does.
-- The button hides with the page count while a polygon is being drawn in a window of
+- The button hides while a polygon is being drawn in a window of
   1400px or less.
 
 ### Polygon buttons
@@ -175,10 +176,10 @@ The header only shows with a book open.
 
 ### Page strip
 
-| Control        | What it does                                                      | Shown when                                                    | Shortcut                                       | Accessible name                                    | Tooltip                                                       | Estimated use |
-| -------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------- | ------------- |
-| View thumbnail | Selects the view. Shows number, layout chip, cell count and pages | One per view                                                  | PageUp, PageDown. Up, Down, Home, End in strip | aria-label: "View N, page X, layout, N cells"      | none on the button. Layout chip and page names have their own | constant      |
-| Add as view    | Adds an unused page to the walkthrough                            | One per page not in the walkthrough. Disabled if size unknown | none                                           | text: Add as view (the same for every unused page) | none                                                          | sometimes     |
+| Control        | What it does                                               | Shown when                                                    | Shortcut                                       | Accessible name                                    | Tooltip                                                       | Estimated use |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------- | ------------- |
+| View thumbnail | Selects the view. Shows number, layout chip and cell count | One per view                                                  | PageUp, PageDown. Up, Down, Home, End in strip | aria-label: "View N, page X, layout, N cells"      | none on the button. Layout chip and page names have their own | constant      |
+| Add as view    | Adds an unused page to the walkthrough                     | One per page not in the walkthrough. Disabled if size unknown | none                                           | text: Add as view (the same for every unused page) | none                                                          | sometimes     |
 
 The strip scrolls. It has no drag to reorder, and no control to remove a view.
 
