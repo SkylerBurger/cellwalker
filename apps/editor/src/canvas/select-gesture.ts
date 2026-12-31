@@ -8,6 +8,7 @@ import {
   insertVertex,
   moveVertex,
   nearestOnOutline,
+  polygonFromRect,
   resizeRect,
   type OutlineSpot,
   type RectHandle,
@@ -121,6 +122,59 @@ export function withVertexAt(shape: Shape, spot: OutlineSpot): PolygonShape {
       spot.point,
     ) as PolygonShape["points"],
   };
+}
+
+/** What a press with Alt held does to the selected shape. */
+export interface AltPress {
+  /** The polygon it makes, before any drag. */
+  base: PolygonShape;
+  /** The vertex of `base` that is pressed. */
+  index: number;
+  /** Where that vertex is, view units. */
+  point: Point;
+  /** The box corner that converts the box, or null when a vertex is added. */
+  corner: RectHandle | null;
+}
+
+/** The corners in the order `polygonFromRect` puts them. */
+const CORNERS: readonly RectHandle[] = ["nw", "ne", "se", "sw"];
+
+/**
+ * What a press at `p` (view units) with Alt held does: adds a vertex to a
+ * polygon's outline, or turns a box into a polygon at one of its corners. Null
+ * if it does neither. On a small box, the nearest handle decides, so the edge
+ * handles still resize.
+ */
+export function altPress(
+  shape: Shape | null | undefined,
+  p: Point,
+  zoom: number,
+): AltPress | null {
+  if (shape?.type !== "rect") {
+    const spot = addSpot(shape, p, zoom);
+    return (
+      spot && {
+        base: withVertexAt(shape!, spot),
+        index: spot.index,
+        point: spot.point,
+        corner: null,
+      }
+    );
+  }
+  const rect = shape as RectShape;
+  let nearest: RectHandle | null = null;
+  let distance = viewUnits(ADD_REACH_PX, zoom);
+  for (const { handle, point } of rectHandlePoints(rect)) {
+    const d = Math.hypot(point[0] - p[0], point[1] - p[1]);
+    if (d < distance) {
+      nearest = handle;
+      distance = d;
+    }
+  }
+  const index = nearest ? CORNERS.indexOf(nearest) : -1;
+  if (index < 0) return null;
+  const base = polygonFromRect(rect);
+  return { base, index, point: base.points[index]!, corner: nearest };
 }
 
 const sameRect = (a: RectShape, b: RectShape) =>

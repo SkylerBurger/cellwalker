@@ -1,10 +1,11 @@
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { Copy, GripVertical, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Trash2, VectorSquare } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
   beginCellDrag,
   cellRows,
+  convertToPolygon,
   deleteCell,
   dropCell,
   duplicateCell,
@@ -15,10 +16,14 @@ import {
 import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { IconButton } from "./IconButton.js";
+import { usePolygonDraft } from "./polygon-draft-state.js";
 import { shortcutKeys } from "./shortcuts.js";
 import { useReorderDrag } from "./use-reorder-drag.js";
 
 function Row({ row, selected }: { row: CellRow; selected: boolean }) {
+  // Converting and duplicating switch the tool, which would drop the polygon
+  // being drawn for good: undo can't bring it back.
+  const drawing = usePolygonDraft() !== null;
   const { ref, handleRef, isDragging } = useSortable({
     id: row.id,
     index: row.index,
@@ -44,11 +49,29 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
         <span className="cell-number">{row.number}</span>
         <span className="cell-row-label">{row.label}</span>
       </button>
+      {row.isBox && (
+        <IconButton
+          className="cell-row-convert"
+          label={`Convert cell ${row.number} to a polygon`}
+          icon={VectorSquare}
+          keys="Alt+click a corner (on the canvas)"
+          unavailable={drawing}
+          onClick={(event) => {
+            // This button goes away with the box; keep the focus in the row.
+            event.currentTarget
+              .closest(".cell-row")
+              ?.querySelector<HTMLElement>(".cell-row-select")
+              ?.focus();
+            convertToPolygon(editorStore, row.index);
+          }}
+        />
+      )}
       <IconButton
         className="cell-row-duplicate"
         label={`Duplicate cell ${row.number}`}
         icon={Copy}
         keys={shortcutKeys("duplicate-cell")}
+        unavailable={drawing}
         onClick={() => duplicateCell(editorStore, row.index)}
       />
       <IconButton

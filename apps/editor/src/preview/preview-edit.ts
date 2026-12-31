@@ -17,10 +17,9 @@ import type { ViewTransform } from "@panelwalker/player";
 import type { Point } from "@panelwalker/geometry";
 import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import {
-  addSpot,
+  altPress,
   dragShape,
   rectHandlePoints,
-  withVertexAt,
   type Drag,
 } from "../canvas/select-gesture.js";
 import type { RectHandle } from "../canvas/shape-edit.js";
@@ -111,7 +110,7 @@ export interface PreviewDrag {
   handle: PreviewHandle;
   /** The shape when the drag began. */
   original: Shape;
-  /** What the drag changes: `original`, plus the vertex this press added. */
+  /** What the drag changes: `original`, plus what an Alt press did to it. */
   base: Shape;
   /** Pointer position at pointer-down, screen px. */
   startScreen: Point;
@@ -149,31 +148,30 @@ export function startPreviewDrag(
 }
 
 /**
- * A press that adds a vertex to a polygon where the outline is nearest to
- * `screenPoint`, and then drags it. Null where the canvas would not add one
- * either: too far from the outline, too close to a vertex, or not a polygon.
+ * A press with Alt held: adds a vertex to a polygon where the outline is
+ * nearest to `screenPoint`, or turns a box into a polygon at a corner, and then
+ * drags that vertex. Null where Alt does nothing on the canvas either.
  */
-export function startPreviewAdd(
+export function startPreviewAlt(
   shape: Shape,
   screenPoint: Point,
   transform: ViewTransform,
 ): PreviewDrag | null {
-  const spot = addSpot(
+  const alted = altPress(
     shape,
     transform.screenToView(screenPoint),
     transform.zoom,
   );
-  if (!spot) return null;
+  if (!alted) return null;
   const handle: PreviewHandle = {
     kind: "vertex",
-    index: spot.index,
-    screen: transform.viewToScreen(spot.point),
+    index: alted.index,
+    screen: transform.viewToScreen(alted.point),
   };
-  const base = withVertexAt(shape, spot);
   return {
     ...startPreviewDrag(shape, handle, screenPoint),
-    base,
-    shape: base,
+    base: alted.base,
+    shape: alted.base,
   };
 }
 
@@ -241,8 +239,8 @@ export function updatePreviewDrag(
 
 /**
  * The edit that applies the drag to cell `cellIndex` of view `viewIndex`, or
- * null if it left the shape unchanged. A press that added a vertex counts even
- * if it never passed the threshold.
+ * null if it left the shape unchanged. An Alt press that changed the shape counts
+ * even if it never passed the threshold.
  */
 export function commitPreviewDrag(
   doc: Walkthrough,
@@ -251,7 +249,7 @@ export function commitPreviewDrag(
   drag: PreviewDrag,
 ): EditResult | null {
   // `dragShape` returns the base itself when nothing changed, and without an
-  // added vertex that is the original.
+  // Alt press that is the original.
   if (drag.shape === drag.original) return null;
   return updateCellShape(doc, viewIndex, cellIndex, drag.shape);
 }

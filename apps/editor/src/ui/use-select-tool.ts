@@ -11,10 +11,9 @@ import { nextVertexLock, type CornerLock } from "../canvas/axis-lock.js";
 import { cellsAt, nextCellDown } from "../canvas/stack.js";
 import { screenToView } from "../canvas/camera.js";
 import {
-  addSpot,
+  altPress,
   dragShape,
   RECT_HANDLES,
-  withVertexAt,
   type Drag,
 } from "../canvas/select-gesture.js";
 import type { RectHandle } from "../canvas/shape-edit.js";
@@ -65,7 +64,7 @@ interface Gesture {
   view: number;
   /** The cell's shape when the press began. */
   original: Shape;
-  /** What the drag changes: `original`, plus the vertex this press added. */
+  /** What the drag changes: `original`, plus what an Alt press did to it. */
   base: Shape;
   /** The shape as shown now. */
   shape: Shape;
@@ -83,15 +82,15 @@ interface Gesture {
 const cellShape = (view: number, cell: number): Shape | undefined =>
   editorStore.getState().walkthrough?.views[view]?.cells[cell]?.shape;
 
-/** Whether the select tool has a polygon selected: Alt then adds a vertex. */
-function canAddVertex(): boolean {
+/**
+ * Whether the select tool has a shape selected that Alt works on: it adds a
+ * vertex to a polygon, and turns a box into one.
+ */
+function altApplies(): boolean {
   const { tool, selectedView, selectedCell } = editorStore.getState();
-  return (
-    !modalIsOpen() &&
-    tool === "select" &&
-    selectedCell !== null &&
-    cellShape(selectedView, selectedCell)?.type === "polygon"
-  );
+  if (modalIsOpen() || tool !== "select" || selectedCell === null) return false;
+  const type = cellShape(selectedView, selectedCell)?.type;
+  return type === "polygon" || type === "rect";
 }
 
 const previewOf = (g: Gesture): SelectPreview => ({
@@ -170,14 +169,15 @@ function dragTo(
 
 /**
  * The select tool: click selects a cell or a vertex, drag moves, handles resize
- * or move vertices (in one direction while Shift is held), and Alt adds one. The preview is local state;
- * the walkthrough changes once, on release. Panning is routed away by the
- * caller before these run.
+ * or move vertices (in one direction while Shift is held), and Alt adds one or
+ * turns a box into a polygon at a corner. The preview is local state; the
+ * walkthrough changes once, on release. Panning is routed away by the caller
+ * before these run.
  */
 export function useSelectTool(input: CanvasToolsInput): SelectTool {
   const [preview, setPreview] = useState<SelectPreview | null>(null);
   const gesture = useRef<Gesture | null>(null);
-  const alt = useAltHover(canAddVertex);
+  const alt = useAltHover(altApplies);
   const { move: moveAlt, hide: hideAlt } = alt;
 
   const latest = useRef(input);
@@ -252,15 +252,15 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       const start = screenToView(cameraRef.current, getViewport(), screen);
       const selectedShape =
         selected === null ? undefined : cellShape(view, selected);
-      const spot = onlyAlt(event)
-        ? addSpot(selectedShape, start, cameraRef.current.zoom)
+      const alted = onlyAlt(event)
+        ? altPress(selectedShape, start, cameraRef.current.zoom)
         : null;
       const hit = pressTarget(event, selectedShape);
       let cell: number;
       let drag: Drag;
-      if (spot && selected !== null) {
+      if (alted && selected !== null) {
         cell = selected;
-        drag = { kind: "vertex", index: spot.index };
+        drag = { kind: "vertex", index: alted.index };
       } else if (hit && "drag" in hit && selected !== null) {
         cell = selected;
         drag = hit.drag;
@@ -284,7 +284,7 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       hideAlt();
-      const base = spot ? withVertexAt(original, spot) : original;
+      const base = alted?.base ?? original;
       gesture.current = {
         id: event.pointerId,
         drag,
@@ -301,8 +301,8 @@ export function useSelectTool(input: CanvasToolsInput): SelectTool {
         wasSelected: drag.kind === "move" && cell === selected,
       };
       setGestureActive(true);
-      // Show the added vertex now, not once it is dragged or released.
-      if (spot) setPreview(previewOf(gesture.current));
+      // Show the vertex now, not once it is dragged or released.
+      if (alted) setPreview(previewOf(gesture.current));
     },
     [hideAlt],
   );

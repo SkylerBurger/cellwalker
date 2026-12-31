@@ -189,7 +189,10 @@
         keyboard, focus the grip, press <kbd>Space</kbd>, move with the arrow
         keys, and press <kbd>Space</kbd> again to drop it.
       </p>
-      <p>The buttons beside each cell duplicate and delete it.</p>
+      <p>
+        The buttons beside each cell duplicate and delete it. A box also has one
+        that <a href="#convert">turns it into a polygon</a>.
+      </p>
       <h2 id="adjust">Adjust shapes</h2>
       <p>
         Choose the <strong>Select</strong> tool (<kbd>V</kbd>) and click a cell.
@@ -213,6 +216,12 @@
           <kbd>Delete</kbd>. A polygon keeps at least three points, and its
           outline can’t cross itself.
         </li>
+        <li id="convert">
+          <strong>Turn a box into a polygon:</strong> hold <kbd>Alt</kbd> and
+          click one of its corners, or use the button beside the cell in the
+          <strong>Cells</strong> tab. Nothing moves until you drag a point.
+          Press and drag a corner to do both in one go.
+        </li>
         <li>
           <strong>Delete the cell:</strong> press <kbd>Delete</kbd> with no
           point selected.
@@ -228,6 +237,11 @@
         />
         <figcaption>A selected polygon. Drag any of the points.</figcaption>
       </figure>
+      <p>
+        When a reveal grows from a box to a polygon that shares some of its
+        corners, duplicate the box, turn the copy into a polygon, and move only
+        the points that differ. The others stay exactly on the first box.
+      </p>
 
       <p>
         Made a mistake? Undo is <kbd>Ctrl</kbd>+<kbd>Z</kbd>, or
@@ -304,8 +318,9 @@
       </p>
       <ul>
         <li>
-          <strong>Drag the handles or points</strong>, and add or remove polygon
-          points, just as on the canvas.
+          <strong>Drag the handles or points</strong>, add or remove polygon
+          points, or turn a box into a polygon at a corner, just as on the
+          canvas.
         </li>
         <li>
           <strong>Move the Mask slider</strong> to see through the background

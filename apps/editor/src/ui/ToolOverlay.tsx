@@ -3,6 +3,7 @@ import type { Point } from "@panelwalker/geometry";
 import { shapeOutline } from "../canvas/outline.js";
 import type { RubberBand } from "../canvas/polygon-draft.js";
 import { handleCursor, rectHandlePoints } from "../canvas/select-gesture.js";
+import type { RectHandle } from "../canvas/shape-edit.js";
 import type { Tool } from "../state/editor-store.js";
 import { OutlineShape } from "./CanvasContent.js";
 
@@ -72,11 +73,14 @@ function Handles({
   shape,
   zoom,
   vertex,
+  converting,
 }: {
   shape: Shape;
   zoom: number;
   /** The selected vertex, or null. */
   vertex: number | null;
+  /** The box corner a click would turn into a vertex, or null. */
+  converting: RectHandle | null;
 }) {
   if (shape.type === "rect") {
     return rectHandlePoints(shape as RectShape).map(({ handle, point }) => (
@@ -85,7 +89,7 @@ function Handles({
         x={point[0]}
         y={point[1]}
         zoom={zoom}
-        round={false}
+        round={handle === converting}
         cursor={handleCursor(handle)}
         data-handle={handle}
       />
@@ -211,6 +215,7 @@ export function ToolOverlay({
   vertex,
   preview,
   adding,
+  converting,
   polygon,
 }: {
   tool: Tool;
@@ -225,6 +230,8 @@ export function ToolOverlay({
   preview: Shape | null;
   /** Where a click would add a vertex, or null. */
   adding: Point | null;
+  /** The box corner a click would turn into a vertex, or null. */
+  converting: RectHandle | null;
   /** The polygon being drawn, or null. */
   polygon: PolygonPreview | null;
 }) {
@@ -243,7 +250,14 @@ export function ToolOverlay({
           vectorEffect="non-scaling-stroke"
         />
       )}
-      {shape && <Handles shape={shape} zoom={zoom} vertex={vertex} />}
+      {shape && (
+        <Handles
+          shape={shape}
+          zoom={zoom}
+          vertex={vertex}
+          converting={converting}
+        />
+      )}
     </>
   );
 }

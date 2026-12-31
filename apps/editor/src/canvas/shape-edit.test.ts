@@ -9,6 +9,7 @@ import {
   moveShape,
   moveVertex,
   nearestOnOutline,
+  polygonFromRect,
   rectFromDrag,
   removeVertex,
   resizeRect,
@@ -471,6 +472,22 @@ describe("canClose", () => {
         0.01,
       ),
     ).toBe(false);
+  });
+});
+
+describe("polygonFromRect", () => {
+  it("keeps unknown fields and drops the box's own", () => {
+    const box = { ...rectShape(0.25, 0.5, 0.5, 0.25), note: "kept" };
+    expect(polygonFromRect(box)).toEqual({
+      type: "polygon",
+      note: "kept",
+      points: [
+        [0.25, 0.5],
+        [0.75, 0.5],
+        [0.75, 0.75],
+        [0.25, 0.75],
+      ],
+    });
   });
 });
 
