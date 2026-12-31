@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPageJump, viewPageNumbers } from "./page-jump.js";
+import { findPageJump } from "./page-jump.js";
 import { deepFreeze, makeDoc, narrow, view } from "./test-helpers.js";
 
 // p5 is in no view, p2 is in two, and the archive has no "gone".
@@ -57,20 +57,5 @@ describe("findPageJump", () => {
 
   it("reports a page in no view", () => {
     expect(jump("5")).toEqual({ kind: "unused", page: 5 });
-  });
-});
-
-describe("viewPageNumbers", () => {
-  it.each([
-    ["a single page", 0, "1"],
-    ["a spread", 1, "2–3"],
-    ["a spread listed backwards", 6, "2–3"],
-    ["pages that are apart", 3, "1, 4"],
-    ["the same page twice", 7, "4"],
-    ["a missing page", 4, ""],
-    ["a missing page beside another", 5, "4"],
-    ["no such view", 99, ""],
-  ])("shows %s", (_, index, expected) => {
-    expect(viewPageNumbers(walkthrough, index, archiveOrder)).toBe(expected);
   });
 });

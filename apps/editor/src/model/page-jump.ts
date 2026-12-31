@@ -33,24 +33,3 @@ export function findPageJump(text: string, input: PageJumpInput): PageJump {
     ? { kind: "unused", page }
     : { kind: "view", viewIndex };
 }
-
-/**
- * The page numbers of a view, lowest first: "12", "12–13", or "12, 40" if they
- * are not next to each other. Empty if there is no such view, or the archive
- * has none of its pages.
- */
-export function viewPageNumbers(
-  walkthrough: Walkthrough,
-  viewIndex: number,
-  archiveOrder: readonly string[],
-): string {
-  const files = walkthrough.views[viewIndex]?.pages ?? [];
-  const numbers = [...new Set(files)]
-    .map((file) => archiveOrder.indexOf(file) + 1)
-    .filter((n) => n > 0)
-    .sort((a, b) => a - b);
-  const [first, second] = numbers;
-  return numbers.length === 2 && second === first! + 1
-    ? `${first}–${second}`
-    : numbers.join(", ");
-}

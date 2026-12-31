@@ -63,7 +63,6 @@ export {
 } from "./page-order.js";
 export {
   findPageJump,
-  viewPageNumbers,
   type PageJump,
   type PageJumpInput,
 } from "./page-jump.js";

@@ -43,7 +43,7 @@ describe("sameWidth", () => {
 });
 
 describe("movedWidth", () => {
-  it("widens the pages panel and narrows the side panel on a move right", () => {
+  it("widens the views panel and narrows the side panel on a move right", () => {
     expect(movedWidth("pages", 16, 2, limits)).toBe(18);
     expect(movedWidth("side", 16, 2, limits)).toBe(14);
   });

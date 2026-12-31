@@ -76,7 +76,7 @@ function InsertPageButton() {
 }
 
 /**
- * The top of the pages panel: turns the page controls on and off. They change
+ * The top of the views panel: turns the page controls on and off. They change
  * the comic's own pages, or which pages the walkthrough shows.
  */
 export function PageTools() {

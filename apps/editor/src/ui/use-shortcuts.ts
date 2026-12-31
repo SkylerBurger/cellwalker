@@ -11,7 +11,6 @@ import { fullscreen } from "./fullscreen.js";
 import { gestureIsActive } from "./gesture-state.js";
 import { isInCellList } from "./cell-list-target.js";
 import { modalIsOpen } from "./modal-state.js";
-import { focusPageField } from "./page-field-focus.js";
 import { getPolygonDraft } from "./polygon-draft-state.js";
 import {
   isClaimedOnly,
@@ -21,6 +20,7 @@ import {
   type ShortcutId,
   type ShortcutTarget,
 } from "./shortcuts.js";
+import { focusViewField } from "./view-field-focus.js";
 
 const TYPING =
   "textarea, select, [contenteditable]:not([contenteditable=false])";
@@ -60,8 +60,8 @@ export function runShortcut(id: ShortcutId) {
       return state.selectView(state.selectedView - 1);
     case "view-next":
       return state.selectView(state.selectedView + 1);
-    case "go-to-page":
-      return focusPageField();
+    case "go-to-view":
+      return focusViewField();
     case "page-grid":
       return state.openGrid();
     case "delete-cell": {

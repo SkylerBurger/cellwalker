@@ -47,32 +47,8 @@ export function addPageHint(pagesOpen: boolean, editingPages: boolean): string {
       : "Turn on Edit pages and add a page from the strip";
   }
   return editingPages
-    ? "Open the pages panel and add a page"
-    : "Open the pages panel, turn on Edit pages and add a page";
-}
-
-interface CaptionPage {
-  file: string;
-  /** Position in the page order, or null if the archive has no such page. */
-  number: number | null;
-}
-
-/**
- * The lines under a thumbnail: "Page 5", "Pages 5–6" or, if they are not
- * neighbours, "Pages 5 and 9". Missing pages have no number, so each gets a
- * line with its file name.
- */
-export function pageCaptions(pages: readonly CaptionPage[]): string[] {
-  const numbers = pages
-    .flatMap((page) => page.number ?? [])
-    .sort((a, b) => a - b);
-  const missing = pages.filter((page) => page.number === null);
-  const lines = missing.map((page) => page.file);
-  const [first, second] = numbers;
-  if (first === undefined) return lines;
-  if (second === undefined) return [`Page ${first}`, ...lines];
-  const joiner = numbers.length === 2 && second === first + 1 ? "–" : " and ";
-  return [`Pages ${numbers.join(joiner)}`, ...lines];
+    ? "Open the views panel and add a page"
+    : "Open the views panel, turn on Edit pages and add a page";
 }
 
 const WHY_REMOVED =

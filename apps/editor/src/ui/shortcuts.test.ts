@@ -78,8 +78,8 @@ describe("bindings", () => {
   });
 
   it("G goes to a page, in either case, without Ctrl/Cmd/Alt", () => {
-    expect(match(key("g"))).toBe("go-to-page");
-    expect(match(key("G", { shiftKey: true }))).toBe("go-to-page");
+    expect(match(key("g"))).toBe("go-to-view");
+    expect(match(key("G", { shiftKey: true }))).toBe("go-to-view");
     expect(match(key("g", { ctrlKey: true }))).toBeNull();
     expect(match(key("g", { metaKey: true }))).toBeNull();
     expect(match(key("g", { altKey: true }))).toBeNull();
