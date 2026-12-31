@@ -55,7 +55,7 @@ The views panel and the side panel can be resized by their inner edge and hidden
 - **A panel collapses at half its minimum width**, during the drag. Between that and the minimum it stays at its minimum. `draggedWidth` in `src/state/panel-width.ts` has the rule, and it works the same for dragging a collapsed panel out.
 - **The drag and the header button change the same preference.** The drag changes it as it crosses that point, not on release, and Esc puts it back.
 - **Collapsing never saves a width**, so the header button brings the panel back as wide as it was.
-- **The handle sits beside its panel, not in it** (`src/ui/ResizablePanel.tsx`). A hidden panel would take the handle with it and end the drag. For a collapsed panel the handle is a strip at the window's edge, for the pointer only.
+- **The handle sits beside its panel, not in it** (`src/ui/ResizablePanel.tsx`). A hidden panel would take the handle with it and end the drag. For a collapsed panel the handle lies over the window's edge, takes no space and shows only under the pointer. It has no keys there.
 
 ## Converting a box
 

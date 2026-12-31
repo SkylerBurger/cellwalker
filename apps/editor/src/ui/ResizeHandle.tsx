@@ -20,7 +20,7 @@ const LABELS: Record<PanelName, string> = {
 
 interface ResizeHandleProps {
   panel: PanelName;
-  /** Whether the panel is open. If not, the handle is a strip to drag it out. */
+  /** Whether the panel is open. If not, the handle drags it out. */
   open: boolean;
   /** The panel's width in rem, as shown, or null before it is measured. */
   width: number | null;
@@ -41,10 +41,10 @@ interface ResizeHandleProps {
  * The inner edge of a panel: drag it, or focus it and use the arrow keys, Home
  * and End. A double click goes back to the default width, and Esc cancels a drag.
  *
- * Dragging it far enough in collapses the panel, and leaves a strip at the
+ * Dragging it far enough in collapses the panel, and the handle stays at the
  * window's edge to drag it out again. It has to stay the same element beside the
- * panel, not in it, or it would lose the pointer when the panel is hidden. The
- * strip is for the pointer only: the header button does the same from the keyboard.
+ * panel, not in it, or it would lose the pointer when the panel is hidden. While
+ * collapsed it is for the pointer only: the header button covers the keyboard.
  *
  * A small window can show less than the saved width. A drag or key press that
  * changes nothing on screen saves nothing, so the saved width survives.
@@ -75,9 +75,9 @@ export function ResizeHandle({
 
   useEffect(() => () => drag.current?.listener.abort(), []);
 
-  // Don't leave focus on the strip. PanelToggle does this for the panel itself.
-  // The strip keeps a tabIndex of -1, as without one the browser drops the focus
-  // before this can move it.
+  // Don't leave focus on a collapsed panel's edge. PanelToggle does this for the
+  // panel itself. The edge keeps a tabIndex of -1, as without one the browser
+  // drops the focus before this can move it.
   useLayoutEffect(() => {
     if (!open && document.activeElement === ref.current) {
       focusPanelToggle(panel);
@@ -167,7 +167,7 @@ export function ResizeHandle({
   return (
     <div
       ref={ref}
-      className={`resize-handle resize-handle-${panel}${open ? "" : " resize-handle-collapsed"}`}
+      className={`resize-handle resize-handle-${panel}`}
       {...(open ? separator : { "aria-hidden": true, tabIndex: -1 })}
       // Leaves focus where it was, so space still pans the canvas after a drag.
       onMouseDown={(event) => event.preventDefault()}

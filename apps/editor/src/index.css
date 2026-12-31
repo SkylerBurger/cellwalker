@@ -847,7 +847,8 @@ h1 {
 
 /* Beside the panel, not over it, so it never covers the scrollbar. The negative
    margins lay it over the canvas side without taking space. No wider than the
-   tool rail's padding, so it never covers the rail's buttons. */
+   tool rail's padding, so it never covers the rail's buttons. With the panel
+   collapsed it lies over the window's edge, unseen until the pointer is on it. */
 .resize-handle {
   flex: none;
   position: relative;
@@ -864,21 +865,6 @@ h1 {
 
 .resize-handle-side {
   margin-left: -0.375rem;
-}
-
-/* A collapsed panel leaves a strip with its own space at the window's edge.
-   Wider, as the system resizes the window from just beside it. */
-.resize-handle-collapsed {
-  width: 0.75rem;
-  margin-inline: 0;
-}
-
-.resize-handle-collapsed.resize-handle-pages {
-  border-right: 1px solid var(--border);
-}
-
-.resize-handle-collapsed.resize-handle-side {
-  border-left: 1px solid var(--border);
 }
 
 .resize-handle:hover,

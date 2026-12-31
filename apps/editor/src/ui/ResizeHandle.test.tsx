@@ -40,10 +40,9 @@ describe("ResizeHandle", () => {
 
   it("is only for the pointer while the panel is collapsed", () => {
     const html = render("pages", 16, false);
-    expect(html).toContain("resize-handle-collapsed");
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('tabindex="-1"');
     expect(html).not.toContain("separator");
-    expect(render("pages", 16)).not.toContain("resize-handle-collapsed");
+    expect(render("pages", 16)).not.toContain("aria-hidden");
   });
 });
