@@ -1,6 +1,5 @@
 import { useRef, type CSSProperties } from "react";
 import type { StripPage } from "../model/index.js";
-import { pageCaptions } from "../state/view-text.js";
 import { useNearVisible, useThumbnail } from "./thumbnail-hooks.js";
 
 /** Used for pages whose size is unknown. */
@@ -30,10 +29,7 @@ export function Thumb({ page }: { page: StripPage }) {
   );
 }
 
-/** The page numbers under a thumbnail. */
-export const PageNames = ({ pages }: { pages: StripPage[] }) =>
-  pageCaptions(pages).map((line, i) => (
-    <span key={`${i}:${line}`} className="strip-name">
-      {line}
-    </span>
-  ));
+/** Names a page in no view, which has no view number to go by. */
+export const PageName = ({ page }: { page: StripPage }) => (
+  <span className="strip-name">Page {page.number}</span>
+);

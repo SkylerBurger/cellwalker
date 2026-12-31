@@ -19,7 +19,7 @@ import { viewLabel } from "../state/view-text.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { gridKeyScroll, gridKeyTarget } from "./grid-keys.js";
 import { Modal } from "./Modal.js";
-import { PageNames, Thumb } from "./Thumb.js";
+import { PageName, Thumb } from "./Thumb.js";
 import { swallowSecondClick } from "./second-click.js";
 import { VisibilityContext } from "./thumbnail-hooks.js";
 import { useStripItems } from "./use-strip-items.js";
@@ -57,9 +57,7 @@ const ViewTile = memo(function ViewTile({
             <Thumb key={`${i}:${page.file}`} page={page} />
           ))}
         </span>
-        <span className="grid-caption">
-          <PageNames pages={item.pages} />
-        </span>
+        <span className="grid-caption">View {item.viewIndex + 1}</span>
       </button>
     </li>
   );
@@ -76,7 +74,7 @@ const UnusedTile = memo(function UnusedTile({
         <Thumb page={item.page} />
       </span>
       <span className="grid-caption">
-        <PageNames pages={[item.page]} />
+        <PageName page={item.page} />
         <span>Not in walkthrough</span>
       </span>
     </li>

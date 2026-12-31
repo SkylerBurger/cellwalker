@@ -52,7 +52,7 @@ import { LayoutChip } from "./LayoutChip.js";
 import { LeaveOutDialog } from "./LeaveOutDialog.js";
 import { PageTools } from "./PageTools.js";
 import { ResizablePanel } from "./ResizablePanel.js";
-import { PageNames, Thumb } from "./Thumb.js";
+import { PageName, Thumb } from "./Thumb.js";
 import {
   ThumbnailSourceContext,
   VisibilityContext,
@@ -185,7 +185,6 @@ const ViewItem = memo(function ViewItem({
               </span>
             )}
           </span>
-          <PageNames pages={item.pages} />
         </span>
       </button>
       {editing && (
@@ -248,7 +247,7 @@ const UnusedItem = memo(function UnusedItem({
         </span>
         <span className="strip-caption">
           <span className="strip-title">Not in walkthrough</span>
-          <PageNames pages={[item.page]} />
+          <PageName page={item.page} />
         </span>
       </div>
       {editing && (
