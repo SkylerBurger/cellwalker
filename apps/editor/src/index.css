@@ -369,6 +369,23 @@ h1 {
   }
 }
 
+/* Makes room for the polygon buttons in a small tablet held upright. The gap
+   needs :has() to win over the one for wider windows above. */
+@media (max-width: 860px) {
+  .book-header:has(.polygon-buttons) {
+    gap: 0.25rem;
+  }
+
+  /* "Undo point" and "Close". Still in the buttons' names for screen readers. */
+  .polygon-label-extra {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* Fits a small tablet held upright (744px), with the views panel hidden. */
 @media (max-width: 768px) {
   .book-header {
