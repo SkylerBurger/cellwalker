@@ -15,6 +15,7 @@ const render = (panel: "pages" | "side", width: number | null, open = true) =>
       measure={() => 16}
       onDrag={noop}
       onReset={noop}
+      onCollapse={noop}
       onCommit={noop}
     />,
   );

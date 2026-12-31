@@ -4,11 +4,13 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
 import { clampWidth, sameWidth, widthLimits } from "../state/panel-width.js";
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
+import { PanelShownContext } from "./panel-shown.js";
 import { ResizeHandle } from "./ResizeHandle.js";
 
 const rootFontSize = () =>
@@ -30,8 +32,10 @@ interface ResizablePanelProps {
 /**
  * A panel beside the canvas, which the user can hide and resize. Hiding keeps
  * it mounted. A new width only re-renders this component, not `children`, and
- * is saved when the drag ends. Collapsing and opening during a drag is saved
- * straight away, like a press of the header button.
+ * is saved when the drag ends, as is collapsing or opening it.
+ *
+ * Until then, a panel dragged in only looks collapsed. Really hiding it would
+ * lose the focus and scroll position inside it, and the drag can still go back.
  */
 export function ResizablePanel({
   panel,
@@ -42,7 +46,8 @@ export function ResizablePanel({
 }: ResizablePanelProps) {
   const open = usePreferences((s) => s.panels[panel]);
   const saved = usePreferences((s) => s.panelWidths[panel]);
-  const [preview, setPreview] = useState<number | null>(null);
+  /** What a drag under way shows: a width, or null for collapsed. */
+  const [drag, setDrag] = useState<{ width: number | null } | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   const ref = useRef<HTMLElement>(null);
 
@@ -71,25 +76,46 @@ export function ResizablePanel({
     return () => observer.disconnect();
   }, [measure]);
 
-  function setOpen(next: boolean) {
-    const { panels, updatePanels } = preferencesStore.getState();
-    if (panels[panel] !== next) updatePanels({ [panel]: next });
+  /** The panel's width without one of its own. It must be on screen. */
+  function defaultWidth(): number {
+    const element = ref.current;
+    if (!element) return 0;
+    const { width } = element.style;
+    element.style.width = "";
+    const result = measure();
+    element.style.width = width;
+    return result;
   }
 
-  function saveWidth(next: number | null) {
-    setPreview(null);
-    // A small window can cap the saved width: keep it if this looks the same.
-    if (
-      next !== null &&
-      saved !== null &&
-      sameWidth(next, clampWidth(saved, limits))
-    ) {
-      return;
+  function collapse() {
+    setDrag(null);
+    preferencesStore.getState().updatePanels({ [panel]: false });
+  }
+
+  function commit(next: number | null) {
+    setDrag(null);
+    const { updatePanels, updatePanelWidths } = preferencesStore.getState();
+    if (!open) updatePanels({ [panel]: true });
+    // Keep what is saved if it looks the same: a small window can cap a saved
+    // width, and a panel at its default should go on following it.
+    const current = saved === null ? defaultWidth() : clampWidth(saved, limits);
+    if (next === null || !sameWidth(next, current)) {
+      updatePanelWidths({ [panel]: next });
     }
-    preferencesStore.getState().updatePanelWidths({ [panel]: next });
   }
 
-  const width = preview ?? saved;
+  const rendered = open || (drag !== null && drag.width !== null);
+  const tucked = open && drag !== null && drag.width === null;
+  const width = tucked ? limits.min : (drag?.width ?? saved);
+  // No width of its own means the default from the CSS.
+  const style: CSSProperties = width === null ? {} : { width: `${width}rem` };
+  if (tucked) {
+    // Takes no space, and can't be seen or clicked.
+    style[panel === "pages" ? "marginRight" : "marginLeft"] =
+      `-${limits.min}rem`;
+    style.opacity = 0;
+    style.pointerEvents = "none";
+  }
   const handle = (
     <ResizeHandle
       panel={panel}
@@ -98,15 +124,10 @@ export function ResizablePanel({
       limits={limits}
       remPx={remPx}
       measure={measure}
-      onDrag={(next) => {
-        setPreview(next);
-        setOpen(next !== null);
-      }}
-      onReset={(next) => {
-        setPreview(null);
-        setOpen(next);
-      }}
-      onCommit={saveWidth}
+      onDrag={(next) => setDrag({ width: next })}
+      onReset={() => setDrag(null)}
+      onCollapse={collapse}
+      onCommit={commit}
     />
   );
   return (
@@ -118,11 +139,10 @@ export function ResizablePanel({
         id={PANEL_IDS[panel]}
         className={className}
         aria-label={label}
-        hidden={!open}
-        // No width of its own means the default from the CSS.
-        style={width === null ? undefined : { width: `${width}rem` }}
+        hidden={!rendered}
+        style={style}
       >
-        {children}
+        <PanelShownContext value={rendered}>{children}</PanelShownContext>
       </Element>
       {panel === "pages" && handle}
     </>

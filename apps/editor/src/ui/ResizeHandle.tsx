@@ -20,7 +20,7 @@ const LABELS: Record<PanelName, string> = {
 
 interface ResizeHandleProps {
   panel: PanelName;
-  /** Whether the panel is open. If not, the handle drags it out. */
+  /** Whether the panel is saved as open. If not, the handle drags it out. */
   open: boolean;
   /** The panel's width in rem, as shown, or null before it is measured. */
   width: number | null;
@@ -29,11 +29,13 @@ interface ResizeHandleProps {
   remPx: number;
   /** Measures the panel's width in rem right now. */
   measure(): number;
-  /** Shows the panel at a width during a drag, or collapses it if null. */
+  /** Shows the panel at a width during a drag, or as collapsed if null. */
   onDrag(width: number | null): void;
-  /** Goes back to the saved width, with the panel open or collapsed. */
-  onReset(open: boolean): void;
-  /** Saves a width, or null for the default. */
+  /** Ends a drag that changes nothing. */
+  onReset(): void;
+  /** Saves the panel as collapsed. */
+  onCollapse(): void;
+  /** Saves the panel as open at a width, or null for the default. */
   onCommit(width: number | null): void;
 }
 
@@ -58,6 +60,7 @@ export function ResizeHandle({
   measure,
   onDrag,
   onReset,
+  onCollapse,
   onCommit,
 }: ResizeHandleProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -65,7 +68,6 @@ export function ResizeHandle({
   const drag = useRef<{
     pointerId: number;
     startX: number;
-    startOpen: boolean;
     startWidth: number;
     /** Null while collapsed, and undefined until the pointer moves. */
     width: number | null | undefined;
@@ -92,7 +94,6 @@ export function ResizeHandle({
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0 || drag.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const startOpen = open;
     const listener = new AbortController();
     // Before anything else sees the key: Esc also drops an unfinished polygon.
     window.addEventListener(
@@ -102,14 +103,13 @@ export function ResizeHandle({
         key.preventDefault();
         key.stopPropagation();
         endDrag();
-        onReset(startOpen);
+        onReset();
       },
       { capture: true, signal: listener.signal },
     );
     drag.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
-      startOpen,
       startWidth: open ? measure() : 0,
       width: undefined,
       listener,
@@ -130,17 +130,16 @@ export function ResizeHandle({
     if (current?.pointerId !== event.pointerId) return;
     endDrag();
     if (current.width === undefined) return;
-    if (current.width === null) onReset(false);
-    else if (sameWidth(current.width, current.startWidth)) onReset(true);
+    if (current.width === null) onCollapse();
+    else if (sameWidth(current.width, current.startWidth)) onReset();
     else onCommit(current.width);
   }
 
   /** Also fires after a normal release, when there is nothing left to do. */
   function onLostPointerCapture(event: PointerEvent) {
-    const current = drag.current;
-    if (current?.pointerId !== event.pointerId) return;
+    if (drag.current?.pointerId !== event.pointerId) return;
     endDrag();
-    onReset(current.startOpen);
+    onReset();
   }
 
   function onKeyDown(event: KeyboardEvent) {
