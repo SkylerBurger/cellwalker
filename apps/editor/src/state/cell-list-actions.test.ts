@@ -1,10 +1,14 @@
 import type { WritableCbz } from "@panelwalker/cbz";
+import type { Cell, PolygonShape } from "@panelwalker/format";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedBook } from "../book/load-book.js";
+import { moveVertex } from "../canvas/shape-edit.js";
+import { updateCellShape } from "../model/index.js";
 import { makeDoc, narrow, rect, view } from "../model/test-helpers.js";
 import {
   beginCellDrag,
   cellRows,
+  convertToPolygon,
   deleteCell,
   dropCell,
   duplicateCell,
@@ -13,9 +17,11 @@ import {
 } from "./cell-list-actions.js";
 import { createEditorStore } from "./editor-store.js";
 
-/** One view with cells a, b, c, d (ids "a".."d", all boxes). */
-async function openedStore() {
-  const ids = ["a", "b", "c", "d"];
+const boxes = () =>
+  ["a", "b", "c", "d"].map((id, i) => rect(0, i * 0.1, 1, 0.1, { id }));
+
+/** One view with cells a, b, c, d (ids "a".."d", all boxes), or `cells`. */
+async function openedStore(cells: Cell[] = boxes()) {
   const book: LoadedBook = {
     cbz: { close: vi.fn(() => Promise.resolve()) } as unknown as WritableCbz,
     fileName: "b.cbz",
@@ -24,15 +30,7 @@ async function openedStore() {
       { path: "p1", index: 0, mimeType: "image/png", uncompressedSize: 1 },
     ],
     sizes: new Map([["p1", { width: 100, height: 200 }]]),
-    walkthrough: makeDoc(
-      [narrow("p1")],
-      [
-        view(
-          ["p1"],
-          ids.map((id, i) => rect(0, i * 0.1, 1, 0.1, { id })),
-        ),
-      ],
-    ),
+    walkthrough: makeDoc([narrow("p1")], [view(["p1"], cells)]),
     walkthroughSource: "archive",
     notices: [],
   };
@@ -70,9 +68,9 @@ describe("cellRows", () => {
       ],
     );
     expect(cellRows(doc, 0)).toEqual([
-      { id: "x", index: 0, number: 1, label: "Box" },
-      { id: "y", index: 1, number: 2, label: "Full view" },
-      { id: "z", index: 2, number: 3, label: "Polygon" },
+      { id: "x", index: 0, number: 1, label: "Box", isBox: true },
+      { id: "y", index: 1, number: 2, label: "Full view", isBox: false },
+      { id: "z", index: 2, number: 3, label: "Polygon", isBox: false },
     ]);
     expect(cellRows(doc, 5)).toEqual([]);
     expect(cellRows(null, 0)).toEqual([]);
@@ -243,6 +241,83 @@ describe("duplicateCell", () => {
     duplicateCell(store, 0);
     expect(store.getState().selectedCell).toBe(1);
     expect(store.getState().past).toHaveLength(1);
+  });
+});
+
+describe("convertToPolygon", () => {
+  type Store = Awaited<ReturnType<typeof openedStore>>;
+  const cellAt = (store: Store, index: number) =>
+    store.getState().walkthrough!.views[0]!.cells[index]!;
+  const pointsAt = (store: Store, index: number) =>
+    (cellAt(store, index).shape as PolygonShape).points;
+
+  it("keeps the corners, settings and order, as one undo step", async () => {
+    const box = rect(0.1, 0.2, 0.3, 0.4, {
+      id: "b",
+      transitionMs: 250,
+      custom: "kept",
+    });
+    const store = await openedStore([
+      rect(0, 0, 1, 0.1, { id: "a" }),
+      box,
+      rect(0, 0.9, 1, 0.1, { id: "c" }),
+    ]);
+    store.getState().setTool("box");
+    convertToPolygon(store, 1);
+    expect(cellAt(store, 1)).toEqual({
+      ...box,
+      shape: {
+        type: "polygon",
+        points: [
+          [0.1, 0.2],
+          [0.1 + 0.3, 0.2],
+          [0.1 + 0.3, 0.2 + 0.4],
+          [0.1, 0.2 + 0.4],
+        ],
+      },
+    });
+    expect(order(store)).toEqual(["a", "b", "c"]);
+    expect(store.getState().selectedCell).toBe(1);
+    expect(store.getState().tool).toBe("select");
+    expect(store.getState().past).toHaveLength(1);
+    store.getState().undo();
+    expect(cellAt(store, 1)).toEqual(box);
+  });
+
+  it("does nothing to a polygon or a full-view cell", async () => {
+    const store = await openedStore([
+      { id: "f", shape: { type: "full" } },
+      rect(0, 0, 1, 1, { id: "p" }),
+    ]);
+    convertToPolygon(store, 1);
+    const { walkthrough } = store.getState();
+    convertToPolygon(store, 0);
+    convertToPolygon(store, 1);
+    convertToPolygon(store, 9);
+    expect(store.getState().walkthrough).toBe(walkthrough);
+    expect(store.getState().past).toHaveLength(1);
+  });
+
+  it("leaves a converted copy's other corners on the original's", async () => {
+    const store = await openedStore([
+      rect(0.05, 0.13, 0.29, 0.41, { id: "a" }),
+    ]);
+    duplicateCell(store, 0);
+    convertToPolygon(store, 1);
+    const moved = moveVertex(pointsAt(store, 1), 2, [0.45, 0.8], 0.5);
+    store.getState().applyEdit(
+      updateCellShape(store.getState().walkthrough!, 0, 1, {
+        type: "polygon",
+        points: moved as PolygonShape["points"],
+      }),
+      { selectCell: 1 },
+    );
+    // Converting the original too gives its exact corners.
+    convertToPolygon(store, 0);
+    const original = pointsAt(store, 0);
+    const copy = pointsAt(store, 1);
+    expect(copy[2]).toEqual([0.45, 0.8]);
+    for (const i of [0, 1, 3]) expect(copy[i]).toEqual(original[i]);
   });
 });
 

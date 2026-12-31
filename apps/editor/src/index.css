@@ -1416,6 +1416,7 @@ h1 {
 }
 
 .cell-row-grip,
+.cell-row-convert,
 .cell-row-duplicate,
 .cell-row-delete {
   flex: none;
@@ -1436,6 +1437,7 @@ h1 {
 }
 
 .cell-row-grip:hover,
+.cell-row-convert:hover,
 .cell-row-duplicate:hover,
 .cell-row-delete:hover {
   opacity: 1;

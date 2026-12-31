@@ -1,10 +1,11 @@
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { Copy, GripVertical, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Trash2, VectorSquare } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
   beginCellDrag,
   cellRows,
+  convertToPolygon,
   deleteCell,
   dropCell,
   duplicateCell,
@@ -44,6 +45,22 @@ function Row({ row, selected }: { row: CellRow; selected: boolean }) {
         <span className="cell-number">{row.number}</span>
         <span className="cell-row-label">{row.label}</span>
       </button>
+      {row.isBox && (
+        <IconButton
+          className="cell-row-convert"
+          label={`Convert cell ${row.number} to a polygon`}
+          icon={VectorSquare}
+          keys="Alt+click a corner (on the canvas)"
+          onClick={(event) => {
+            // This button goes away with the box; keep the focus in the row.
+            event.currentTarget
+              .closest(".cell-row")
+              ?.querySelector<HTMLElement>(".cell-row-select")
+              ?.focus();
+            convertToPolygon(editorStore, row.index);
+          }}
+        />
+      )}
       <IconButton
         className="cell-row-duplicate"
         label={`Duplicate cell ${row.number}`}

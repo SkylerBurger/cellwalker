@@ -6,6 +6,7 @@ import {
   isSimplePolygon,
   polygonArea,
   polygonBounds,
+  rectToPolygon,
   shapeBounds,
   type Point,
 } from "@panelwalker/geometry";
@@ -300,6 +301,19 @@ export function canClose(points: readonly Point[], eps: number): boolean {
     if (segmentsMeet(last, first, points[i]!, points[i + 1]!)) return false;
   }
   return isSimplePolygon(points) && polygonArea(points) > eps * eps;
+}
+
+/**
+ * The box as a polygon with the same corners, in `rectToPolygon`'s order.
+ * Fields the format doesn't know are kept.
+ */
+export function polygonFromRect(rect: RectShape): PolygonShape {
+  const { x, y, w, h, ...rest } = rect;
+  return {
+    ...rest,
+    type: "polygon",
+    points: rectToPolygon({ x, y, w, h }) as PolygonShape["points"],
+  };
 }
 
 /**

@@ -1,8 +1,10 @@
-import type { Walkthrough } from "@panelwalker/format";
+import type { RectShape, Walkthrough } from "@panelwalker/format";
+import { polygonFromRect } from "../canvas/shape-edit.js";
 import {
   duplicateCell as copyCell,
   moveCell,
   removeCell,
+  updateCellShape,
 } from "../model/index.js";
 import type { EditorStore } from "./editor-store.js";
 
@@ -13,6 +15,8 @@ export interface CellRow {
   /** Reading-order number shown to the user (index + 1). */
   number: number;
   label: string;
+  /** Whether the cell is a box, which can become a polygon. */
+  isBox: boolean;
 }
 
 function shapeLabel(type: string): string {
@@ -45,6 +49,7 @@ export function cellRows(
       index,
       number: index + 1,
       label: shapeLabel(cell.shape.type),
+      isBox: cell.shape.type === "rect",
     };
   });
 }
@@ -143,6 +148,28 @@ export function duplicateCell(store: EditorStore, index: number): void {
   applyEdit(copyCell(walkthrough, selectedView, index), {
     selectCell: index + 1,
   });
+  // The store drops edits while a book loads; leave the tool alone then.
+  if (store.getState().walkthrough !== walkthrough) setTool("select");
+}
+
+/**
+ * Turns a box into a polygon with the same corners, as one edit. The cell is
+ * selected in the select tool, so its points can be dragged straight away.
+ * Does nothing to other shapes.
+ */
+export function convertToPolygon(store: EditorStore, index: number): void {
+  const { walkthrough, selectedView, applyEdit, setTool } = store.getState();
+  const shape = walkthrough?.views[selectedView]?.cells[index]?.shape;
+  if (!walkthrough || shape?.type !== "rect") return;
+  applyEdit(
+    updateCellShape(
+      walkthrough,
+      selectedView,
+      index,
+      polygonFromRect(shape as RectShape),
+    ),
+    { selectCell: index },
+  );
   // The store drops edits while a book loads; leave the tool alone then.
   if (store.getState().walkthrough !== walkthrough) setTool("select");
 }
