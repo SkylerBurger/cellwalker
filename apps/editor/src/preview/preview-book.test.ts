@@ -9,8 +9,8 @@ import {
   dragIsForTarget,
   isPreviewEscape,
   previewBook,
-  previewChrome,
   previewEditTarget,
+  previewEscAction,
   previewStartStep,
   selectionFromPosition,
   shouldRestoreSelection,
@@ -240,27 +240,24 @@ describe("shouldRestoreSelection", () => {
   });
 });
 
-describe("previewChrome", () => {
+describe("previewEscAction", () => {
   const bools = [false, true];
   for (const editing of bools)
-    for (const editable of bools)
-      for (const dragging of bools)
-        for (const vertexSelected of bools) {
-          const state = { editing, editable, dragging, vertexSelected };
-          it(JSON.stringify(state), () => {
-            expect(previewChrome(state)).toEqual({
-              toggleLabel: editing ? "Done" : editable ? "Edit shape" : null,
-              showClose: !editing,
-              escAction: dragging
-                ? "cancel-drag"
-                : !editing
-                  ? "close"
-                  : vertexSelected
-                    ? "drop-vertex"
-                    : "exit-edit",
-            });
-          });
-        }
+    for (const dragging of bools)
+      for (const vertexSelected of bools) {
+        const state = { editing, dragging, vertexSelected };
+        it(JSON.stringify(state), () => {
+          expect(previewEscAction(state)).toBe(
+            dragging
+              ? "cancel-drag"
+              : !editing
+                ? "close"
+                : vertexSelected
+                  ? "drop-vertex"
+                  : "exit-edit",
+          );
+        });
+      }
 });
 
 describe("isPreviewEscape", () => {
