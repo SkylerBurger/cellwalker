@@ -697,7 +697,7 @@ h1 {
   stroke: var(--surface);
 }
 
-/* A click adds a vertex here, whatever cell lies under the pointer. */
+/* A click adds a vertex or converts a box here, whatever cell lies under the pointer. */
 .canvas-surface[data-adding],
 .canvas-surface[data-adding] *,
 .preview-surface[data-adding],

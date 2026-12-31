@@ -4,6 +4,7 @@ import type { ViewTransform } from "@panelwalker/player";
 import { lensAt } from "../canvas/lens.js";
 import { shapeOutline } from "../canvas/outline.js";
 import { rectLanding } from "../canvas/select-gesture.js";
+import type { RectHandle } from "../canvas/shape-edit.js";
 import type { EditResult } from "../model/index.js";
 import { maxEditZoom } from "../preview/preview-camera.js";
 import {
@@ -11,7 +12,7 @@ import {
   hitPreviewHandle,
   previewHandles,
   previewOutline,
-  startPreviewAdd,
+  startPreviewAlt,
   startPreviewDrag,
   updatePreviewDrag,
   type PreviewDrag,
@@ -60,7 +61,7 @@ function dragLanding(
       );
 }
 
-/** The magnifier for a dragged handle or just added vertex, or nothing. */
+/** The magnifier for a dragged handle or a vertex Alt just made, or nothing. */
 function DragLens({
   drag,
   target,
@@ -113,9 +114,10 @@ function DragLens({
  * Edit handles over the preview canvas, in the canvas's CSS-px space. The SVG
  * itself ignores the pointer; presses are taken from `surfaceRef`, which holds
  * it. A press on a vertex selects it, and one off the handles clears the
- * selection. With Alt held, a press on the outline adds a vertex, and `adding`
- * shows where. A drag commits once on pointer-up through `onCommit`, with the
- * vertex to select. Holding Shift moves a vertex in one direction only. At the
+ * selection. With Alt held, a press on a polygon's outline adds a vertex
+ * (`adding` shows where), and one on a box corner (`converting`) turns the box
+ * into a polygon. A drag commits once on pointer-up through `onCommit`, with
+ * the vertex to select. Holding Shift moves a vertex in one direction only. At the
  * layer's edge a drag pans through `onPan`, and `onPanEnd` follows the last pan.
  * A magnifier beside the pointer shows where a dragged handle lands.
  */
@@ -127,6 +129,7 @@ export function PreviewEditLayer({
   surfaceRef,
   selectedVertex,
   adding,
+  converting,
   lensScene,
   onSelectVertex,
   onCommit,
@@ -141,6 +144,8 @@ export function PreviewEditLayer({
   selectedVertex: number | null;
   /** Where a press would add a vertex now, screen px, or null. */
   adding: Point | null;
+  /** The box corner a press would turn into a vertex now, or null. */
+  converting: RectHandle | null;
   /** What the magnifier shows, or null for no magnifier. */
   lensScene: LensScene | null;
   onSelectVertex(index: number | null): void;
@@ -254,8 +259,8 @@ export function PreviewEditLayer({
     const svg = svgRef.current;
     if (!svg || e.button !== 0 || dragRef.current) return;
     const at = local(e);
-    const added = onlyAlt(e)
-      ? startPreviewAdd(target.shape, at, transform)
+    const alted = onlyAlt(e)
+      ? startPreviewAlt(target.shape, at, transform)
       : null;
     // Hit-test against the unedited handles, as the pointer sees them.
     const hit = hitPreviewHandle(
@@ -263,9 +268,9 @@ export function PreviewEditLayer({
       at,
       HIT_RADIUS_PX,
     );
-    const next = added ?? (hit && startPreviewDrag(target.shape, hit, at));
-    // An added vertex is selected once it is committed.
-    if (!added) onSelectVertex(hit?.kind === "vertex" ? hit.index : null);
+    const next = alted ?? (hit && startPreviewDrag(target.shape, hit, at));
+    // After an Alt press, the vertex is selected once it is committed.
+    if (!alted) onSelectVertex(hit?.kind === "vertex" ? hit.index : null);
     if (!next) return;
     e.preventDefault();
     // The layer takes the pointer, as a handle may come or go during the drag.
@@ -350,7 +355,8 @@ export function PreviewEditLayer({
           />
         )}
         {handles.map((h) => {
-          const round = h.kind === "vertex";
+          const round =
+            h.kind === "vertex" || (!drag && h.handle === converting);
           const key = h.kind === "vertex" ? `v${h.index}` : h.handle;
           const [x, y] = h.screen;
           return (

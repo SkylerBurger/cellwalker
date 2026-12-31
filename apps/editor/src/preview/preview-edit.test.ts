@@ -10,7 +10,7 @@ import {
   previewHandles,
   type PreviewHandle,
   previewOutline,
-  startPreviewAdd,
+  startPreviewAlt,
   startPreviewDrag,
   updatePreviewDrag,
 } from "./preview-edit.js";
@@ -226,7 +226,7 @@ describe("adding a vertex", () => {
 
   it("adds on the outline with a click, as one edit", () => {
     // 3 px above the middle of the top edge.
-    const d = startPreviewAdd(tri, [60, 37], T)!;
+    const d = startPreviewAlt(tri, [60, 37], T)!;
     expect(d.handle).toMatchObject({ kind: "vertex", index: 1 });
     expect(d.original).toBe(tri);
     const points = committed(d);
@@ -236,13 +236,13 @@ describe("adding a vertex", () => {
   });
 
   it("adds on the closing edge, after the last vertex", () => {
-    const d = startPreviewAdd(tri, [45, 70], T)!;
+    const d = startPreviewAlt(tri, [45, 70], T)!;
     expect(d.handle).toMatchObject({ kind: "vertex", index: 3 });
     expect(committed(d)).toHaveLength(4);
   });
 
   it("drags the new vertex, without a jump", () => {
-    const start = startPreviewAdd(tri, [60, 37], T)!;
+    const start = startPreviewAlt(tri, [60, 37], T)!;
     const points = committed(updatePreviewDrag(start, [60, 27], T, W));
     expect(points).toHaveLength(4);
     expect(points[1]![0]).toBeCloseTo(0.5);
@@ -250,24 +250,43 @@ describe("adding a vertex", () => {
   });
 
   it("keeps the new vertex when the drag returns to its start", () => {
-    let d = startPreviewAdd(tri, [60, 40], T)!;
+    let d = startPreviewAlt(tri, [60, 40], T)!;
     d = updatePreviewDrag(d, [60, 20], T, W);
     d = updatePreviewDrag(d, [60, 40], T, W);
     expect(committed(d)).toHaveLength(4);
   });
 
-  it("adds nothing far from the outline, near a vertex, or to a box", () => {
-    expect(startPreviewAdd(tri, [60, 60], T)).toBeNull();
-    expect(startPreviewAdd(tri, [35, 40], T)).toBeNull();
+  it("adds nothing far from the outline, near a vertex, or to a box's edge", () => {
+    expect(startPreviewAlt(tri, [60, 60], T)).toBeNull();
+    expect(startPreviewAlt(tri, [35, 40], T)).toBeNull();
     const box: Shape = { type: "rect", x: 0.2, y: 0.2, w: 0.6, h: 0.6 };
-    expect(startPreviewAdd(box, [60, 40], T)).toBeNull();
+    expect(startPreviewAlt(box, [60, 40], T)).toBeNull();
+  });
+
+  it("turns a box into a polygon at a corner, with a click or a drag", () => {
+    const box: Shape = { type: "rect", x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+    // 3 px off the bottom right corner, at [85, 95].
+    const start = startPreviewAlt(box, [88, 95], T)!;
+    expect(start.handle).toMatchObject({ kind: "vertex", index: 2 });
+    expect(start.original).toBe(box);
+    const corners = [
+      [0.25, 0.25],
+      [0.75, 0.25],
+      [0.75, 0.75],
+      [0.25, 0.75],
+    ];
+    expect(committed(start)).toEqual(corners);
+    const points = committed(updatePreviewDrag(start, [98, 105], T, W));
+    expect(points.toSpliced(2, 1)).toEqual(corners.toSpliced(2, 1));
+    expect(points[2]![0]).toBeCloseTo(0.85);
+    expect(points[2]![1]).toBeCloseTo(0.85);
   });
 
   it("reaches the same distance in screen px at any zoom", () => {
     const far = fake(1000);
     const [x, y] = far.viewToScreen([0.5, 0.2]);
-    expect(startPreviewAdd(tri, [x, y - 9], far)).not.toBeNull();
-    expect(startPreviewAdd(tri, [x, y - 11], far)).toBeNull();
+    expect(startPreviewAlt(tri, [x, y - 9], far)).not.toBeNull();
+    expect(startPreviewAlt(tri, [x, y - 11], far)).toBeNull();
   });
 });
 

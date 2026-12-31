@@ -8,7 +8,7 @@ import {
   Reader,
   type ViewTransform,
 } from "@panelwalker/player";
-import { addSpot } from "../canvas/select-gesture.js";
+import { altPress } from "../canvas/select-gesture.js";
 import type { LoadedBook } from "../book/load-book.js";
 import { updateCellShape, type EditResult } from "../model/index.js";
 import {
@@ -90,7 +90,8 @@ export interface PreviewRequest {
  * While editing, input moves
  * only the camera, freely and with the canvas's controls: nothing changes cell.
  * A slider also fades the mask, to show the artwork around the cell. A click
- * selects a polygon's vertex, Delete removes it, and Alt adds one.
+ * selects a polygon's vertex, Delete removes it, and Alt adds one or
+ * turns a box into a polygon.
  * Undo and redo go through `onHistory`, which returns the editor's walkthrough
  * after the step; they cover only the edits made since "Edit shape".
  */
@@ -180,14 +181,24 @@ export function PreviewOverlay({
     magnifier && editing && editTarget ? editTarget.viewIndex : null,
   );
   const alt = useAltHover(
-    () => editing && editTarget?.shape.type === "polygon",
+    () =>
+      editing &&
+      (editTarget?.shape.type === "polygon" ||
+        editTarget?.shape.type === "rect"),
     () => editControl.current.dragging,
   );
-  const spot =
+  const alted =
     target && transform && alt.point && !panning && !spaceDown
-      ? addSpot(target.shape, transform.screenToView(alt.point), transform.zoom)
+      ? altPress(
+          target.shape,
+          transform.screenToView(alt.point),
+          transform.zoom,
+        )
       : null;
-  const adding = spot && transform ? transform.viewToScreen(spot.point) : null;
+  const adding =
+    alted && !alted.corner && transform
+      ? transform.viewToScreen(alted.point)
+      : null;
   // For the reader's effect: the cell being edited, or null when not editing.
   const editingTarget = useRef<PreviewEditTarget | null>(null);
   useEffect(() => {
@@ -544,7 +555,7 @@ export function PreviewOverlay({
       <div
         ref={surfaceRef}
         className="preview-surface"
-        data-adding={adding !== null || undefined}
+        data-adding={alted !== null || undefined}
         data-pan={panning ? "active" : spaceDown ? "ready" : undefined}
         tabIndex={-1}
         onPointerMove={(event) => {
@@ -570,6 +581,7 @@ export function PreviewOverlay({
             surfaceRef={surfaceRef}
             selectedVertex={selectedVertex}
             adding={adding}
+            converting={alted?.corner ?? null}
             lensScene={lensScene}
             onSelectVertex={setSelectedVertex}
             onCommit={applyEdit}

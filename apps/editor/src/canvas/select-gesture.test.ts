@@ -4,6 +4,7 @@ import type { Point } from "@panelwalker/geometry";
 import { lockCorner, type CornerLock } from "./axis-lock.js";
 import {
   addSpot,
+  altPress,
   dragShape,
   handleCursor,
   rectHandlePoints,
@@ -110,6 +111,43 @@ describe("adding a vertex", () => {
       0.01,
     ) as PolygonShape;
     expect(moved.points[1]).toEqual([0.3, 0]);
+  });
+});
+
+describe("altPress", () => {
+  it("adds a vertex to a polygon", () => {
+    const press = altPress(tri, [0.3, 0.02], 100)!;
+    expect(press).toMatchObject({ index: 1, corner: null });
+    expect(press.base.points).toHaveLength(4);
+    expect(press.base.points[1]).toEqual(press.point);
+    expect(altPress(tri, [0.3, -0.02], 100)).toBeNull();
+  });
+  it("turns a box into a polygon at the pressed corner", () => {
+    for (const { handle, point } of rectHandlePoints(rect)) {
+      const press = altPress(rect, [point[0] + 0.005, point[1]], 100);
+      if (handle.length === 1) {
+        expect(press).toBeNull(); // An edge handle still resizes.
+        continue;
+      }
+      expect(press).toMatchObject({ corner: handle, point });
+      expect(press!.base.type).toBe("polygon");
+      expect(press!.base.points).toHaveLength(4);
+      expect(press!.base.points[press!.index]).toEqual(point);
+    }
+  });
+  it("reaches the same distance in screen px at any zoom", () => {
+    expect(altPress(rect, [0.2, 0.11], 100)).not.toBeNull();
+    expect(altPress(rect, [0.2, 0.09], 100)).toBeNull();
+    expect(altPress(rect, [0.2, 0.11], 1000)).toBeNull();
+  });
+  it("leaves a small box's edge handles their own space", () => {
+    const small: RectShape = { type: "rect", x: 0, y: 0, w: 0.1, h: 0.1 };
+    expect(altPress(small, [0.02, 0], 100)!.corner).toBe("nw");
+    expect(altPress(small, [0.04, 0], 100)).toBeNull();
+  });
+  it("does nothing to a full-view cell, or without a shape", () => {
+    expect(altPress({ type: "full" }, [0, 0], 100)).toBeNull();
+    expect(altPress(null, [0, 0], 100)).toBeNull();
   });
 });
 

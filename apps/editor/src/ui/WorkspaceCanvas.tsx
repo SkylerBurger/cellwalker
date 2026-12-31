@@ -31,7 +31,7 @@ import {
 import { buildScene, imageWindow } from "../canvas/scene.js";
 import { lensAt } from "../canvas/lens.js";
 import { CLOSE_PX, rubberBand } from "../canvas/polygon-draft.js";
-import { addSpot, rectLanding } from "../canvas/select-gesture.js";
+import { altPress, rectLanding } from "../canvas/select-gesture.js";
 import { clampPoint } from "../canvas/shape-edit.js";
 import { polygonBackspaceAction, viewUnits } from "../canvas/tools.js";
 import { usePreferences } from "../state/app-preferences.js";
@@ -342,9 +342,9 @@ function CanvasStage({
   const selectedShape =
     selectedCell === null ? null : (shapes[selectedCell] ?? null);
   // Worked out here, so that it follows the camera too.
-  const adding =
+  const alted =
     tools.altPoint && !panning && !spaceDown
-      ? addSpot(
+      ? altPress(
           selectedShape,
           screenToView(camera, viewport, tools.altPoint),
           camera.zoom,
@@ -513,7 +513,7 @@ function CanvasStage({
           className="canvas-surface"
           style={{ cursor }}
           data-tool={panning || spaceDown ? "pan" : tool}
-          data-adding={adding !== null || undefined}
+          data-adding={alted !== null || undefined}
           data-pointer-used={pointerUsed || undefined}
           tabIndex={0}
           role="group"
@@ -565,7 +565,8 @@ function CanvasStage({
                 draft={tools.draft?.rect ?? null}
                 selected={selectedShape}
                 vertex={tools.preview ? tools.preview.vertex : selectedVertex}
-                adding={adding?.point ?? null}
+                adding={alted && !alted.corner ? alted.point : null}
+                converting={alted?.corner ?? null}
                 preview={tools.preview?.shape ?? null}
                 polygon={polygon}
               />
