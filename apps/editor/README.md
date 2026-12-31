@@ -48,6 +48,15 @@ The player resolves each setting from the most specific level that has a value: 
 
 The theme is saved in the browser with the other preferences, and applies in other open tabs too. A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
 
+## Converting a box
+
+A box becomes a polygon with the button on its row in the **Cells** tab, or with `Alt`+click on one of its corners, on the canvas and in Preview's **Edit shape**.
+
+- **Only the shape changes.** The four points are exactly the box's corners, and the cell keeps its id, settings and place in the order.
+- **It is one undo step**, also when `Alt`+drag converts the box and moves the corner in one go.
+- **Only corners convert.** With `Alt` on the middle of an edge, the handle still resizes the box. On a small box, the handle nearest the pointer decides.
+- **`altPress` in `src/canvas/select-gesture.ts`** decides what a press with `Alt` does, for the canvas and Preview alike.
+
 ## Magnifier
 
 While a polygon vertex is placed or moved, or a box is drawn or resized, a round magnifier beside the pointer shows where the point will land, on the canvas and in Preview's **Edit shape**. With the Box and Polygon tools it shows before the first press too. Preferences can turn it off or change its zoom.
