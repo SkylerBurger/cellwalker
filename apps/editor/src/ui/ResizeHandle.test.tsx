@@ -23,7 +23,7 @@ describe("ResizeHandle", () => {
     expect(html).toContain('role="separator"');
     expect(html).toContain('tabindex="0"');
     expect(html).toContain('aria-orientation="vertical"');
-    expect(html).toContain('aria-label="Pages panel width"');
+    expect(html).toContain('aria-label="Views panel width"');
     expect(html).toContain('aria-controls="pages-panel"');
     expect(render("side", 16)).toContain('aria-controls="side-panel"');
   });

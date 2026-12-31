@@ -13,7 +13,7 @@ import {
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
 
 const LABELS: Record<PanelName, string> = {
-  pages: "Pages panel width",
+  pages: "Views panel width",
   side: "Side panel width",
 };
 

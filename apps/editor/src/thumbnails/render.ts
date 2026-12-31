@@ -79,7 +79,7 @@ export const browserRenderDeps: RenderDeps = {
 };
 
 /**
- * Sharp on a 2x screen at the pages panel's widest: 28rem shows thumbnails
+ * Sharp on a 2x screen at the views panel's widest: 28rem shows thumbnails
  * about 245 CSS pixels high (see `.strip-pages` in index.css).
  */
 export const THUMBNAIL_RENDER_HEIGHT = 490;

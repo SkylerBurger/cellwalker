@@ -202,10 +202,10 @@ describe("addPageHint", () => {
       "Turn on Edit pages and add a page from the strip",
     );
     expect(addPageHint(false, true)).toBe(
-      "Open the pages panel and add a page",
+      "Open the views panel and add a page",
     );
     expect(addPageHint(false, false)).toBe(
-      "Open the pages panel, turn on Edit pages and add a page",
+      "Open the views panel, turn on Edit pages and add a page",
     );
   });
 });

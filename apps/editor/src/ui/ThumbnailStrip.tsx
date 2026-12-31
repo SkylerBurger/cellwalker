@@ -537,12 +537,7 @@ function StripThumbnails() {
 
 export function ThumbnailStrip() {
   return (
-    <ResizablePanel
-      panel="pages"
-      as="nav"
-      className="strip"
-      label="Pages and views"
-    >
+    <ResizablePanel panel="pages" as="nav" className="strip" label="Views">
       <div className="strip-content">
         <PageTools />
         <StripThumbnails />

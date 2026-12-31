@@ -10,7 +10,7 @@ import { IconButton } from "./IconButton.js";
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
 
 const TOGGLES = {
-  pages: { label: "Pages panel", open: PanelLeftClose, closed: PanelLeftOpen },
+  pages: { label: "Views panel", open: PanelLeftClose, closed: PanelLeftOpen },
   side: { label: "Side panel", open: PanelRightClose, closed: PanelRightOpen },
 };
 

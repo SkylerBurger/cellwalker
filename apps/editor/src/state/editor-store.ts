@@ -110,7 +110,7 @@ export interface EditorState {
    */
   deletedPages: ReadonlyMap<string, DeletedPage>;
   /**
-   * True while the pages panel shows the page controls: reorder, insert and
+   * True while the views panel shows the page controls: reorder, insert and
    * delete, and add to or leave out of the walkthrough. Off when a book is opened.
    */
   editingPages: boolean;

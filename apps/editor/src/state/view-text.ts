@@ -47,8 +47,8 @@ export function addPageHint(pagesOpen: boolean, editingPages: boolean): string {
       : "Turn on Edit pages and add a page from the strip";
   }
   return editingPages
-    ? "Open the pages panel and add a page"
-    : "Open the pages panel, turn on Edit pages and add a page";
+    ? "Open the views panel and add a page"
+    : "Open the views panel, turn on Edit pages and add a page";
 }
 
 const WHY_REMOVED =

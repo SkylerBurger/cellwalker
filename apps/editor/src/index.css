@@ -333,7 +333,7 @@ h1 {
   }
 }
 
-/* Fits a tablet held upright, with the pages panel hidden. */
+/* Fits a tablet held upright, with the views panel hidden. */
 @media (max-width: 960px) {
   .book-header {
     padding-inline: 0.5rem;
@@ -369,7 +369,7 @@ h1 {
   }
 }
 
-/* Fits a small tablet held upright (744px), with the pages panel hidden. */
+/* Fits a small tablet held upright (744px), with the views panel hidden. */
 @media (max-width: 768px) {
   .book-header {
     gap: 0.25rem;
