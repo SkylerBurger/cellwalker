@@ -103,7 +103,25 @@ export function resizedCamera(
 /** Where the canvas is in the window, in CSS px. */
 export interface CanvasBox {
   top: number;
+  width: number;
   height: number;
+  /** The height of the button bar's strip above it, or 0 without one. */
+  strip: number;
+}
+
+/**
+ * Whether the canvas changed only because the bar's strip did. A banner moves
+ * its top edge too, but then a fitted page should fit again.
+ */
+export function onlyStripChanged(before: CanvasBox, after: CanvasBox): boolean {
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  const grown = after.strip - before.strip;
+  return (
+    !same(grown, 0) &&
+    same(after.width, before.width) &&
+    same(after.top - before.top, grown) &&
+    same(before.height - after.height, grown)
+  );
 }
 
 /**

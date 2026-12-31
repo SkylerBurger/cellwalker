@@ -24,8 +24,10 @@ import {
 } from "../canvas/camera.js";
 import {
   FIT_SIDE_PX,
+  type CanvasBox,
   fitCamera,
   heldCamera,
+  onlyStripChanged,
   freeCenter,
   resizedCamera,
   shouldRefit,
@@ -56,7 +58,7 @@ import {
   ToolOverlay,
 } from "./ToolOverlay.js";
 import { VertexLens } from "./VertexLens.js";
-import { BAR_MAIN_ID, closedBarHeight } from "./bar-size.js";
+import { BAR_MAIN_ID, closedBarHeight, stripHeight } from "./bar-size.js";
 import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
@@ -220,28 +222,30 @@ function CanvasStage({
   }, []);
 
   const viewObject = walkthrough.views[viewIndex];
-  /** Where the canvas was in the window when the camera was last set for it. */
-  const lastBox = useRef<DOMRect | null>(null);
-  // Fit when the book, the selected view or its layout changes (not when only
-  // its cells do); when only the size changes, stay fitted or keep the camera. When only the top edge
-  // moves, for a row of the button bar's strip, the page stays where it is.
+  /** What the camera was last set for. */
+  const lastBox = useRef<CanvasBox | null>(null);
+  const lastFit = useRef<Camera | null>(null);
+  // Fit when the book, the selected view or its layout changes. A cell edit
+  // leaves the camera alone. When only the size changes, stay fitted or keep
+  // the camera; but when that is only for a row of the button bar's strip, the
+  // page stays where it is on screen.
   useLayoutEffect(() => {
-    if (!fit) return; // Zero-size: try again when there is room.
+    const surface = surfaceRef.current;
+    if (!fit || !surface) return; // Zero-size: try again when there is room.
+    const sameFit = lastFit.current === fit;
+    lastFit.current = fit;
     const before = lastBox.current;
-    const box = surfaceRef.current?.getBoundingClientRect() ?? null;
+    const { top, width, height } = surface.getBoundingClientRect();
+    const box = { top, width, height, strip: stripHeight() };
     lastBox.current = box;
     const key: FitKey = { book, viewIndex, view: viewObject, layoutKey };
     if (shouldRefit(lastFitKey.current, key)) {
       lastFitKey.current = key;
       fittedRef.current = true;
       setCamera(fit);
-    } else if (
-      before &&
-      box &&
-      box.top !== before.top &&
-      box.width === before.width &&
-      box.bottom === before.bottom
-    ) {
+    } else if (sameFit) {
+      return;
+    } else if (before && onlyStripChanged(before, box)) {
       setCamera(heldCamera(cameraRef.current, before, box));
     } else {
       setCamera(

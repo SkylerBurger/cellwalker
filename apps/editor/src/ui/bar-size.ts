@@ -27,8 +27,8 @@ export function measureBarFits(bar: HTMLElement): boolean {
   const { paddingLeft, paddingRight } = getComputedStyle(bar);
   let width = 0;
   for (const row of bar.querySelectorAll(":scope > .bar-row")) {
-    // The tooltips are in the rows too, but not where they show.
-    const items = [...row.querySelectorAll(":scope > :not([popover])")]
+    // The tooltips and dialogs are in the rows too, but show elsewhere.
+    const items = [...row.querySelectorAll(":scope > :not([popover], dialog)")]
       .map((item) => item.getBoundingClientRect())
       .filter((item) => item.width > 0);
     const left = Math.min(...items.map((item) => item.left));
@@ -37,6 +37,13 @@ export function measureBarFits(bar: HTMLElement): boolean {
   }
   width += parseFloat(paddingLeft) + parseFloat(paddingRight);
   return barFits(width, document.documentElement.clientWidth, stage);
+}
+
+/** How much height the bar takes from the workspace: none, unless a strip. */
+export function stripHeight(): number {
+  const bar = document.getElementById(BAR_MAIN_ID)?.parentElement;
+  if (!bar || getComputedStyle(bar).position === "absolute") return 0;
+  return bar.getBoundingClientRect().height;
 }
 
 /**

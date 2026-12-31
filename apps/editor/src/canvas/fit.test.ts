@@ -7,6 +7,7 @@ import {
   resizedCamera,
   shouldRefit,
   heldCamera,
+  onlyStripChanged,
 } from "./fit.js";
 
 const content = { x: 0, y: 0, w: 1.5, h: 1 };
@@ -142,13 +143,37 @@ describe("freeCenter", () => {
   });
 });
 
+describe("onlyStripChanged", () => {
+  const box = { top: 49, width: 300, height: 851, strip: 49 };
+
+  it("is true when a row of the strip comes or goes", () => {
+    const taller = { top: 98, width: 300, height: 802, strip: 98 };
+    expect(onlyStripChanged(box, taller)).toBe(true);
+    expect(onlyStripChanged(taller, box)).toBe(true);
+  });
+
+  it("is false for a banner, with a strip or without", () => {
+    const pushed = { ...box, top: 103, height: 797 };
+    expect(onlyStripChanged(box, pushed)).toBe(false);
+    expect(
+      onlyStripChanged({ ...box, strip: 0 }, { ...pushed, strip: 0 }),
+    ).toBe(false);
+  });
+
+  it("is false when the window or a panel changed as well", () => {
+    const taller = { top: 98, width: 300, height: 802, strip: 98 };
+    expect(onlyStripChanged(box, { ...taller, width: 250 })).toBe(false);
+    expect(onlyStripChanged(box, { ...taller, height: 700 })).toBe(false);
+  });
+});
+
 describe("heldCamera", () => {
   it("keeps the page still in the window when the canvas's top moves", () => {
     const camera = { center: [0.4, 0.5] as [number, number], zoom: 800 };
-    const before = { top: 49, height: 851 };
-    const after = { top: 98, height: 802 };
+    const before = { top: 49, width: 300, height: 851, strip: 49 };
+    const after = { top: 98, width: 300, height: 802, strip: 98 };
     const windowY = (cam: typeof camera, box: typeof before) =>
-      box.top + viewToScreen(cam, { width: 300, ...box }, [0, 0.2])[1];
+      box.top + viewToScreen(cam, box, [0, 0.2])[1];
     const held = heldCamera(camera, before, after) as typeof camera;
     expect(windowY(held, after)).toBeCloseTo(windowY(camera, before));
     expect(heldCamera(held, after, before).center[1]).toBeCloseTo(0.5);
