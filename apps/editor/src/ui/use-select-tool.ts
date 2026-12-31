@@ -36,6 +36,8 @@ export interface SelectPreview {
   shape: Shape;
   /** The dragged vertex, or null. */
   vertex: number | null;
+  /** The dragged box handle, or null. */
+  handle: RectHandle | null;
   /** The pointer, screen px. */
   pointer: Point;
 }
@@ -96,6 +98,7 @@ const previewOf = (g: Gesture): SelectPreview => ({
   cell: g.cell,
   shape: g.shape,
   vertex: g.drag.kind === "vertex" ? g.drag.index : null,
+  handle: g.drag.kind === "resize" ? g.drag.handle : null,
   pointer: g.screen,
 });
 

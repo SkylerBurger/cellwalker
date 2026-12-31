@@ -1,7 +1,7 @@
 // Pure helpers for the select tool's drag gestures. No React, no store.
 
 import type { PolygonShape, RectShape, Shape } from "@panelwalker/format";
-import type { Point } from "@panelwalker/geometry";
+import { clamp, type Point } from "@panelwalker/geometry";
 import { lockedCorner, type CornerLock } from "./axis-lock.js";
 import {
   moveShape,
@@ -47,6 +47,29 @@ export function rectHandlePoints(
     { handle: "s", point: [mx, y + h] },
     { handle: "sw", point: [x, y + h] },
     { handle: "w", point: [x, my] },
+  ];
+}
+
+/**
+ * Where a resize by `handle` puts what is dragged, for the magnifier: the
+ * corner, or the point of the edge level with `pointer` and within the edge's
+ * length. `rect` is the resized rect, so limits on the resize are followed.
+ */
+export function rectLanding(
+  { x, y, w, h }: RectShape,
+  handle: RectHandle,
+  pointer: Point,
+): Point {
+  const on = (
+    low: boolean,
+    high: boolean,
+    at: number,
+    from: number,
+    to: number,
+  ) => (low ? from : high ? to : clamp(at, from, to));
+  return [
+    on(handle.includes("w"), handle.includes("e"), pointer[0], x, x + w),
+    on(handle.includes("n"), handle.includes("s"), pointer[1], y, y + h),
   ];
 }
 

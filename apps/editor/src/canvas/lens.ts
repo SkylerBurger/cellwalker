@@ -1,6 +1,6 @@
-// Pure rule for the magnifier shown while a polygon vertex is placed or moved:
-// where it sits and what it shows. No UI or store state. Screen points are in
-// px from the canvas's top-left corner.
+// Pure rule for the magnifier shown while a polygon vertex is placed or moved,
+// or a box is drawn or resized: where it sits and what it shows. No UI or store
+// state. Screen points are in px from the canvas's top-left corner.
 
 import {
   clamp,
@@ -34,7 +34,7 @@ export interface Lens {
 
 export interface LensInput {
   pointer: Point;
-  /** Where the vertex will land, in view units: not always at the pointer. */
+  /** Where the dragged point will land, in view units: not always at the pointer. */
   landing: Point;
   viewport: Viewport;
   /** The canvas's zoom now. */

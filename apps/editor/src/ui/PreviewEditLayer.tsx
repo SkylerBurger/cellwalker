@@ -3,6 +3,7 @@ import type { Point, Viewport } from "@panelwalker/geometry";
 import type { ViewTransform } from "@panelwalker/player";
 import { lensAt } from "../canvas/lens.js";
 import { shapeOutline } from "../canvas/outline.js";
+import { rectLanding } from "../canvas/select-gesture.js";
 import type { EditResult } from "../model/index.js";
 import { maxEditZoom } from "../preview/preview-camera.js";
 import {
@@ -19,7 +20,7 @@ import {
   dragIsForTarget,
   type PreviewEditTarget,
 } from "../preview/preview-book.js";
-import type { PolygonShape, Walkthrough } from "@panelwalker/format";
+import type { PolygonShape, RectShape, Walkthrough } from "@panelwalker/format";
 import { CanvasContent, OutlineShape } from "./CanvasContent.js";
 import { usePreferences } from "../state/app-preferences.js";
 import { listenForShift } from "./shift-key.js";
@@ -45,7 +46,21 @@ const pointsAttr = (points: readonly Point[]) =>
 
 const NO_SHAPES: readonly [] = [];
 
-/** The magnifier for a dragged or just added vertex, or nothing. */
+/** Where the dragged vertex, box corner or box edge lands, in view units. */
+function dragLanding(
+  { handle, shape, screen }: PreviewDrag,
+  transform: ViewTransform,
+): Point | undefined {
+  return handle.kind === "vertex"
+    ? (shape as PolygonShape).points[handle.index]
+    : rectLanding(
+        shape as RectShape,
+        handle.handle,
+        transform.screenToView(screen),
+      );
+}
+
+/** The magnifier for a dragged handle or just added vertex, or nothing. */
 function DragLens({
   drag,
   target,
@@ -60,10 +75,9 @@ function DragLens({
   content: LensScene;
 }) {
   const zoomRatio = usePreferences((s) => s.magnifier.zoom);
-  // A plain press on a vertex only selects it, until it moves.
-  if (drag.handle.kind !== "vertex") return null;
+  // A plain press on a handle changes nothing, until it moves.
   if (!drag.active && drag.shape === drag.original) return null;
-  const landing = (drag.shape as PolygonShape).points[drag.handle.index];
+  const landing = dragLanding(drag, transform);
   const lens =
     landing &&
     lensAt({
@@ -103,7 +117,7 @@ function DragLens({
  * shows where. A drag commits once on pointer-up through `onCommit`, with the
  * vertex to select. Holding Shift moves a vertex in one direction only. At the
  * layer's edge a drag pans through `onPan`, and `onPanEnd` follows the last pan.
- * A magnifier beside the pointer shows where a dragged vertex lands.
+ * A magnifier beside the pointer shows where a dragged handle lands.
  */
 export function PreviewEditLayer({
   target,
