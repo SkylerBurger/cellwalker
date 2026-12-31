@@ -28,6 +28,8 @@ const ctx = (over: Partial<ShortcutContext> = {}): ShortcutContext => ({
   tool: "select",
   selectedCell: 1,
   polygonDraft: false,
+  undoStaysOnView: false,
+  redoStaysOnView: false,
   target: { typing: false, interactive: false, inCellList: false },
   ...over,
 });
@@ -244,14 +246,22 @@ describe("guards", () => {
     ["undo", key("z", { metaKey: true })],
     ["redo", key("z", { ctrlKey: true, shiftKey: true })],
     ["redo", key("y", { ctrlKey: true })],
-  ])("claims %s without acting while a polygon is being drawn", (id, e) => {
-    const drawing = ctx({ tool: "polygon", polygonDraft: true });
-    expect(match(e, drawing)).toBeNull();
-    expect(isClaimedOnly(e, drawing)).toBe(true);
-    const list = { typing: false, interactive: false, inCellList: true };
-    expect(isClaimedOnly(e, { ...drawing, target: list })).toBe(true);
-    expect(match(e, ctx({ tool: "polygon" }))).toBe(id);
-  });
+  ])(
+    "claims %s without acting when it would drop the polygon being drawn",
+    (id, e) => {
+      const drawing = ctx({ tool: "polygon", polygonDraft: true });
+      expect(match(e, drawing)).toBeNull();
+      expect(isClaimedOnly(e, drawing)).toBe(true);
+      const list = { typing: false, interactive: false, inCellList: true };
+      expect(isClaimedOnly(e, { ...drawing, target: list })).toBe(true);
+      expect(match(e, ctx({ tool: "polygon" }))).toBe(id);
+      // Only its own step counts.
+      const undoStays = { ...drawing, undoStaysOnView: true };
+      const redoStays = { ...drawing, redoStaysOnView: true };
+      expect(match(e, undoStays)).toBe(id === "undo" ? id : null);
+      expect(match(e, redoStays)).toBe(id === "redo" ? id : null);
+    },
+  );
 
   it("deletes only with a selected cell, and never on repeat", () => {
     expect(match(key("Delete"), ctx({ selectedCell: null }))).toBeNull();

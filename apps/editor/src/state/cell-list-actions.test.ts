@@ -15,7 +15,12 @@ import {
   reorderCell,
   selectRow,
 } from "./cell-list-actions.js";
-import { createEditorStore } from "./editor-store.js";
+import {
+  createEditorStore,
+  selectRedoStaysOnView,
+  selectUndoStaysOnView,
+} from "./editor-store.js";
+import { changeViewSetting } from "./settings-actions.js";
 
 const boxes = () =>
   ["a", "b", "c", "d"].map((id, i) => rect(0, i * 0.1, 1, 0.1, { id }));
@@ -216,6 +221,54 @@ describe("deleteCell", () => {
     deleteCell(store, 2);
     expect(order(store)).toEqual(["a", "b", "d"]);
     expect(store.getState().selectedCell).toBeNull();
+  });
+});
+
+describe("undo and redo that stay on the view", () => {
+  it("is true for cell and setting edits of the selected view", async () => {
+    const store = await openedStore();
+    const stays = () => [
+      selectUndoStaysOnView(store.getState()),
+      selectRedoStaysOnView(store.getState()),
+    ];
+    expect(stays()).toEqual([false, false]);
+    deleteCell(store, 1);
+    reorderCell(store, 0, 2);
+    changeViewSetting(store, 0, "background", "#ff0000");
+    expect(stays()).toEqual([true, false]);
+    store.getState().undo();
+    expect(stays()).toEqual([true, true]);
+    store.getState().undo();
+    store.getState().undo();
+    expect(order(store)).toEqual(["a", "b", "c", "d"]);
+    expect(stays()).toEqual([false, true]);
+  });
+
+  it("is false when the step goes to another view or changes its pages", async () => {
+    const store = await openedStore();
+    const { applyEdit } = store.getState();
+    const doc = store.getState().walkthrough!;
+    // Another view, added and selected.
+    applyEdit(
+      {
+        walkthrough: { ...doc, views: [...doc.views, view(["p1"])] },
+        removedCells: 0,
+        droppedSettings: 0,
+      },
+      { select: 1 },
+    );
+    expect(selectUndoStaysOnView(store.getState())).toBe(false);
+    store.getState().selectView(0);
+    expect(selectUndoStaysOnView(store.getState())).toBe(true);
+    store.getState().undo();
+    expect(selectRedoStaysOnView(store.getState())).toBe(false);
+    // The same place, but a view made anew, as pairing and splitting do.
+    applyEdit({
+      walkthrough: { ...doc, views: [{ ...doc.views[0]! }] },
+      removedCells: 0,
+      droppedSettings: 0,
+    });
+    expect(selectUndoStaysOnView(store.getState())).toBe(false);
   });
 });
 
