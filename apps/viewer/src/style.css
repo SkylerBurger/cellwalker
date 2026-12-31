@@ -51,25 +51,40 @@ body {
   display: none !important;
 }
 
+/* A card hanging from the top, with the book's title below the buttons. */
 #toolbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  width: fit-content;
+  margin-inline: auto;
   padding: max(0.4rem, env(safe-area-inset-top))
-    max(0.75rem, env(safe-area-inset-right)) 0.4rem
-    max(0.75rem, env(safe-area-inset-left));
+    max(0.6rem, env(safe-area-inset-right)) 0.4rem
+    max(0.6rem, env(safe-area-inset-left));
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
   background: var(--toolbar);
   font-size: 0.9rem;
 }
 
+#toolbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
 #book-name {
-  flex: 1;
+  display: block;
+  /* As wide as the buttons: a long title must not widen the card. */
+  width: 0;
+  min-width: 100%;
+  margin-top: 0.3rem;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -90,27 +105,20 @@ button {
   gap: 0.4rem;
 }
 
-/* The mode button leaves a phone no room for the title, so the title and the
-   position get a row above the buttons. */
+/* On a phone the card is as wide as the screen, and Open is only its icon. */
 @media (width < 480px) {
-  #toolbar:has(#mode-button:not([hidden])) {
-    flex-wrap: wrap;
-    gap: 0.2rem 0.4rem;
+  #toolbar {
+    width: auto;
+    border-inline: 0;
+    border-radius: 0;
+  }
 
-    /* An empty full-width item, which starts the row of buttons. */
-    &::before {
-      flex-basis: 100%;
-      content: "";
-    }
+  #toolbar button {
+    padding-inline: 0.6rem;
+  }
 
-    #book-name,
-    #position {
-      order: -1;
-    }
-
-    #open-button {
-      margin-right: auto;
-    }
+  #open-button span {
+    display: none;
   }
 }
 

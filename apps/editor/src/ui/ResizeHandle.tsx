@@ -46,7 +46,8 @@ interface ResizeHandleProps {
  * Dragging it far enough in collapses the panel, and the handle stays at the
  * window's edge to drag it out again. It has to stay the same element beside the
  * panel, not in it, or it would lose the pointer when the panel is hidden. While
- * collapsed it is for the pointer only: the header button covers the keyboard.
+ * collapsed it is for the pointer only: the panel's toggle button covers the
+ * keyboard.
  *
  * A small window can show less than the saved width. A drag or key press that
  * changes nothing on screen saves nothing, so the saved width survives.

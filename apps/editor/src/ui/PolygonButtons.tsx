@@ -56,9 +56,7 @@ export function PolygonButtons({
         onClick={draft.undoPoint}
       >
         <Undo2 className="icon" aria-hidden="true" />
-        <span>
-          Undo <span className="polygon-label-extra">last </span>point
-        </span>
+        Undo last point
       </TooltipButton>
       <TooltipButton
         className="button button-labelled"
@@ -68,9 +66,7 @@ export function PolygonButtons({
         onClick={draft.close}
       >
         <Check className="icon" aria-hidden="true" />
-        <span>
-          Close<span className="polygon-label-extra"> shape</span>
-        </span>
+        Close shape
       </TooltipButton>
       <TooltipButton
         className="button button-labelled"

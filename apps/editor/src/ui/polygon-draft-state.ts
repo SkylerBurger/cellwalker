@@ -15,7 +15,7 @@ export interface PolygonDraft {
 
 /**
  * Null while no polygon is being drawn. The points stay in the polygon tool,
- * which publishes this so the shortcuts and the header can act on them.
+ * which publishes this so the shortcuts and the button bar can act on them.
  */
 const draftStore = createStore<{ draft: PolygonDraft | null }>(() => ({
   draft: null,

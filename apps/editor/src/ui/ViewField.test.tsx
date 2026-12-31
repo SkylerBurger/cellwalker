@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ViewField } from "./ViewField.js";
+import { ViewField, ViewStatus } from "./ViewField.js";
 
 const noop = () => {};
 
@@ -17,8 +17,10 @@ const render = (selected: number, count: number, disabled = false) =>
     />,
   );
 const inputOf = (html: string) => /<input[^>]*>/.exec(html)?.[0] ?? "";
-const statusOf = (html: string) =>
-  /role="status"[^>]*>([^<]*)</.exec(html)?.[1];
+const statusOf = (selected: number, count: number) =>
+  /role="status"[^>]*>([^<]*)</.exec(
+    renderToStaticMarkup(<ViewStatus selected={selected} count={count} />),
+  )?.[1];
 const buttonsOf = (html: string) => html.match(/<button[^>]*>/g) ?? [];
 const nameOf = (button: string) => /aria-label="([^"]*)"/.exec(button)?.[1];
 const unavailableOf = (html: string) =>
@@ -51,7 +53,7 @@ describe("ViewField", () => {
     ["no views", 0, 0, "No views", ["Previous view", "Next view"]],
   ])("at %s", (_, selected, count, status, unavailable) => {
     const html = render(selected, count);
-    expect(statusOf(html)).toBe(status);
+    expect(statusOf(selected, count)).toBe(status);
     expect(unavailableOf(html)).toEqual(unavailable);
   });
 

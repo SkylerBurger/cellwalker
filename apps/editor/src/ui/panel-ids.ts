@@ -8,7 +8,7 @@ export const PANEL_IDS: Record<PanelName, string> = {
   side: "side-panel",
 };
 
-/** Focuses the button that shows and hides a panel. */
+/** Focuses the tab that shows and hides a panel. */
 export function focusPanelToggle(panel: PanelName) {
   document
     .querySelector<HTMLElement>(`button[aria-controls="${PANEL_IDS[panel]}"]`)

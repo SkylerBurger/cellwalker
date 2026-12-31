@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { focusCanvas } from "./canvas-focus.js";
 
 /**
  * A native modal dialog. It opens when mounted and goes away when unmounted.
  * Esc and the parent's own buttons call `onCancel`. Focus starts on the
  * element marked `data-autofocus`, else the first focusable one. With
- * `returnFocus`, closing it puts focus back where it was before.
+ * `returnFocus`, closing it puts focus back where it was before, or on the
+ * canvas if that is no longer on screen.
  */
 export function Modal({
   title,
@@ -40,10 +42,13 @@ export function Modal({
       // Removing an open dialog drops focus to the body. If focus is anywhere
       // else, the dialog is still open or something else has claimed it.
       if (
-        document.activeElement === document.body &&
-        opener.current instanceof HTMLElement
+        document.activeElement !== document.body ||
+        !(opener.current instanceof HTMLElement)
       )
-        opener.current.focus();
+        return;
+      opener.current.focus();
+      // It can be in the button bar's tray, which closes when focus leaves it.
+      if (document.activeElement === document.body) focusCanvas();
     };
   }, [returnFocus]);
 

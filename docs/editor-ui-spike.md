@@ -8,13 +8,18 @@ a simpler layout and agree on a direction before building it.
 rare actions move into a menu, and one tabbed panel holds the cells, view settings
 and book settings.
 
+[#178](https://github.com/SkylerBurger/panelwalker/issues/178) later replaced the
+header and the tool rail with one [button bar](#button-bar). The menu and the tabbed
+panel stay. "Chosen layout" below describes what the editor has now.
+
 Constraints:
 
 - This spike makes a decision only. It changes no editor code.
 - Desktop comes first, with keyboard and mouse as the main input. Tablet support
   gets its own ticket. The layout should not make that harder later.
 - Icons come from [Lucide](https://lucide.dev) (ISC license).
-- The viewer shares the icon style only. It keeps its own toolbar.
+- The viewer shares the icon style only. It keeps its own toolbar, whose buttons are
+  in one card at the top center with the book's title below them (PW-178).
 
 ## Layouts compared
 
@@ -31,24 +36,25 @@ B takes one idea from C: buttons for the polygon being drawn.
 
 ## Chosen layout
 
-| Area                  | What it holds                                                                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Header, left          | Menu, views panel toggle, previous and next view with the view number field and view count between them, Find a view                      |
-| Header, middle        | Undo last point, Close shape and Cancel, only while a polygon is being drawn                                                              |
-| Header, right         | Undo, Redo, Preview, Save, side panel toggle                                                                                              |
-| Menu                  | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |
-| Views panel (left)    | Thumbnails and Add as view, as today                                                                                                      |
-| Tool rail             | Select, Box, Polygon at the top. Zoom in, zoom level, Zoom out, Fit at the bottom                                                         |
-| Side panel, Cells tab | The cell list, as today                                                                                                                   |
-| Side panel, View tab  | The view's page numbers and file names, Pair with next page or Split spread, and the view's background, transition and full page settings |
-| Side panel, Book tab  | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair              |
+| Area                                       | What it holds                                                                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Button bar, main row                       | Menu, Undo, Redo, Select, Box, Polygon, Preview, Save, More buttons                                                                       |
+| Button bar, tray                           | Previous view, view number field and count, Next view, Find a view, Zoom out, zoom level, Zoom in, Fit, Fullscreen                        |
+| Button bar, while a polygon is being drawn | Undo last point, Close shape and Cancel, in the tray's place                                                                              |
+| Menu                                       | Open CBZ, Save as…, Import JSON, Export JSON, Preferences, Keyboard shortcuts                                                             |
+| Views panel (left)                         | Thumbnails and Add as view, as today                                                                                                      |
+| Panel tabs                                 | A slim tab on each panel's inner edge, which hides and shows the panel                                                                    |
+| Side panel, Cells tab                      | The cell list, as today                                                                                                                   |
+| Side panel, View tab                       | The view's page numbers and file names, Pair with next page or Split spread, and the view's background, transition and full page settings |
+| Side panel, Book tab                       | File name, page and view counts, reading direction, the default background, transition and full page settings, and Auto-pair              |
 
 - **Previous and next view** do the same as PageUp and PageDown, and show
-  "View 2 of 4" between them, where the number can be typed over. They are always
-  shown, so the header does not shift when the views panel is hidden (PW-177).
-- **The polygon buttons** sit in the header, so they never cover the page.
+  "View 2 of 4" between them, where the number can be typed over. They are in the
+  tray, which `G` opens to reach the number.
+- **The polygon buttons** take the tray's place. They can cover the top of the page,
+  as the tray can, but the page does not move when they come and go.
 - **The file name** is in the Book tab in full, and in the browser tab's title. The
-  header has no room to spare for it.
+  button bar has no room to spare for it.
 - **A small toast** says whether a walkthrough was found when a book opens, then goes
   away after 5 seconds. Messages that need attention stay as banners.
 - **The view controls bar goes away.** Its controls move to the View and Book tabs.
@@ -62,8 +68,9 @@ B takes one idea from C: buttons for the polygon being drawn.
 - Every action that has a keyboard route today keeps it. Menus work with the arrow
   keys and Esc, and closing one returns focus to its button.
 - Drawing and editing cells by keyboard is not a goal.
-- Actions marked to keep a text label in the icon list keep it. Polygon and Fit are
-  the exceptions: in the rail they rely on their tooltips.
+- Actions marked to keep a text label in the icon list keep it. The ones on the button
+  bar are the exceptions: Polygon, Fit, Preview and Save rely on their tooltips. The
+  polygon buttons keep their text.
 - `lucide-react` is imported one icon at a time in the editor. The viewer copies in
   the few SVGs it needs, because it is close to its 60 KB bundle budget. Both ship
   the Lucide license notice.
@@ -80,6 +87,26 @@ Each issue leaves the editor working, so they can ship one at a time.
 6. [#85](https://github.com/SkylerBurger/panelwalker/issues/85): Buttons for the polygon being drawn
 7. [#86](https://github.com/SkylerBurger/panelwalker/issues/86): Tablet support, after the redesign
 8. [#87](https://github.com/SkylerBurger/panelwalker/issues/87): Viewer toolbar icons
+
+### Button bar
+
+Settled in [#178](https://github.com/SkylerBurger/panelwalker/issues/178).
+
+- One card hangs from the top center of the window, over the canvas. It is centered on
+  the window and not on the canvas, so no button moves when a panel is hidden or
+  resized.
+- The buttons used less often are in a tray below the main row, which More buttons
+  opens. It starts closed each time the editor loads.
+- `G` opens the tray to type a view number, and it closes again when the field is left.
+  A tray opened with More buttons stays open.
+- Fit places the page below the closed bar, and leaves room for the panel tabs at the
+  sides.
+- A blue dot on Save shows unsaved changes, and a spinner shows a save under way.
+  Neither changes the button's width. The tooltip says that Save downloads the CBZ
+  only in browsers without the save window.
+- Where the bar would cover a side panel, it is a strip above the panels instead. The
+  page stays where it is on screen when the tray or the polygon buttons make the strip
+  taller, so that it does not move under the pointer.
 
 ### Hidden panels
 
@@ -99,8 +126,8 @@ Settled in [#101](https://github.com/SkylerBurger/panelwalker/issues/101).
   Home and End. A double click goes back to the default width, and Esc cancels a drag.
 - Dragging the edge to less than half the panel's minimum width collapses the panel,
   and dragging from the window's edge brings it out again (PW-179). A collapsed panel
-  leaves nothing on screen: the edge only lights up under the pointer. It has no keys,
-  as the header buttons do the same.
+  leaves only its tab on screen (PW-178), and the window's edge lights up under the
+  pointer. The edge has no keys, as the tab does the same.
 - The views panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
   more than 30% of the window. Widths are kept with the other preferences.
 - Thumbnails grow and shrink with the views panel.
@@ -113,13 +140,12 @@ Settled in [#101](https://github.com/SkylerBurger/panelwalker/issues/101).
 Settled in [#112](https://github.com/SkylerBurger/panelwalker/issues/112).
 
 - A Find a view button (`layout-grid`) beside the view number field, or `T`, opens a
-  near-fullscreen dialog. In the header it stays reachable with the views panel hidden.
+  near-fullscreen dialog. In the tray it stays reachable with the views panel hidden.
 - Its "Page number" field goes to the view with that page (PW-177).
 - One tile per view, 240px high, so a spread is one wide tile. Pages in no view are
   dimmed and can't be picked.
 - Moving through the grid does not select a view. Enter, Space or a click does.
-- The button hides while a polygon is being drawn in a window of
-  1400px or less.
+- The button is away with the rest of the tray while a polygon is being drawn.
 
 ### Polygon buttons
 
@@ -128,12 +154,8 @@ Settled in [#85](https://github.com/SkylerBurger/panelwalker/issues/85).
 - Undo last point (`undo-2`), Close shape (`check`) and Cancel (`x`) show an icon and
   text, after a "Drawing polygon" title. The text tells Undo last point apart from
   Undo, which has the same icon.
-- In windows up to 1250 px wide, the title, the page and view counts and the previous
-  and next view buttons are hidden while drawing. Up to 1600 px, the title is also
-  hidden when the previous and next view buttons are there.
-- In windows up to 860 px wide, the text shortens to "Undo point" and "Close", so that
-  the header fits a 744 px tablet (PW-183). Tooltips and screen readers keep the full
-  names.
+- They take the tray's place in the button bar, and an open tray comes back when the
+  draft ends (PW-178). The row fits a 744 px tablet with its full text.
 - Clicking a button returns focus to the canvas, so Backspace and Enter keep working.
   Pressing one with the keyboard leaves focus on it until the draft ends.
 - While drawing, Undo and Redo are off only for a step that would drop the unfinished
