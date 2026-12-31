@@ -97,6 +97,10 @@ Settled in [#101](https://github.com/SkylerBurger/panelwalker/issues/101).
 
 - Each panel's inner edge is a handle: drag it, or focus it and use the arrow keys,
   Home and End. A double click goes back to the default width, and Esc cancels a drag.
+- Dragging the edge to less than half the panel's minimum width collapses the panel,
+  and a slim strip at the window's edge drags it out again (PW-179). The strip has its
+  own space, so it never covers the tools or the canvas. It has no keys, as the header
+  buttons do the same.
 - The views panel can be 11 to 28rem wide and the side panel 14 to 28rem, but never
   more than 30% of the window. Widths are kept with the other preferences.
 - Thumbnails grow and shrink with the views panel.
