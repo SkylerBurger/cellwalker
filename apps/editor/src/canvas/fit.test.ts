@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { zoomLimits } from "./camera.js";
+import { viewToScreen, zoomLimits } from "./camera.js";
 import { FIT_PADDING, fitCamera, resizedCamera, shouldRefit } from "./fit.js";
 
 const content = { x: 0, y: 0, w: 1.5, h: 1 };
@@ -23,6 +23,27 @@ describe("fitCamera", () => {
 
   it("copes with a tiny container", () => {
     const cam = fitCamera(content, { width: 20, height: 20 })!;
+    expect(cam.zoom).toBeGreaterThan(0);
+  });
+
+  it("fits below what covers the top", () => {
+    const viewport = { width: 2000, height: 600 };
+    const cam = fitCamera(content, viewport, { top: 60 })!;
+    // As tall as the free 540px allow, with the padding above and below.
+    expect(viewToScreen(cam, viewport, [0, 0])[1]).toBeCloseTo(60 + 24);
+    expect(viewToScreen(cam, viewport, [0, 1])[1]).toBeCloseTo(600 - 24);
+    expect(cam.center[0]).toBe(0.75);
+  });
+
+  it("centers wide content in the space below", () => {
+    const viewport = { width: 400, height: 600 };
+    const cam = fitCamera(content, viewport, { top: 60 })!;
+    expect(cam.zoom).toBeCloseTo(352 / 1.5);
+    expect(viewToScreen(cam, viewport, [0, 0.5])[1]).toBeCloseTo(330);
+  });
+
+  it("copes with an inset taller than the viewport", () => {
+    const cam = fitCamera(content, { width: 80, height: 40 }, { top: 60 })!;
     expect(cam.zoom).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Tool } from "../state/editor-store.js";
 import { IconButton } from "./IconButton.js";
+import { useZoomControls } from "./zoom-controls-state.js";
 
 /** How long the zoom level must hold still before it is announced. */
 const ANNOUNCE_DELAY_MS = 500;
@@ -35,6 +36,25 @@ interface ToolRailProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
+}
+
+/** The tool rail with the canvas's own zoom. */
+export function CanvasToolRail({
+  tool,
+  onTool,
+}: Pick<ToolRailProps, "tool" | "onTool">) {
+  const { percent, canZoom, zoomIn, zoomOut, fit } = useZoomControls();
+  return (
+    <ToolRail
+      tool={tool}
+      onTool={onTool}
+      percent={percent}
+      canZoom={canZoom}
+      onZoomIn={zoomIn}
+      onZoomOut={zoomOut}
+      onFit={fit}
+    />
+  );
 }
 
 /** The strip beside the canvas: drawing tools at the top, zoom at the bottom. */

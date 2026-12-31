@@ -52,12 +52,13 @@ import {
   PolygonDraft,
   ToolOverlay,
 } from "./ToolOverlay.js";
-import { ToolRail } from "./ToolRail.js";
+import { CanvasToolRail } from "./ToolRail.js";
 import { VertexLens } from "./VertexLens.js";
 import { CANVAS_ID } from "./canvas-focus.js";
 import { useCanvasTools } from "./use-canvas-tools.js";
 import { usePageImages } from "./use-page-images.js";
 import { usePageReader } from "./use-page-reader.js";
+import { NO_ZOOM, setZoomControls } from "./zoom-controls-state.js";
 
 /** Screen pixels moved by one arrow key press. */
 const KEY_PAN_PX = 64;
@@ -278,6 +279,17 @@ function CanvasStage({
     setCamera(fit);
   }, [setCamera]);
 
+  const zoomIn = useCallback(() => zoomBy(STEP_ZOOM), [zoomBy]);
+  const zoomOut = useCallback(() => zoomBy(1 / STEP_ZOOM), [zoomBy]);
+
+  // Publish the zoom for the buttons, which are outside the canvas.
+  const percent = zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom);
+  const canZoom = limits !== null;
+  useLayoutEffect(() => {
+    setZoomControls({ percent, canZoom, zoomIn, zoomOut, fit: fitView });
+  }, [percent, canZoom, zoomIn, zoomOut, fitView]);
+  useLayoutEffect(() => () => setZoomControls(NO_ZOOM), []);
+
   // Wheel: a native, non-passive listener, so the page never scrolls or zooms.
   useEffect(() => {
     const surface = surfaceRef.current;
@@ -467,10 +479,10 @@ function CanvasStage({
     switch (event.key) {
       case "+":
       case "=":
-        return handled(() => zoomBy(STEP_ZOOM));
+        return handled(zoomIn);
       case "-":
       case "_":
-        return handled(() => zoomBy(1 / STEP_ZOOM));
+        return handled(zoomOut);
       case "0":
         return handled(fitView);
       case "ArrowLeft":
@@ -497,15 +509,7 @@ function CanvasStage({
 
   return (
     <div className="canvas-area">
-      <ToolRail
-        tool={tool}
-        onTool={setTool}
-        percent={zoomPercent(camera.zoom, fit?.zoom ?? camera.zoom)}
-        canZoom={limits !== null}
-        onZoomIn={() => zoomBy(STEP_ZOOM)}
-        onZoomOut={() => zoomBy(1 / STEP_ZOOM)}
-        onFit={fitView}
-      />
+      <CanvasToolRail tool={tool} onTool={setTool} />
       <div className="canvas">
         <div
           ref={surfaceRef}

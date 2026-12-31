@@ -8,12 +8,13 @@ export const FIT_PADDING = 24;
 
 /**
  * The camera that fits `content` in the viewport with padding, or null if
- * there is nothing to fit or no room (zero-size container).
+ * there is nothing to fit or no room (zero-size container). `top` is the height
+ * of what covers the top of the viewport: the content is fitted below it.
  */
 export function fitCamera(
   content: Rect,
   viewport: Viewport,
-  padding = FIT_PADDING,
+  { padding = FIT_PADDING, top = 0 }: { padding?: number; top?: number } = {},
 ): Camera | null {
   const { width, height } = viewport;
   const sizes = [width, height, content.x, content.y, content.w, content.h];
@@ -22,9 +23,12 @@ export function fitCamera(
   if (content.w < 0 || content.h < 0 || (content.w === 0 && content.h === 0)) {
     return null;
   }
-  // Never let padding eat the viewport.
-  const pad = Math.max(0, Math.min(padding, Math.min(width, height) / 4));
-  return fitBounds(content, viewport, pad);
+  // Never let the inset or the padding eat the viewport.
+  const inset = Math.max(0, Math.min(top, height / 2));
+  const free = height - inset;
+  const pad = Math.max(0, Math.min(padding, Math.min(width, free) / 4));
+  const { center, zoom } = fitBounds(content, { width, height: free }, pad);
+  return { center: [center[0], center[1] - inset / (2 * zoom)], zoom };
 }
 
 /** What a fit was made for. A new key means the camera should fit again. */
