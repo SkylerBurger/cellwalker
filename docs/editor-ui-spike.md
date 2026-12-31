@@ -136,8 +136,8 @@ Settled in [#85](https://github.com/SkylerBurger/panelwalker/issues/85).
   names.
 - Clicking a button returns focus to the canvas, so Backspace and Enter keep working.
   Pressing one with the keyboard leaves focus on it until the draft ends.
-- Undo and Redo are off while drawing, because they could drop the unfinished polygon
-  for good.
+- While drawing, Undo and Redo are off only for a step that would drop the unfinished
+  polygon for good, by going to another view or changing the view's pages (PW-181).
 
 The rest of this document lists the UI as it was before the redesign. It was made by
 reading the code, not by testing on a device.
