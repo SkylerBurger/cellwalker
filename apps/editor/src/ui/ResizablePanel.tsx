@@ -4,11 +4,13 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { preferencesStore, usePreferences } from "../state/app-preferences.js";
-import { widthLimits } from "../state/panel-width.js";
+import { clampWidth, sameWidth, widthLimits } from "../state/panel-width.js";
 import { PANEL_IDS, type PanelName } from "./panel-ids.js";
+import { PanelShownContext } from "./panel-shown.js";
 import { ResizeHandle } from "./ResizeHandle.js";
 
 const rootFontSize = () =>
@@ -29,8 +31,11 @@ interface ResizablePanelProps {
 
 /**
  * A panel beside the canvas, which the user can hide and resize. Hiding keeps
- * it mounted. A drag only re-renders this component, not `children`, and is
- * saved when it ends.
+ * it mounted. A new width only re-renders this component, not `children`, and
+ * is saved when the drag ends, as is collapsing or opening it.
+ *
+ * Until then, a panel dragged in only looks collapsed. Really hiding it would
+ * lose the focus and scroll position inside it, and the drag can still go back.
  */
 export function ResizablePanel({
   panel,
@@ -41,7 +46,8 @@ export function ResizablePanel({
 }: ResizablePanelProps) {
   const open = usePreferences((s) => s.panels[panel]);
   const saved = usePreferences((s) => s.panelWidths[panel]);
-  const [preview, setPreview] = useState<number | null>(null);
+  /** What a drag under way shows: a width, or null for collapsed. */
+  const [drag, setDrag] = useState<{ width: number | null } | null>(null);
   const [shown, setShown] = useState<number | null>(null);
   const ref = useRef<HTMLElement>(null);
 
@@ -70,35 +76,75 @@ export function ResizablePanel({
     return () => observer.disconnect();
   }, [measure]);
 
-  const width = preview ?? saved;
+  /** The panel's width without one of its own. It must be on screen. */
+  function defaultWidth(): number {
+    const element = ref.current;
+    if (!element) return 0;
+    const { width } = element.style;
+    element.style.width = "";
+    const result = measure();
+    element.style.width = width;
+    return result;
+  }
+
+  function collapse() {
+    setDrag(null);
+    preferencesStore.getState().updatePanels({ [panel]: false });
+  }
+
+  function commit(next: number | null) {
+    setDrag(null);
+    const { updatePanels, updatePanelWidths } = preferencesStore.getState();
+    if (!open) updatePanels({ [panel]: true });
+    // Keep what is saved if it looks the same: a small window can cap a saved
+    // width, and a panel at its default should go on following it.
+    const current = saved === null ? defaultWidth() : clampWidth(saved, limits);
+    if (next === null || !sameWidth(next, current)) {
+      updatePanelWidths({ [panel]: next });
+    }
+  }
+
+  const rendered = open || (drag !== null && drag.width !== null);
+  const tucked = open && drag !== null && drag.width === null;
+  const width = tucked ? limits.min : (drag?.width ?? saved);
+  // No width of its own means the default from the CSS.
+  const style: CSSProperties = width === null ? {} : { width: `${width}rem` };
+  if (tucked) {
+    // Takes no space, and can't be seen or clicked.
+    style[panel === "pages" ? "marginRight" : "marginLeft"] =
+      `-${limits.min}rem`;
+    style.opacity = 0;
+    style.pointerEvents = "none";
+  }
   const handle = (
     <ResizeHandle
       panel={panel}
+      open={open}
       width={shown}
       limits={limits}
       remPx={remPx}
       measure={measure}
-      onPreview={setPreview}
-      onCommit={(next) => {
-        setPreview(null);
-        preferencesStore.getState().updatePanelWidths({ [panel]: next });
-      }}
+      onDrag={(next) => setDrag({ width: next })}
+      onReset={() => setDrag(null)}
+      onCollapse={collapse}
+      onCommit={commit}
     />
   );
   return (
-    <Element
-      ref={ref}
-      id={PANEL_IDS[panel]}
-      className={className}
-      aria-label={label}
-      hidden={!open}
-      // No width of its own means the default from the CSS.
-      style={width === null ? undefined : { width: `${width}rem` }}
-    >
+    <>
       {/* Tab order follows the screen, left to right. */}
       {panel === "side" && handle}
-      {children}
+      <Element
+        ref={ref}
+        id={PANEL_IDS[panel]}
+        className={className}
+        aria-label={label}
+        hidden={!rendered}
+        style={style}
+      >
+        <PanelShownContext value={rendered}>{children}</PanelShownContext>
+      </Element>
       {panel === "pages" && handle}
-    </Element>
+    </>
   );
 }

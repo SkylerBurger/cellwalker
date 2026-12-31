@@ -22,7 +22,6 @@ import {
   type StripUnusedItem,
   type StripViewItem,
 } from "../model/index.js";
-import { usePreferences } from "../state/app-preferences.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import {
   checkDeletePage,
@@ -51,6 +50,7 @@ import { IconButton } from "./IconButton.js";
 import { LayoutChip } from "./LayoutChip.js";
 import { LeaveOutDialog } from "./LeaveOutDialog.js";
 import { PageTools } from "./PageTools.js";
+import { usePanelShown } from "./panel-shown.js";
 import { ResizablePanel } from "./ResizablePanel.js";
 import { PageName, Thumb } from "./Thumb.js";
 import {
@@ -292,7 +292,7 @@ function StripList() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const pageOrder = useEditor((s) => s.pageOrder);
   const selected = useEditor((s) => s.selectedView);
-  const open = usePreferences((s) => s.panels.pages);
+  const open = usePanelShown();
   const editing = useEditor((s) => s.editingPages);
   const listRef = useRef<HTMLOListElement>(null);
   const rememberPlace = useSteadyScroll(listRef);

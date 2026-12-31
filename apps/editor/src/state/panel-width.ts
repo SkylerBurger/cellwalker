@@ -43,18 +43,37 @@ export function sameWidth(a: number, b: number): boolean {
 }
 
 /**
- * The width after the panel's inner edge moves right by `distance` (left if
- * negative). The panels are on opposite sides, so the same move widens one and
- * narrows the other.
+ * How much wider the panel gets when its inner edge moves right by `distance`
+ * (left if negative). The panels are on opposite sides, so the same move widens
+ * one and narrows the other.
  */
+function widening(panel: PanelName, distance: number): number {
+  return panel === "pages" ? distance : -distance;
+}
+
+/** The width after the panel's inner edge moves right by `distance`. */
 export function movedWidth(
   panel: PanelName,
   width: number,
   distance: number,
   limits: WidthLimits,
 ): number {
-  const change = panel === "pages" ? distance : -distance;
-  return clampWidth(width + change, limits);
+  return clampWidth(width + widening(panel, distance), limits);
+}
+
+/**
+ * The width after dragging the panel's inner edge by `distance`, or null if the
+ * panel is collapsed: when the edge is under half the minimum width. From there
+ * to the minimum it stays at its minimum. A collapsed panel starts at width 0.
+ */
+export function draggedWidth(
+  panel: PanelName,
+  startWidth: number,
+  distance: number,
+  limits: WidthLimits,
+): number | null {
+  const width = startWidth + widening(panel, distance);
+  return width < limits.min / 2 ? null : clampWidth(width, limits);
 }
 
 /** The width after a key press on the panel's edge, or null for other keys. */

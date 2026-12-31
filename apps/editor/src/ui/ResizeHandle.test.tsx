@@ -4,15 +4,18 @@ import { ResizeHandle } from "./ResizeHandle.js";
 
 const noop = () => {};
 
-const render = (panel: "pages" | "side", width: number | null) =>
+const render = (panel: "pages" | "side", width: number | null, open = true) =>
   renderToStaticMarkup(
     <ResizeHandle
       panel={panel}
+      open={open}
       width={width}
       limits={{ min: 11, max: 28 }}
       remPx={16}
       measure={() => 16}
-      onPreview={noop}
+      onDrag={noop}
+      onReset={noop}
+      onCollapse={noop}
       onCommit={noop}
     />,
   );
@@ -34,5 +37,13 @@ describe("ResizeHandle", () => {
     expect(html).toContain('aria-valuemax="448"');
     expect(html).toContain('aria-valuenow="264"');
     expect(html).toContain('aria-valuetext="264 pixels"');
+  });
+
+  it("is only for the pointer while the panel is collapsed", () => {
+    const html = render("pages", 16, false);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).not.toContain("separator");
+    expect(render("pages", 16)).not.toContain("aria-hidden");
   });
 });

@@ -13,7 +13,7 @@ import {
   type CellDrag,
   type CellRow,
 } from "../state/cell-list-actions.js";
-import { usePreferences } from "../state/app-preferences.js";
+import { usePanelShown } from "./panel-shown.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { IconButton } from "./IconButton.js";
 import { usePolygonDraft } from "./polygon-draft-state.js";
@@ -91,7 +91,7 @@ export function CellList() {
   const walkthrough = useEditor((s) => s.walkthrough);
   const viewIndex = useEditor((s) => s.selectedView);
   const selectedCell = useEditor((s) => s.selectedCell);
-  const open = usePreferences((s) => s.panels.side);
+  const open = usePanelShown();
   const listRef = useRef<HTMLOListElement>(null);
   const rows = cellRows(walkthrough, viewIndex);
   const dragHandlers = useReorderDrag<CellDrag>({

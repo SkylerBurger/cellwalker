@@ -48,6 +48,16 @@ The player resolves each setting from the most specific level that has a value: 
 
 The theme is saved in the browser with the other preferences, and applies in other open tabs too. A small script in `index.html` sets the saved theme before the first paint, so the page does not flash in another one. `src/state/theme.ts` does the same when the choice changes, and a test checks that the two match. In `index.css`, use `var(--surface)` and `var(--text)`, not `Canvas` and `CanvasText`, which have no sepia version.
 
+## Panels
+
+The views panel and the side panel can be resized by their inner edge and hidden, from the header or by dragging the edge.
+
+- **A panel collapses at half its minimum width**, during the drag. Between that and the minimum it stays at its minimum. `draggedWidth` in `src/state/panel-width.ts` has the rule, and it works the same for dragging a collapsed panel out.
+- **The drag and the header button change the same preference.** The drag saves it on release. Until then the panel only looks collapsed, so going back or pressing Esc keeps the focus and scroll position inside it.
+- **Components in a panel use `usePanelShown`**, not the preference, to know when they can scroll.
+- **Collapsing never saves a width**, so the header button brings the panel back as wide as it was.
+- **The handle sits beside its panel, not in it** (`src/ui/ResizablePanel.tsx`). A hidden panel would take the handle with it and end the drag. For a collapsed panel the handle lies over the window's edge, takes no space and shows only under the pointer. It has no keys there.
+
 ## Converting a box
 
 A box becomes a polygon with the button on its row in the **Cells** tab, or with `Alt`+click on one of its corners, on the canvas and in Preview's **Edit shape**.

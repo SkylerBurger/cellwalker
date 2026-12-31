@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampWidth,
+  draggedWidth,
   movedWidth,
   PANEL_WIDTH_LIMITS,
   sameWidth,
@@ -51,6 +52,31 @@ describe("movedWidth", () => {
   it("stops at the limits", () => {
     expect(movedWidth("pages", 16, 50, limits)).toBe(28);
     expect(movedWidth("side", 16, 50, limits)).toBe(11);
+  });
+});
+
+describe("draggedWidth", () => {
+  it.each([
+    ["follows the pointer", 16, -3, 13],
+    ["stops at the maximum", 16, 50, 28],
+    ["stays at the minimum just past it", 16, -6, 11],
+    ["stays at the minimum at exactly half of it", 16, -10.5, 11],
+    ["collapses under half the minimum", 16, -10.6, null],
+    ["stays collapsed far past the window's edge", 16, -50, null],
+    ["stays collapsed until dragged out half the minimum", 0, 5.4, null],
+    ["opens at the minimum", 0, 5.5, 11],
+    ["follows the pointer once dragged out past the minimum", 0, 15, 15],
+  ])("%s", (_, startWidth, distance, expected) => {
+    expect(draggedWidth("pages", startWidth, distance, limits)).toBe(expected);
+    // The side panel's edge is on its other side.
+    expect(draggedWidth("side", startWidth, -distance, limits)).toBe(expected);
+  });
+
+  it("collapses each panel at half its own minimum", () => {
+    const { pages, side } = PANEL_WIDTH_LIMITS;
+    expect(draggedWidth("pages", 0, 6, pages)).toBe(11);
+    expect(draggedWidth("side", 0, -6, side)).toBeNull();
+    expect(draggedWidth("side", 0, -7, side)).toBe(14);
   });
 });
 
