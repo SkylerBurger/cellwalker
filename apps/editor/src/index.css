@@ -322,14 +322,33 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Leaves the icon. Still the button's name for screen readers. */
-@media (max-width: 960px) {
-  .bar-row > .button > .preview-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+.save-button {
+  position: relative;
+}
+
+.unsaved-dot {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.icon-spin {
+  animation: icon-spin 1s linear infinite;
+}
+
+@keyframes icon-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-spin {
+    animation-duration: 4s;
   }
 }
 

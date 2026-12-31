@@ -4,7 +4,9 @@ import { previewSource } from "../book/page-source.js";
 import { editorStore, useEditor } from "../state/app-store.js";
 import { pageOrderOf } from "../state/editor-store.js";
 import { shouldRestoreSelection } from "../preview/preview-book.js";
+import { IconButton } from "./IconButton.js";
 import { PreviewOverlay, type PreviewRequest } from "./PreviewOverlay.js";
+import { shortcutKeys } from "./shortcuts.js";
 
 /** Opens a preview of the working walkthrough, at the selected cell. */
 export function PreviewButton() {
@@ -33,16 +35,14 @@ export function PreviewButton() {
   const shown = request && request.book === book ? request : null;
   return (
     <>
-      <button
-        type="button"
-        className="button button-labelled"
-        disabled={!book || !walkthrough || walkthrough.views.length === 0}
+      <IconButton
+        label="Preview"
+        icon={Play}
+        keys={shortcutKeys("preview")}
+        unavailable={!book || !walkthrough || walkthrough.views.length === 0}
         aria-haspopup="dialog"
         onClick={() => editorStore.getState().openPreview()}
-      >
-        <Play className="icon" aria-hidden="true" />
-        <span className="preview-label">Preview</span>
-      </button>
+      />
       {shown && (
         <PreviewOverlay
           request={shown}

@@ -41,6 +41,8 @@ function render(props: { trayShown?: boolean; drawing?: boolean }) {
       onTool={noop}
       toolsUnavailable={false}
       saving={false}
+      edited={false}
+      hasSaveWindow={false}
       onSave={noop}
       trayShown={false}
       drawing={false}

@@ -1,6 +1,6 @@
-import { Ellipsis, Save } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useEditor } from "../state/app-store.js";
-import type { Tool } from "../state/editor-store.js";
+import { selectCanSaveAs, type Tool } from "../state/editor-store.js";
 import { BAR_MAIN_ID } from "./bar-size.js";
 import { focusCanvas } from "./canvas-focus.js";
 import { EditorMenu } from "./EditorMenu.js";
@@ -9,6 +9,7 @@ import { IconButton } from "./IconButton.js";
 import { usePolygonDraft } from "./polygon-draft-state.js";
 import { PolygonButtons } from "./PolygonButtons.js";
 import { PreviewButton } from "./PreviewButton.js";
+import { SaveButton } from "./SaveButton.js";
 import { ToolButtons } from "./ToolButtons.js";
 import { Tray } from "./Tray.js";
 import { MORE_BUTTON_ID, TRAY_ID } from "./tray-ids.js";
@@ -22,6 +23,8 @@ interface MainRowProps {
   onTool(tool: Tool): void;
   toolsUnavailable: boolean;
   saving: boolean;
+  edited: boolean;
+  hasSaveWindow: boolean;
   onSave(): void;
   trayShown: boolean;
   /** The polygon buttons have the tray's place. */
@@ -37,6 +40,8 @@ export function MainRow({
   onTool,
   toolsUnavailable,
   saving,
+  edited,
+  hasSaveWindow,
   onSave,
   trayShown,
   drawing,
@@ -51,15 +56,12 @@ export function MainRow({
       <ToolButtons tool={tool} onTool={onTool} unavailable={toolsUnavailable} />
       <Separator />
       <PreviewButton />
-      <button
-        type="button"
-        className="button button-labelled button-primary"
-        disabled={saving}
-        onClick={onSave}
-      >
-        <Save className="icon" aria-hidden="true" />
-        {saving ? "Saving…" : "Save"}
-      </button>
+      <SaveButton
+        saving={saving}
+        edited={edited}
+        hasSaveWindow={hasSaveWindow}
+        onSave={onSave}
+      />
       <Separator />
       <IconButton
         id={MORE_BUTTON_ID}
@@ -86,6 +88,8 @@ export function ButtonBar() {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const saving = useEditor((s) => s.saving);
+  const edited = useEditor((s) => s.edited);
+  const hasSaveWindow = useEditor(selectCanSaveAs);
   const save = useEditor((s) => s.save);
   const loading = useEditor((s) => s.status === "loading");
   const polygonDraft = usePolygonDraft();
@@ -114,6 +118,8 @@ export function ButtonBar() {
         onTool={setTool}
         toolsUnavailable={loading || viewCount === 0}
         saving={saving}
+        edited={edited}
+        hasSaveWindow={hasSaveWindow}
         onSave={() => void save()}
         trayShown={row === "tray"}
         drawing={row === "polygon"}
