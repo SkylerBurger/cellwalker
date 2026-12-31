@@ -21,7 +21,7 @@ Leaving a page out only changes the walkthrough. Moving, inserting and deleting 
 In desktop Chromium browsers such as Chrome and Edge (over HTTPS or on localhost), saving uses the system's save window:
 
 - **The first Save asks where to put the file.** You can change the name or folder, or pick an existing file to overwrite. Later saves go straight to that file, until you open another book or reload the page.
-- **Save as…** in the header's menu asks again. The editor then continues with the new file and shows its name.
+- **Save as…** in the button bar's menu asks again. The editor then continues with the new file and shows its name.
 - **Cancelling saves nothing.** The book counts as saved only once the file is fully written.
 - **If writing fails**, your edits and draft are kept and the editor says so. The browser empties an existing file as soon as you pick it, so that file may be empty until a save succeeds. Keep the tab open and save again.
 - **The book is read from a private copy** made when you open it, so overwriting the original is safe. The browser drops the copy after you open another book or close the tab. If there isn't room for it, a notice says so and Save downloads instead.
@@ -50,12 +50,12 @@ The theme is saved in the browser with the other preferences, and applies in oth
 
 ## Panels
 
-The views panel and the side panel can be resized by their inner edge and hidden, from the header or by dragging the edge.
+The views panel and the side panel can be resized by their inner edge and hidden, with the tab on that edge or by dragging it.
 
 - **A panel collapses at half its minimum width**, during the drag. Between that and the minimum it stays at its minimum. `draggedWidth` in `src/state/panel-width.ts` has the rule, and it works the same for dragging a collapsed panel out.
-- **The drag and the header button change the same preference.** The drag saves it on release. Until then the panel only looks collapsed, so going back or pressing Esc keeps the focus and scroll position inside it.
+- **The drag and the tab change the same preference.** The drag saves it on release. Until then the panel only looks collapsed, so going back or pressing Esc keeps the focus and scroll position inside it.
 - **Components in a panel use `usePanelShown`**, not the preference, to know when they can scroll.
-- **Collapsing never saves a width**, so the header button brings the panel back as wide as it was.
+- **Collapsing never saves a width**, so the tab brings the panel back as wide as it was.
 - **The handle sits beside its panel, not in it** (`src/ui/ResizablePanel.tsx`). A hidden panel would take the handle with it and end the drag. For a collapsed panel the handle lies over the window's edge, takes no space and shows only under the pointer. It has no keys there.
 
 ## Converting a box
