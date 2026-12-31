@@ -131,6 +131,9 @@ Settled in [#85](https://github.com/SkylerBurger/panelwalker/issues/85).
 - In windows up to 1250 px wide, the title, the page and view counts and the previous
   and next view buttons are hidden while drawing. Up to 1600 px, the title is also
   hidden when the previous and next view buttons are there.
+- In windows up to 860 px wide, the text shortens to "Undo point" and "Close", so that
+  the header fits a 744 px tablet (PW-183). Tooltips and screen readers keep the full
+  names.
 - Clicking a button returns focus to the canvas, so Backspace and Enter keep working.
   Pressing one with the keyboard leaves focus on it until the draft ends.
 - Undo and Redo are off while drawing, because they could drop the unfinished polygon
