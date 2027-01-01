@@ -121,8 +121,8 @@ The `modeSwitchMs` option sets the duration in ms (default 400). `0`, a negative
 
 Three `Reader` options can also be read and set at any time, for a reader's preferences. They apply to the open book and to books opened later, and never change the walkthrough or the reader's place.
 
-- `animate` (default `true`): with `false`, every move between steps or pages, mode switch and zoom reset is an instant cut, whatever `speed` and `modeSwitchMs` say. Applies from the next move. The package does not read `prefers-reduced-motion`; a host that honours it should set `animate` to `false` when it matches.
-- `speed` (default `1`): multiplies the walkthrough's pace between guided steps, so `2` takes half of each `transitionMs`. Page turns and mode switches keep their own time, except that reversing a guided-to-page switch is a move back to the step, at the step's pace. Applies from the next move. Throws `RangeError` unless it is positive and finite.
+- `animate` (default `true`): with `false`, every move between steps or pages, mode switch and zoom reset is an instant cut, whatever `stepMs` and `modeSwitchMs` say. Applies from the next move. The package does not read `prefers-reduced-motion`; a host that honours it should set `animate` to `false` when it matches.
+- `stepMs` (default `null`): how long every move between guided steps takes, in ms, instead of each step's `transitionMs`, even one of 0. `0` cuts; `null` uses the walkthrough's times. Page turns and mode switches keep their own time, except that reversing a guided-to-page switch is a move back to the step, in the step's time. Applies from the next move. Throws `RangeError` if it is negative or not finite.
 - `padding` (default `0.04`): the margin around the fitted box in both modes, as a fraction of the viewport's shorter side. Applies at once: a running move goes on to the new fit, and a zoom is dropped, as on a resize. Throws `RangeError` unless it is from 0 to below 0.5.
 
 ### Moving
@@ -272,23 +272,24 @@ The demo page also watches `matchMedia("(resolution: <ratio>dppx)")`, because a 
 
 ### `new Player(options)`
 
-| Option          | Default                                    | Meaning                                                                                                          |
-| --------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `canvas`        | required                                   | The canvas to draw on. Needs a 2D context.                                                                       |
-| `walkthrough`   | required                                   | A parsed `Walkthrough` from `@panelwalker/format`. It is not validated again.                                    |
-| `source`        | required                                   | The `PageSource` that supplies page images.                                                                      |
-| `onEvent`       | none                                       | Called with each `PlayerEvent`.                                                                                  |
-| `startIndex`    | `0`                                        | Index of the first step to show.                                                                                 |
-| `missingFiles`  | none                                       | Page files absent from the archive. Views that use them are skipped.                                             |
-| `unmeasured`    | none                                       | Page files whose size in the walkthrough is a stand-in. They count as loading until `setPageSize` or `failPage`. |
-| `easing`        | ease-in-out cubic (`easeInOutCubic`)       | Maps progress 0..1 to eased progress.                                                                            |
-| `padding`       | `0.04`                                     | Margin around the fitted box, as a fraction of the viewport's shorter side.                                      |
-| `durationScale` | `1`                                        | Multiplies the `transitionMs` of every step; `0` cuts. Can be set later, as can `padding`.                       |
-| `neighbours`    | `1`                                        | Views to keep decoded on each side of the current one.                                                           |
-| `maxPixels`     | `8000000`                                  | Cap on width x height of one decoded page.                                                                       |
-| `renderer`      | `CanvasRenderer` on `canvas`               | Any `Renderer`. For tests or another backend.                                                                    |
-| `decode`        | `decodeInWorker`                           | Turns a page's `Blob` and a size request into an `ImageBitmap`.                                                  |
-| `clock`         | `performance.now`, `requestAnimationFrame` | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                                                       |
+| Option         | Default                                    | Meaning                                                                                                          |
+| -------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `canvas`       | required                                   | The canvas to draw on. Needs a 2D context.                                                                       |
+| `walkthrough`  | required                                   | A parsed `Walkthrough` from `@panelwalker/format`. It is not validated again.                                    |
+| `source`       | required                                   | The `PageSource` that supplies page images.                                                                      |
+| `onEvent`      | none                                       | Called with each `PlayerEvent`.                                                                                  |
+| `startIndex`   | `0`                                        | Index of the first step to show.                                                                                 |
+| `missingFiles` | none                                       | Page files absent from the archive. Views that use them are skipped.                                             |
+| `unmeasured`   | none                                       | Page files whose size in the walkthrough is a stand-in. They count as loading until `setPageSize` or `failPage`. |
+| `easing`       | ease-in-out cubic (`easeInOutCubic`)       | Maps progress 0..1 to eased progress.                                                                            |
+| `padding`      | `0.04`                                     | Margin around the fitted box, as a fraction of the viewport's shorter side.                                      |
+| `animate`      | `true`                                     | `false` cuts every move between steps. Can be set later, as can `stepMs` and `padding`.                          |
+| `stepMs`       | `null`                                     | Time of every move between steps, in ms, instead of the walkthrough's; `0` cuts.                                 |
+| `neighbours`   | `1`                                        | Views to keep decoded on each side of the current one.                                                           |
+| `maxPixels`    | `8000000`                                  | Cap on width x height of one decoded page.                                                                       |
+| `renderer`     | `CanvasRenderer` on `canvas`               | Any `Renderer`. For tests or another backend.                                                                    |
+| `decode`       | `decodeInWorker`                           | Turns a page's `Blob` and a size request into an `ImageBitmap`.                                                  |
+| `clock`        | `performance.now`, `requestAnimationFrame` | A `Clock`: `now()`, `requestFrame(cb)`, `cancelFrame(id)`.                                                       |
 
 Steps come from the walkthrough (spec section 7): a cell, a `full` cell, or a full-view step added by `showFullPage`. Views that use a page the walkthrough does not list, or a page in `missingFiles`, produce no steps. A cell that cannot be played is skipped, as the spec says for invalid cells (sections 6.2 and 9.2): a polygon with fewer than 3 distinct points, or a cell whose box has no width and no height. "Distinct" follows `alignPolygons`: points closer than 1e-9 of the outline's larger side count as one. A collinear polygon with 3 distinct points is kept. The `showFullPage` rules then apply to the cells that remain, `cellIndex` stays the index in the view's original `cells`, and a view whose cells are all skipped gives one full-view step. The constructor throws `RangeError` if `startIndex` is not a step index. A walkthrough with no playable step is allowed: the player then does nothing.
 

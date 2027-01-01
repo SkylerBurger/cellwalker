@@ -2339,7 +2339,7 @@ describe("animated mode switch", () => {
     await h.run(1000);
   }
 
-  describe("animate and speed", () => {
+  describe("animate and stepMs", () => {
     /** Frames of 16 ms until the move to the next step rests. */
     async function framesOfNext(h: Animated) {
       h.reader.next();
@@ -2352,29 +2352,53 @@ describe("animated mode switch", () => {
       return frames;
     }
 
-    it("defaults to the walkthrough's own pace", async () => {
+    it("defaults to the walkthrough's own times", async () => {
       const h = await animated();
       expect(h.reader.animate).toBe(true);
-      expect(h.reader.speed).toBe(1);
+      expect(h.reader.stepMs).toBeNull();
       expect(await framesOfNext(h)).toBe(25);
     });
 
-    it("changes the pace of guided steps, not of page turns", async () => {
-      const h = await animated({ speed: 2 });
+    it("sets the time of guided steps, not of page turns", async () => {
+      const h = await animated({ stepMs: 200 });
       expect(await framesOfNext(h)).toBe(13);
-      h.reader.speed = 0.5;
+      h.reader.stepMs = 800;
       expect(await framesOfNext(h)).toBe(50);
       await toPage(h);
       expect(await framesOfNext(h)).toBe(25);
-      h.reader.speed = 4;
+      h.reader.stepMs = 100;
       expect(await framesOfNext(h)).toBe(25);
     });
 
-    it("cuts every move with animate off, whatever the speed", async () => {
-      const h = await animated({ speed: 0.5 });
+    it("keeps a time set in page mode for guided mode", async () => {
+      const h = await animated();
+      await toPage(h);
+      h.reader.stepMs = 800;
+      await h.reader.setMode("guided");
+      await settle();
+      await h.run(1000);
+      expect(await framesOfNext(h)).toBe(50);
+      h.reader.stepMs = null;
+      expect(await framesOfNext(h)).toBe(25);
+    });
+
+    it("still animates a switch to guided mode with stepMs 0", async () => {
+      const h = await animated({ stepMs: 0 });
+      expect(await framesOfNext(h)).toBe(0);
+      await toPage(h);
+      await h.reader.setMode("guided");
+      await settle();
+      await h.run(100);
+      expect(h.reader.restingTransform()).toBeNull();
+      await h.run(600);
+      expect(h.reader.restingTransform()).not.toBeNull();
+    });
+
+    it("cuts every move with animate off, whatever the time", async () => {
+      const h = await animated({ stepMs: 800 });
       h.reader.animate = false;
       expect(await framesOfNext(h)).toBe(0);
-      h.reader.speed = 0.25;
+      h.reader.stepMs = 1600;
       expect(await framesOfNext(h)).toBe(0);
       await toPage(h);
       expect(await framesOfNext(h)).toBe(0);
@@ -2382,12 +2406,12 @@ describe("animated mode switch", () => {
       expect(await framesOfNext(h)).toBe(25);
     });
 
-    it("rejects a speed that is not positive and finite", () => {
+    it("rejects a time that is negative or not finite", () => {
       const h = makeReader();
-      for (const bad of [0, -1, NaN, Infinity]) {
-        expect(() => (h.reader.speed = bad)).toThrow(RangeError);
+      for (const bad of [-1, NaN, Infinity]) {
+        expect(() => (h.reader.stepMs = bad)).toThrow(RangeError);
       }
-      expect(h.reader.speed).toBe(1);
+      expect(h.reader.stepMs).toBeNull();
     });
   });
 

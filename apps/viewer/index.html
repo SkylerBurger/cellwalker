@@ -199,14 +199,12 @@
           </select>
         </label>
         <label class="setting">
-          Speed between cells
-          <select id="speed">
-            <option value="0.5">0.5x</option>
-            <option value="1">1x (default)</option>
-            <option value="1.5">1.5x</option>
-            <option value="2">2x</option>
-            <option value="3">3x</option>
-          </select>
+          Use my own speed between cells
+          <input id="own-speed" type="checkbox" />
+        </label>
+        <label class="setting">
+          Time per move, in ms
+          <input id="step-ms" class="number" type="number" min="0" max="5000" />
         </label>
         <p id="speed-note" hidden>
           Motion is off, so every move is instant and the speed has no effect.
@@ -292,6 +290,7 @@
       <form method="dialog">
         <p>
           <input
+            class="number"
             type="text"
             inputmode="numeric"
             enterkeyhint="go"

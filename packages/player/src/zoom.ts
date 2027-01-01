@@ -1,4 +1,9 @@
-import type { Camera, Point, Viewport } from "@panelwalker/geometry";
+import {
+  clamp,
+  type Camera,
+  type Point,
+  type Viewport,
+} from "@panelwalker/geometry";
 
 /** An axis-aligned box in view units. */
 export interface ViewRect {
@@ -128,8 +133,4 @@ export function wheelZoomFactor(deltaY: number, deltaMode: number): number {
   return Math.exp(
     clamp(-px * WHEEL_ZOOM_RATE, -MAX_WHEEL_EXPONENT, MAX_WHEEL_EXPONENT),
   );
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(Math.max(v, lo), hi);
 }

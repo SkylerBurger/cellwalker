@@ -40,13 +40,13 @@ A small script in `index.html` sets the saved theme before the first paint, so t
 
 ## Reading settings
 
-Motion, speed between cells, and margins apply to every book and are saved together in `localStorage` in that browser (`src/reading-settings.ts`). A missing or damaged field gets its default. `main.ts` passes them to the player as `reader.animate`, `reader.speed` and `reader.padding`, which can change while a book is open.
+Motion, speed between cells, and margins apply to every book and are saved together in `localStorage` in that browser (`src/reading-settings.ts`). A missing or damaged field gets its default. `main.ts` passes them to the player as `reader.animate`, `reader.stepMs` and `reader.padding`, which can change while a book is open.
 
 - **Motion** is System by default: off if the device prefers reduced motion. The player does not read that setting itself. The loading spinner is CSS and follows the device only.
-- **Speed** multiplies the walkthrough's own `transitionMs` in guided mode. Without motion it has no effect, so its control is disabled, with a note.
+- **Speed between cells** is the walkthrough's own `transitionMs` by default. A reader can turn on one time of their own, 0 to 5000 ms (500 to start with), for every move between cells in guided mode; 0 cuts. It is kept while turned off. Typing nothing, or something that is not a number, brings back the last time. Without motion it has no effect, so its controls are disabled, with a note. The multiplier that earlier versions saved (`speed`) is ignored.
 - **Margins** off sets the padding to 0 in both modes.
 
-The speeds are listed in `index.html` and in `SPEEDS`; a test checks that the two match.
+The longest time is in `index.html` and in `MAX_STEP_MS`; a test checks that the two match.
 
 ## Tap zones
 

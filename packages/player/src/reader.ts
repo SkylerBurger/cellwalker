@@ -140,18 +140,18 @@ export interface ReaderOptions extends Pick<
   modeSwitchMs?: number;
   /**
    * Whether anything moves. With `false` every move between steps or pages,
-   * mode switch and zoom reset is a cut, whatever `speed` and `modeSwitchMs`
+   * mode switch and zoom reset is a cut, whatever `stepMs` and `modeSwitchMs`
    * say. Default: `true`. Can be changed later with `Reader.animate`.
    */
   animate?: boolean;
   /**
-   * How fast guided mode moves between steps, as a multiple of the
-   * walkthrough's own pace: 2 takes half the time. Page turns and mode
-   * switches keep theirs, but reversing a guided-to-page switch is a move back
-   * to the step, at this pace. Default: 1. Can be changed later with
-   * `Reader.speed`.
+   * How long every move between steps takes in guided mode, in ms, instead of
+   * the walkthrough's own times. 0 cuts; null uses the walkthrough's times.
+   * Page turns and mode switches keep theirs, but reversing a guided-to-page
+   * switch is a move back to the step, in this time. Default: null. Can be
+   * changed later with `Reader.stepMs`.
    */
-  speed?: number;
+  stepMs?: number | null;
 }
 
 /** The default of `ReaderOptions.modeSwitchMs`. */
@@ -185,9 +185,9 @@ interface Switching {
   page: number | null;
 }
 
-function checkSpeed(speed: number): number {
-  if (speed > 0 && speed < Infinity) return speed;
-  throw new RangeError("speed must be positive");
+function checkStepMs(ms: number | null): number | null {
+  if (ms === null || (ms >= 0 && ms < Infinity)) return ms;
+  throw new RangeError("stepMs must be >= 0");
 }
 
 function switchMs(value: number): number {
@@ -306,7 +306,7 @@ export class Reader {
   private readonly measureAtLoad: boolean;
   private modeSwitchMsValue: number;
   private animateValue: boolean;
-  private speedValue: number;
+  private stepMsValue: number | null;
   /** Set while the guided player animates away to the page. */
   private exiting: Exit | null = null;
   /** One renderer for all players, so a switch can keep the picture. */
@@ -338,7 +338,7 @@ export class Reader {
       measureAtLoad,
       modeSwitchMs,
       animate,
-      speed,
+      stepMs = null,
       ...playerOptions
     } = options;
     this.onEvent = onEvent;
@@ -346,7 +346,7 @@ export class Reader {
     this.measureAtLoad = measureAtLoad ?? true;
     this.modeSwitchMsValue = switchMs(modeSwitchMs ?? DEFAULT_MODE_SWITCH_MS);
     this.animateValue = animate ?? true;
-    this.speedValue = checkSpeed(speed ?? 1);
+    this.stepMsValue = checkStepMs(stepMs);
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
@@ -371,31 +371,21 @@ export class Reader {
 
   set animate(value: boolean) {
     this.animateValue = value;
-    this.applyPace();
+    if (this.player) this.player.animate = value;
   }
 
   /**
-   * How fast guided mode moves between steps; see `ReaderOptions`. Applies
-   * from the next move.
-   * @throws RangeError if it is not positive and finite.
+   * How long guided mode's moves between steps take; see `ReaderOptions`.
+   * Applies from the next move.
+   * @throws RangeError if it is negative or not finite.
    */
-  get speed(): number {
-    return this.speedValue;
+  get stepMs(): number | null {
+    return this.stepMsValue;
   }
 
-  set speed(value: number) {
-    this.speedValue = checkSpeed(value);
-    this.applyPace();
-  }
-
-  /** What to multiply the player's step durations by in `mode`. */
-  private pace(mode: ReaderMode | null): number {
-    if (!this.animateValue) return 0;
-    return mode === "guided" ? 1 / this.speedValue : 1;
-  }
-
-  private applyPace(): void {
-    if (this.player) this.player.durationScale = this.pace(this.modeValue);
+  set stepMs(value: number | null) {
+    this.stepMsValue = checkStepMs(value);
+    if (this.player && this.modeValue === "guided") this.player.stepMs = value;
   }
 
   /** How long a mode switch or zoom reset takes now. */
@@ -1252,7 +1242,8 @@ export class Reader {
         );
     const player: Player = new Player({
       ...this.playerOptions,
-      durationScale: this.pace(mode),
+      animate: this.animateValue,
+      stepMs: guided ? this.stepMsValue : null,
       renderer: this.renderer,
       walkthrough,
       source: { readPage: (path) => open.source.readPage(path) },
