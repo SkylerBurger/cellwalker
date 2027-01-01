@@ -24,5 +24,10 @@ export default defineConfig(
     files: ["apps/viewer/public/*.js"],
     languageOptions: { globals: globals.serviceworker },
   },
+  {
+    // Node, plus the code these hand to the browser.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   eslintConfigPrettier,
 );

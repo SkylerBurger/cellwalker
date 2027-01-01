@@ -18,7 +18,8 @@
     "size": "pnpm --filter @panelwalker/viewer size",
     "generate:schema": "pnpm --filter @panelwalker/format generate:schema",
     "dev": "pnpm -r --parallel dev",
-    "samples": "node apps/editor/samples/make-samples.mjs"
+    "samples": "node apps/editor/samples/make-samples.mjs",
+    "guide:media": "node scripts/guide-media/capture.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -28,6 +29,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.77.0",
