@@ -91,11 +91,10 @@ export interface PlayerOptions {
   easing?: Easing;
   /** Camera padding, as in `MotionOptions`. */
   padding?: number;
-  /**
-   * Multiplies the `transitionMs` of every step; see `Player.durationScale`.
-   * Default 1.
-   */
-  durationScale?: number;
+  /** Whether moves between steps animate; see `Player.animate`. Default true. */
+  animate?: boolean;
+  /** One time for every move between steps; see `Player.stepMs`. Default null. */
+  stepMs?: number | null;
   /** Views to keep decoded on each side, as in `PlanPagesOptions`. */
   neighbours?: number;
   /** Cap on the pixels of one decoded page, as in `PlanPagesOptions`. */
@@ -156,11 +155,17 @@ export class Player {
   private readonly onEvent: ((event: PlayerEvent) => void) | undefined;
   private motionOptions: MotionOptions;
   /**
-   * Multiplies the `transitionMs` of every step, from the next move on. 0 cuts
-   * every move between steps, and an `enterFrom` that has not started. The
-   * durations given to `exitTo` and `resetZoom` are used as they are.
+   * With `false`, every move between steps is a cut from the next one on, and
+   * so is an `enterFrom` that has not started. The durations given to `exitTo`
+   * and `resetZoom` are used as they are.
    */
-  durationScale: number;
+  animate: boolean;
+  /**
+   * How long every move between steps takes, in ms, from the next move on,
+   * instead of each step's own `transitionMs`; null uses those. 0 cuts. An
+   * `enterFrom` keeps its own duration.
+   */
+  stepMs: number | null;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
   /** Pages whose real size has not arrived. */
@@ -239,7 +244,8 @@ export class Player {
     const entry = options.enterFrom;
     this.enterFrom = entry && entry.durationMs > 0 ? entry : null;
     this.motionOptions = { easing: options.easing, padding: options.padding };
-    this.durationScale = options.durationScale ?? 1;
+    this.animate = options.animate ?? true;
+    this.stepMs = options.stepMs ?? null;
     this.planOptions = {
       neighbours: options.neighbours,
       maxPixels: options.maxPixels,
@@ -898,9 +904,9 @@ export class Player {
       const transition = startTransition(from, step, viewport, {
         ...this.motionOptions,
         fromCamera,
-        durationMs:
-          this.durationScale &&
-          (entry?.durationMs ?? step.transitionMs * this.durationScale),
+        durationMs: this.animate
+          ? (entry?.durationMs ?? this.stepMs ?? step.transitionMs)
+          : 0,
       });
       this.dropZoom();
       if (isDone(transition, 0)) {

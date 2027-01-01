@@ -1015,7 +1015,7 @@ describe("transitionMs 0", () => {
   });
 });
 
-describe("durationScale", () => {
+describe("animate and stepMs", () => {
   /** How long the move to the next step takes, to 10 ms. */
   function timeNext(h: Harness): number {
     h.player.next();
@@ -1024,31 +1024,47 @@ describe("durationScale", () => {
     return ms;
   }
 
-  it("scales the walkthrough's own time, from the next move", async () => {
+  it("replaces the walkthrough's own times, from the next move", async () => {
     const h = harness({ auto: true, transitionMs: 600 });
     await start(h);
     await flush();
     expect(timeNext(h)).toBe(600);
-    h.player.durationScale = 0.5;
+    h.player.stepMs = 300;
     expect(timeNext(h)).toBe(300);
     await flush();
     h.player.next();
     h.advance(100);
-    h.player.durationScale = 2;
+    h.player.stepMs = 1200;
     h.advance(200);
     expect(h.scheduled.size).toBe(0);
   });
 
-  it("cuts at 0, and leaves an authored cut alone", async () => {
-    const still = harness({ auto: true, durationScale: 0 });
-    await start(still);
+  it("goes back to the walkthrough's own times with null", async () => {
+    const h = harness({ auto: true, transitionMs: 600, stepMs: 300 });
+    await start(h);
     await flush();
-    expect(timeNext(still)).toBe(0);
-    expect(still.player.index).toBe(1);
-    const cut = harness({ auto: true, transitionMs: 0, durationScale: 2 });
-    await start(cut);
+    expect(timeNext(h)).toBe(300);
+    h.player.stepMs = null;
+    expect(timeNext(h)).toBe(600);
+  });
+
+  it("cuts with stepMs 0 or animate off, whatever stepMs says", async () => {
+    for (const options of [{ stepMs: 0 }, { animate: false, stepMs: 300 }]) {
+      const h = harness({ auto: true, ...options });
+      await start(h);
+      await flush();
+      expect(timeNext(h)).toBe(0);
+      expect(h.player.index).toBe(1);
+    }
+  });
+
+  it("animates an authored cut when given a time", async () => {
+    const h = harness({ auto: true, transitionMs: 0 });
+    await start(h);
     await flush();
-    expect(timeNext(cut)).toBe(0);
+    expect(timeNext(h)).toBe(0);
+    h.player.stepMs = 300;
+    expect(timeNext(h)).toBe(300);
   });
 });
 
