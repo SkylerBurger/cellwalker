@@ -1,3 +1,9 @@
 packages:
   - packages/*
   - apps/*
+
+overrides:
+  # workbox-build 7.4.1 asks for glob 11, which has open security alerts that are
+  # only fixed in glob 15. Remove this once workbox-build (through
+  # vite-plugin-pwa) asks for glob 15.0.14 or later itself.
+  "workbox-build>glob": ^15.0.14
