@@ -8,4 +8,8 @@ export default defineConfig({
       conditions: ["source", "module", "node"],
     },
   },
+  // The same for tests in a simulated browser, which use the client resolver.
+  resolve: {
+    conditions: ["source", "module", "browser"],
+  },
 });
