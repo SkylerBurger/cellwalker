@@ -21,6 +21,7 @@ You need Node 24 and pnpm.
 - `pnpm install`, then `pnpm dev` starts the editor on http://localhost:5173 and the viewer on http://localhost:5174.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm size` are the checks CI runs.
 - `pnpm build:site` builds the [hosted site](https://skylerburger.github.io/panelwalker/) into `dist/site`: the landing page and the [user guide](site/guide) from `site/`, with the two apps beside each other below it. `pnpm preview:site` serves it on http://localhost:4180/panelwalker/. CI publishes it from `main`.
+- `pnpm guide:media` retakes the user guide's pictures and clips. See [what each one shows](scripts/guide-media/README.md).
 
 ## Sample comics
 

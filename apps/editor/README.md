@@ -2,7 +2,7 @@
 
 The panelwalker editor: open a CBZ, draw and order cells, set playback options, preview, and save the walkthrough back into the CBZ. See [docs/PLAN.md](../../docs/PLAN.md) for the full feature list and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
-**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/editor.html)**, whose source is [site/guide/editor.html](../../site/guide/editor.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the editor works inside.
+**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/editor.html)**, whose source is [site/guide/editor.html](../../site/guide/editor.html). When a change affects what people see or do, update the guide in the same pull request: its text, and any [pictures and clips](../../scripts/guide-media/README.md) that show it. This file covers how the editor works inside.
 
 ## Page edits
 
