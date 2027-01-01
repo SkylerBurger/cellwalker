@@ -182,46 +182,42 @@ dialog form {
   color: light-dark(#b91c1c, #ff9c9c);
 }
 
-.zones {
-  display: flex;
-  gap: 1rem;
-  margin: 1rem 0;
+/* A card for each group of settings, which looks like the editor's. */
+details {
+  margin: 0.6rem 0;
+  padding: 0 0.875rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
 }
 
-.zones > :last-child {
-  flex: 1;
-  min-width: 0;
+summary {
+  padding: 0.75rem 0;
+  font-weight: 600;
 }
 
 .setting {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  margin: 1rem 0;
+  min-height: 2.9rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
 }
 
-#settings h3 {
-  margin: 0;
-  font-size: 1rem;
+.setting output {
+  margin-left: auto;
 }
 
-.zones h4 {
-  margin: 0;
-  font-size: 0.95rem;
+.setting button {
+  flex-shrink: 0;
 }
 
-.controls label {
-  display: grid;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
+details p {
+  margin: 0 0 0.75rem;
 }
 
-.controls label:has(output) {
-  grid-template-columns: 1fr auto;
-}
-
-.controls [type="range"] {
-  grid-column: 1 / -1;
+#settings form {
+  align-items: center;
 }
 
 #settings select {
@@ -229,12 +225,34 @@ dialog form {
   font: inherit;
 }
 
-/* About the shape of a phone held upright. */
+dl,
+dd {
+  margin: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 0.8rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+  background: var(--button);
+  font: inherit;
+  text-align: center;
+}
+
+/* Touch screens have no keys to press. */
+@media (hover: none), (pointer: coarse) {
+  #shortcuts {
+    display: none;
+  }
+}
+
 .preview {
   position: relative;
-  flex-shrink: 0;
-  width: 6rem;
-  height: 10rem;
+  height: 9rem;
+  margin-bottom: 0.75rem;
   overflow: hidden;
   border-radius: 4px;
 }

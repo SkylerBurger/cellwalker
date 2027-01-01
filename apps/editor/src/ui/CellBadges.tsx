@@ -1,12 +1,9 @@
 import { memo, useMemo } from "react";
-import {
-  badgeFootprint,
-  badgeStyle,
-  type BadgeStyle,
-} from "../canvas/badge-style.js";
-import { BADGE_INSET_PX, badgeAnchor, layoutBadges } from "../canvas/badges.js";
+import { badgeFootprint, badgeStyle } from "../canvas/badge-style.js";
+import { badgeAnchor, layoutBadges } from "../canvas/badges.js";
 import type { SceneOutline } from "../canvas/scene.js";
 import { usePreferences } from "../state/app-preferences.js";
+import { Badge } from "./Badge.js";
 
 /**
  * Numbers (reading order, from 1) at the top-left of each cell's outline.
@@ -66,44 +63,3 @@ export const CellBadges = memo(function CellBadges({
     </>
   );
 });
-
-/** One badge, with its disc inset from the group's origin. */
-function Badge({ style, number }: { style: BadgeStyle; number: number }) {
-  const { radius, edge } = style;
-  const c = BADGE_INSET_PX + radius;
-  return (
-    <>
-      <circle
-        cx={c}
-        cy={c}
-        r={radius}
-        style={{
-          fill: style.fill,
-          stroke: style.ringColor,
-          strokeWidth: style.ringWidth,
-        }}
-      />
-      {edge && (
-        <circle
-          cx={c}
-          cy={c}
-          r={radius + (style.ringWidth + edge.width) / 2}
-          style={{
-            fill: "none",
-            stroke: edge.color,
-            strokeWidth: edge.width,
-          }}
-        />
-      )}
-      <text
-        x={c}
-        y={c}
-        textAnchor="middle"
-        dominantBaseline="central"
-        style={{ fill: style.textColor, fontSize: style.textSize }}
-      >
-        {number}
-      </text>
-    </>
-  );
-}

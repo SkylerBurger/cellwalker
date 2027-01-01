@@ -176,17 +176,20 @@
     </header>
     <dialog id="settings" aria-labelledby="settings-title">
       <h2 id="settings-title">Settings</h2>
-      <label id="theme" class="setting">
-        Theme
-        <select>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="sepia">Sepia</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <h3 id="reading-title">Reading</h3>
-      <div id="reading" role="group" aria-labelledby="reading-title">
+      <details name="settings">
+        <summary>Appearance</summary>
+        <label id="theme" class="setting">
+          Theme
+          <select>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="sepia">Sepia</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </details>
+      <details id="reading" name="settings" open>
+        <summary>Reading</summary>
         <label class="setting">
           Motion
           <select id="motion">
@@ -209,73 +212,78 @@
           Motion is off, so every move is instant and the speed has no effect.
         </p>
         <label class="setting">
-          <input id="margins" type="checkbox" />
           Margins around cells and pages
+          <input id="margins" type="checkbox" />
         </label>
-      </div>
-      <h3>Tap zones</h3>
-      <p>Choose what tapping each part of the screen does, in every book.</p>
-      <div
-        id="ltr-zones"
-        class="zones"
-        role="group"
-        aria-labelledby="ltr-title"
-      >
-        <div class="preview" aria-hidden="true"></div>
-        <div>
-          <h4 id="ltr-title">Left-to-right books</h4>
-          <div class="controls">
-            <label
-              >Layout
-              <select></select
-            ></label>
-            <label
-              >Menu size <output aria-hidden="true"></output>
-              <input type="range"
-            /></label>
-          </div>
+      </details>
+      <details name="settings">
+        <summary>Tap zones</summary>
+        <p>
+          What tapping each part of the screen does. Right-to-left books mirror
+          it, unless they have a layout of their own.
+        </p>
+        <p class="key">
+          <span class="previous">Previous</span>
+          <span class="menu">Menu</span>
+          <span class="next">Next</span>
+        </p>
+        <div id="ltr-zones" role="group" aria-label="Left-to-right books">
+          <div class="preview" aria-hidden="true"></div>
+          <label class="setting"
+            >Layout
+            <select></select
+          ></label>
+          <label class="setting"
+            >Menu size <output aria-hidden="true"></output> <input type="range"
+          /></label>
         </div>
-      </div>
-      <div
-        id="rtl-zones"
-        class="zones"
-        role="group"
-        aria-labelledby="rtl-title"
-      >
-        <div class="preview" aria-hidden="true"></div>
-        <div>
-          <h4 id="rtl-title">Right-to-left books</h4>
-          <label>
-            <input id="own-rtl" type="checkbox" />
+        <div id="rtl-zones" role="group" aria-label="Right-to-left books">
+          <label class="setting">
             Use a different layout for right-to-left books
+            <input id="own-rtl" type="checkbox" />
           </label>
           <div class="controls" hidden>
-            <label
+            <div class="preview" aria-hidden="true"></div>
+            <label class="setting"
               >Layout
               <select></select
             ></label>
-            <label
+            <label class="setting"
               >Menu size <output aria-hidden="true"></output>
               <input type="range"
             /></label>
           </div>
         </div>
-      </div>
-      <p class="key">
-        <span class="previous">Previous</span>
-        <span class="menu">Menu</span>
-        <span class="next">Next</span>
-      </p>
-      <p>
+        <div class="setting">
+          Back to the default zones
+          <button id="reset-zones" type="button">Reset tap zones</button>
+        </div>
+      </details>
+      <!-- Only shown with a mouse or trackpad: see style.css. -->
+      <details id="shortcuts" open>
+        <summary>Keyboard shortcuts</summary>
+        <dl>
+          <div class="setting">
+            <dt>Next or previous</dt>
+            <dd><kbd>←</kbd> or <kbd>→</kbd></dd>
+          </div>
+          <div class="setting">
+            <dt>Go to a page</dt>
+            <dd><kbd>G</kbd></dd>
+          </div>
+          <div class="setting">
+            <dt>Enter or leave fullscreen</dt>
+            <dd><kbd>F</kbd></dd>
+          </div>
+        </dl>
+      </details>
+      <form method="dialog">
         <a
           href="https://skylerburger.github.io/panelwalker/guide/viewer.html"
           target="_blank"
           rel="noopener"
           >User guide</a
         >
-      </p>
-      <form method="dialog">
-        <button id="reset-zones" type="button">Reset tap zones</button>
         <button>Done</button>
       </form>
     </dialog>

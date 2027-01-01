@@ -77,7 +77,7 @@ The build ships two notices. Deploy both with the app.
 
 ## Bundle budget
 
-`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 63 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 62 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
+`pnpm size` (from the repo root) checks the gzip size of the built JS and CSS in `dist/assets` against a budget of 63.1 KB. The service worker, HTML, icons and manifest are not counted. Run it after a build; CI does. The bundle is currently about 62 KB. Open books with `openCbz`, not `openWritableCbz`, which would bring in the ZIP writer.
 
 ## Browser support
 
