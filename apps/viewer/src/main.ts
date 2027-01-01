@@ -15,6 +15,7 @@ import { browserStorage, createPositionStore } from "./position-store.js";
 import {
   loadReading,
   saveReading,
+  toStepMs,
   type ReadingSettings,
 } from "./reading-settings.js";
 import { fetchSampleComic } from "./sample-comic.js";
@@ -227,22 +228,26 @@ const reader = new Reader({ canvas, onEvent });
 
 let reading = loadReading(storage);
 const motionPicker = el<HTMLSelectElement>("motion");
-const speedPicker = el<HTMLSelectElement>("speed");
+const ownSpeedBox = el<HTMLInputElement>("own-speed");
+const stepMsField = el<HTMLInputElement>("step-ms");
 const marginsBox = el<HTMLInputElement>("margins");
 motionPicker.value = reading.motion;
-speedPicker.value = String(reading.speed);
+ownSpeedBox.checked = reading.ownSpeed;
 marginsBox.checked = reading.margins;
 
 const defaultPadding = reader.padding;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function applyReading(): void {
-  const { motion, speed, margins } = reading;
+  const { motion, ownSpeed, stepMs, margins } = reading;
   const animate =
     motion === "system" ? !reducedMotion.matches : motion === "on";
   reader.animate = animate;
-  reader.speed = speed;
+  reader.stepMs = ownSpeed ? stepMs : null;
   reader.padding = margins ? defaultPadding : 0;
-  speedPicker.disabled = !animate;
+  ownSpeedBox.disabled = !animate;
+  stepMsField.disabled = !(animate && ownSpeed);
+  // What was typed may have been out of range, or not a number.
+  stepMsField.valueAsNumber = stepMs;
   el("speed-note").hidden = animate;
 }
 applyReading();
@@ -250,7 +255,8 @@ reducedMotion.addEventListener("change", applyReading);
 el("reading").addEventListener("change", () => {
   reading = {
     motion: motionPicker.value as ReadingSettings["motion"],
-    speed: Number(speedPicker.value),
+    ownSpeed: ownSpeedBox.checked,
+    stepMs: toStepMs(stepMsField.valueAsNumber, reading.stepMs),
     margins: marginsBox.checked,
   };
   applyReading();

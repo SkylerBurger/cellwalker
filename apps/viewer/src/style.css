@@ -169,10 +169,8 @@ dialog form {
   margin: 0.75rem 0 0;
 }
 
-#page-jump input {
+.number {
   width: 5rem;
-  padding: 0.35rem;
-  font: inherit;
 }
 
 /* Keeps its line when empty, so the buttons do not move. */
@@ -220,7 +218,8 @@ details p {
   align-items: center;
 }
 
-#settings select {
+#settings select,
+.number {
   padding: 0.35rem;
   font: inherit;
 }

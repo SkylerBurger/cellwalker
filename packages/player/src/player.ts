@@ -162,10 +162,10 @@ export class Player {
   animate: boolean;
   /**
    * How long every move between steps takes, in ms, from the next move on,
-   * instead of each step's own `transitionMs`; null uses those. 0 cuts. An
+   * instead of each step's own `transitionMs`; without one, those are used. 0 cuts. An
    * `enterFrom` keeps its own duration.
    */
-  stepMs: number | null;
+  stepMs: number | null | undefined;
   private readonly planOptions: { neighbours?: number; maxPixels?: number };
   private readonly images: ImageLookup;
   /** Pages whose real size has not arrived. */
@@ -245,7 +245,7 @@ export class Player {
     this.enterFrom = entry && entry.durationMs > 0 ? entry : null;
     this.motionOptions = { easing: options.easing, padding: options.padding };
     this.animate = options.animate ?? true;
-    this.stepMs = options.stepMs ?? null;
+    this.stepMs = options.stepMs;
     this.planOptions = {
       neighbours: options.neighbours,
       maxPixels: options.maxPixels,

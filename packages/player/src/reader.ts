@@ -187,7 +187,7 @@ interface Switching {
 
 function checkStepMs(ms: number | null): number | null {
   if (ms === null || (ms >= 0 && ms < Infinity)) return ms;
-  throw new RangeError("stepMs must be 0 or more");
+  throw new RangeError("stepMs must be >= 0");
 }
 
 function switchMs(value: number): number {
@@ -338,7 +338,7 @@ export class Reader {
       measureAtLoad,
       modeSwitchMs,
       animate,
-      stepMs,
+      stepMs = null,
       ...playerOptions
     } = options;
     this.onEvent = onEvent;
@@ -346,7 +346,7 @@ export class Reader {
     this.measureAtLoad = measureAtLoad ?? true;
     this.modeSwitchMsValue = switchMs(modeSwitchMs ?? DEFAULT_MODE_SWITCH_MS);
     this.animateValue = animate ?? true;
-    this.stepMsValue = checkStepMs(stepMs ?? null);
+    this.stepMsValue = checkStepMs(stepMs);
     this.rendererOption = renderer;
     this.playerOptions = playerOptions;
   }
