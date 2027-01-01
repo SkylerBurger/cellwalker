@@ -15,6 +15,7 @@
     "pwa-assets": "pnpm dlx @vite-pwa/assets-generator --config pwa-assets.config.ts"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0"
   },
