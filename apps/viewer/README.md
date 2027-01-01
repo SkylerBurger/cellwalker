@@ -2,7 +2,7 @@
 
 The panelwalker viewer: a small, installable web app that opens a CBZ and plays its walkthrough cell by cell. It is plain TypeScript (no UI framework) around the shared player. See [docs/PLAN.md](../../docs/PLAN.md) for the plan and [docs/walkthrough-format.md](../../docs/walkthrough-format.md) for the file format.
 
-**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/viewer.html)**, whose source is [site/guide/viewer.html](../../site/guide/viewer.html). When a change affects what people see or do, update the guide in the same pull request. This file covers how the viewer works inside.
+**How to use it is in the [user guide](https://skylerburger.github.io/panelwalker/guide/viewer.html)**, whose source is [site/guide/viewer.html](../../site/guide/viewer.html). When a change affects what people see or do, update the guide in the same pull request: its text, and any [pictures and clips](../../scripts/guide-media/README.md) that show it. This file covers how the viewer works inside.
 
 ## Running it
 
