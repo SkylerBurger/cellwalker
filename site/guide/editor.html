@@ -100,7 +100,8 @@
         The small tab on each side panel's edge hides the panel and brings it
         back. You can also drag a panel's inner edge to change its width. Drag
         it almost to the side of the window to hide the panel, and drag it out
-        from there to bring it back.
+        from there to bring it back. Double-click the edge to go back to the
+        usual width.
       </p>
       <figure>
         <img
@@ -119,8 +120,9 @@
         Press <kbd>PageUp</kbd> and <kbd>PageDown</kbd>, or use the arrows under
         <strong>More buttons</strong>, to go through the views. To jump, press
         <kbd>G</kbd>, type a view number and press <kbd>Enter</kbd>. To find a
-        view by its picture, press <kbd>T</kbd> and pick it from the grid.
-        Dimmed pages are not in the walkthrough.
+        view by its picture, press <kbd>T</kbd>, or choose
+        <strong>Find a view</strong> under <strong>More buttons</strong>, and
+        pick it from the grid. Dimmed pages are not in the walkthrough.
       </p>
       <p>
         View numbers and page numbers differ once two pages share a view or a
@@ -131,13 +133,14 @@
       <h3 id="zoom">Zoom and pan</h3>
       <ul>
         <li>
-          <strong>Zoom:</strong> hold <kbd>Ctrl</kbd> and scroll, pinch, or use
-          the zoom buttons under <strong>More buttons</strong>. The button after
-          them fits the view to the canvas again.
+          <strong>Zoom:</strong> hold <kbd>Ctrl</kbd> and scroll, pinch on a
+          trackpad, or use the zoom buttons under <strong>More buttons</strong>.
+          The button after them fits the view to the canvas again.
         </li>
         <li>
           <strong>Pan:</strong> scroll, hold <kbd>Space</kbd> and drag, or drag
-          with the middle mouse button.
+          with the middle mouse button. With the canvas clicked, the arrow keys
+          pan too.
         </li>
         <li>
           <strong>While drawing or dragging:</strong> push the pointer against
@@ -171,8 +174,14 @@
           <strong>Finish:</strong> click the first point, press
           <kbd>Enter</kbd>, or choose <strong>Close shape</strong>.
         </li>
-        <li><strong>Take back a point:</strong> press <kbd>Backspace</kbd>.</li>
-        <li><strong>Give up on the shape:</strong> press <kbd>Esc</kbd>.</li>
+        <li>
+          <strong>Take back a point:</strong> press <kbd>Backspace</kbd>, or
+          choose <strong>Undo last point</strong>.
+        </li>
+        <li>
+          <strong>Give up on the shape:</strong> press <kbd>Esc</kbd>, or choose
+          <strong>Cancel</strong>.
+        </li>
       </ul>
       <p>
         The magnifier shows where each point will go, as it does for a box’s
@@ -257,8 +266,8 @@
       </p>
 
       <p>
-        Made a mistake? Undo is <kbd>Ctrl</kbd>+<kbd>Z</kbd>, or
-        <kbd>⌘</kbd>+<kbd>Z</kbd> on a Mac.
+        Made a mistake? Choose <strong>Undo</strong> at the top, or press
+        <kbd>Ctrl</kbd>+<kbd>Z</kbd> (<kbd>⌘</kbd>+<kbd>Z</kbd> on a Mac).
       </p>
       <h2 id="spreads">Make spreads</h2>
       <p>
@@ -279,7 +288,10 @@
           it shows. If the pairs are off by one, change that number.
         </li>
       </ul>
-      <p>Pages that are already a wide, two-page image stay on their own.</p>
+      <p>
+        <strong>Auto-pair…</strong> leaves pages that are already a wide,
+        two-page image on their own.
+      </p>
       <p>
         For comics that read right to left, set
         <strong>Reading direction</strong> in the <strong>Book</strong> tab
@@ -313,8 +325,9 @@
       </ul>
       <p>
         Set them for the whole comic in the <strong>Book</strong> tab. To make
-        one view different, change them in its <strong>View</strong> tab.
-        <strong>Inherit from book</strong> follows the comic’s setting again.
+        one view different, open its <strong>View</strong> tab, untick
+        <strong>Inherit from book</strong> under a setting, and change it. Tick
+        it again to follow the comic’s setting.
       </p>
       <h2 id="preview">Preview</h2>
       <p>
@@ -366,7 +379,7 @@
           aria-label="Clip: fixing a polygon in Preview"
         ></video>
         <figcaption>
-          Fading the mask and moving a misplaced corner back (10 seconds, no
+          Fading the mask and moving a misplaced corner back (11 seconds, no
           sound)
         </figcaption>
       </figure>
@@ -450,11 +463,11 @@
       <p>
         <strong>Preferences</strong>, in the menu, has three groups.
         <strong>Appearance</strong> is the editor’s theme.
-        <strong>Cell badges</strong> is the look of the numbers on the cells,
-        with a sample that changes as you do. <strong>Magnifier</strong> is the
-        round close-up that shows while you draw or reshape a cell: whether it
-        shows, and its zoom from 2x to 20x. They change the editor only, never
-        the comic.
+        <strong>Cell badges</strong> is whether the numbers on the cells show
+        and how they look, with a sample that changes as you do.
+        <strong>Magnifier</strong> is the round close-up that shows while you
+        draw or reshape a cell: whether it shows, and its zoom from 2x to 20x.
+        They change the editor only, never the comic.
       </p>
       <h2 id="fullscreen">Fullscreen</h2>
       <p>
@@ -506,7 +519,10 @@
               <td>Undo</td>
             </tr>
             <tr>
-              <td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td>
+              <td>
+                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or
+                <kbd>Ctrl</kbd>+<kbd>Y</kbd> (<kbd>Ctrl</kbd> on a Mac too)
+              </td>
               <td>Redo</td>
             </tr>
             <tr>
@@ -514,7 +530,7 @@
               <td>Duplicate the selected cell</td>
             </tr>
             <tr>
-              <td><kbd>Delete</kbd></td>
+              <td><kbd>Delete</kbd> or <kbd>Backspace</kbd></td>
               <td>Delete the selected polygon point, or the cell</td>
             </tr>
             <tr>
@@ -540,6 +556,18 @@
             <tr>
               <td><kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></td>
               <td>Zoom in, zoom out or fit (click the canvas first)</td>
+            </tr>
+            <tr>
+              <td>Arrow keys</td>
+              <td>Pan (click the canvas first)</td>
+            </tr>
+            <tr>
+              <td><kbd>Esc</kbd></td>
+              <td>Cancel a drawing or a drag, or deselect</td>
+            </tr>
+            <tr>
+              <td><kbd>?</kbd></td>
+              <td>Show this list in the editor</td>
             </tr>
           </tbody>
         </table>
