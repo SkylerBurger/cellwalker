@@ -26,7 +26,11 @@ export async function launch() {
 }
 
 /** A fresh page, with its own storage, showing `address` of the built site. */
-export async function openPage(browser, address, options) {
+export async function openPage(
+  browser,
+  address,
+  { fakeClock, ...options } = {},
+) {
   const context = await browser.newContext({
     ...options,
     locale: "en-US",
@@ -45,6 +49,8 @@ export async function openPage(browser, address, options) {
     return route.fulfill({ path: file });
   });
   const page = await context.newPage();
+  // It runs as usual until it is paused.
+  if (fakeClock) await page.clock.install();
   // An error in the app would otherwise end up in a picture unnoticed.
   page.on("pageerror", (error) => {
     process.exitCode = 1;
@@ -54,19 +60,38 @@ export async function openPage(browser, address, options) {
   return page;
 }
 
-/** The editor with the sample comic open at its second page. */
-export async function openEditor(browser, options) {
+/** The editor with the sample, or `comic`, open at its second page. */
+export async function openEditor(browser, { comic = SAMPLE, ...options }) {
   const page = await openPage(browser, "editor/", {
     colorScheme: "light",
     ...options,
   });
-  await page.locator("input[type=file]").first().setInputFiles(SAMPLE);
+  await page.locator("input[type=file]").first().setInputFiles(comic);
   await page.locator(".canvas-svg image").waitFor();
   await page.locator("#page-canvas").focus();
   await page.keyboard.press("PageDown");
-  await page.getByRole("tab", { name: "Cells 6" }).waitFor();
   // The "Walkthrough found" message leaves by itself.
   await page.locator(".toast").waitFor({ state: "detached" });
+  return page;
+}
+
+// A touch screen, so the viewer leaves out its keyboard shortcuts.
+const PHONE = {
+  isMobile: true,
+  hasTouch: true,
+  viewport: { width: 400, height: 800 },
+  deviceScaleFactor: 1.5,
+  colorScheme: "dark",
+};
+
+/** The viewer on a phone, with the sample open at its cover. */
+export async function openViewer(browser, options) {
+  const page = await openPage(browser, "viewer/?sample", {
+    ...PHONE,
+    ...options,
+  });
+  await page.locator("#position").waitFor();
+  await settle(page);
   return page;
 }
 
