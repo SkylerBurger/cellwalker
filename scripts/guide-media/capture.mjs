@@ -3,7 +3,7 @@
 //   pnpm guide:media viewer-page ...    only the ones named
 //   pnpm guide:media --no-build ...     from the dist/site already built
 import { execFileSync } from "node:child_process";
-import { stat } from "node:fs/promises";
+import { mkdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { clips } from "./clips.mjs";
@@ -19,6 +19,8 @@ import { stills } from "./stills.mjs";
 
 const SITE = path.join(ROOT, "site");
 const MEDIA = path.join(SITE, "guide/media");
+// Files are written here, and moved into the site once they are complete.
+const UNFINISHED = path.join(ROOT, "dist/guide-media");
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -31,7 +33,8 @@ if (unknown.length > 0) {
   console.error(`Choose from: ${all.join(", ")}`);
   process.exit(1);
 }
-const names = positionals.length > 0 ? positionals : all;
+// Each name once: two captures of one clip would write the same file.
+const names = positionals.length > 0 ? [...new Set(positionals)] : all;
 
 checkFfmpeg();
 const browser = await launch();
@@ -40,40 +43,53 @@ try {
     execFileSync("pnpm", ["build:site"], { cwd: ROOT, stdio: "inherit" });
   }
   // Side by side: each has its own page, and most of the time is spent waiting.
-  await Promise.all(names.map(capture));
+  // One that fails does not stop the others.
+  await mkdir(UNFINISHED, { recursive: true });
+  const results = await Promise.allSettled(names.map(capture));
+  results.forEach(({ status, reason }, i) => {
+    if (status === "fulfilled") return;
+    process.exitCode = 1;
+    console.error(
+      `${names[i]} failed, and its files may be out of date:`,
+      reason,
+    );
+  });
 } finally {
   await browser.close();
 }
 
 async function capture(name) {
-  for (const [file, saved] of await save(name)) {
-    await saved;
-    const { size } = await stat(file);
-    console.log(`${path.relative(ROOT, file)}  ${Math.round(size / 1024)} KB`);
-  }
+  const files = await take(name);
+  await Promise.all(
+    files.map(async ([file, write]) => {
+      const unfinished = path.join(UNFINISHED, path.basename(file));
+      await write(unfinished);
+      await rename(unfinished, file);
+      const { size } = await stat(file);
+      console.log(
+        `${path.relative(ROOT, file)}  ${Math.round(size / 1024)} KB`,
+      );
+    }),
+  );
 }
 
-/** Takes one picture or clip, and returns its files as they are written. */
-async function save(name) {
+/** Takes one picture or clip. Returns its files, and how to write each one. */
+async function take(name) {
   if (name in stills) {
-    const file = path.join(MEDIA, `${name}.webp`);
-    return [[file, saveWebp(file, await stills[name](browser))]];
+    const image = await stills[name](browser);
+    return [[path.join(MEDIA, `${name}.webp`), (to) => saveWebp(to, image)]];
   }
   const clip = await clips[name](browser);
   console.log(`${name}: ${(clip.frames.length / clip.fps).toFixed(1)} seconds`);
   // On the landing page and in the README as well, where a video won't play.
   if (name === "guided-playback") {
-    const gif = path.join(SITE, `${name}.gif`);
-    const still = path.join(SITE, `${name}-still.jpg`);
     return [
-      [gif, saveGif(gif, clip)],
-      [still, saveJpeg(still, clip.still)],
+      [path.join(SITE, `${name}.gif`), (to) => saveGif(to, clip)],
+      [path.join(SITE, `${name}-still.jpg`), (to) => saveJpeg(to, clip.still)],
     ];
   }
-  const video = path.join(MEDIA, `${name}.mp4`);
-  const poster = path.join(MEDIA, `${name}-poster.webp`);
   return [
-    [video, saveMp4(video, clip)],
-    [poster, saveWebp(poster, clip.still)],
+    [path.join(MEDIA, `${name}.mp4`), (to) => saveMp4(to, clip)],
+    [path.join(MEDIA, `${name}-poster.webp`), (to) => saveWebp(to, clip.still)],
   ];
 }
