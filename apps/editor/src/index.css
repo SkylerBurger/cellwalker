@@ -1701,6 +1701,8 @@ h1 {
 .modal-pinned {
   box-sizing: border-box;
   max-height: calc(100dvh - 2rem);
+  /* About as tall as the buttons, so they never cover what has focus. */
+  scroll-padding-bottom: 4.5rem;
 }
 
 .modal-pinned .modal-actions {
